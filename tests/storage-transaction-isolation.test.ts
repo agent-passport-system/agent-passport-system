@@ -360,6 +360,44 @@ describe('VolatileBackend transaction isolation', () => {
     assert.deepEqual(seen, [1])
   })
 
+  it('an outside read never sees a checkpoint a failing transaction created', async () => {
+    const b = new VolatileBackend()
+    const written = gate(); const release = gate()
+    const key = 'a'.repeat(64)
+    const tx = b.transaction(async (t) => {
+      await t.createCheckpoint('gw', key)
+      written.open()
+      await release.wait
+      throw new Error('fail')
+    })
+    await written.wait
+    const seen = b.getLatestCheckpoint()
+    release.open()
+    await assert.rejects(tx, /fail/)
+    assert.equal(await seen, null)
+  })
+
+  it('an outside checkpoint created during a failing transaction survives it and is announced', async () => {
+    const b = new VolatileBackend()
+    const fired: number[] = []
+    b.onCheckpoint(async (_root, seq) => { fired.push(seq) })
+    const written = gate(); const release = gate()
+    const key = 'a'.repeat(64)
+    const tx = b.transaction(async (t) => {
+      await t.putAgent({ agentId: 'x' } as any)
+      written.open()
+      await release.wait
+      throw new Error('fail')
+    })
+    await written.wait
+    const created = b.createCheckpoint('gw', key)
+    release.open()
+    await assert.rejects(tx, /fail/)
+    await created
+    assert.notEqual(await b.getLatestCheckpoint(), null)
+    assert.deepEqual(fired, [1])
+  })
+
   it('a checkpoint created in a failed nested transaction is never announced', async () => {
     const b = new VolatileBackend()
     const seen: number[] = []
