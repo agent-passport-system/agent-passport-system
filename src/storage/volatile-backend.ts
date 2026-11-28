@@ -37,17 +37,18 @@ const GUARDED = [
   'verifyIntegrity', 'rebuildDerivedState', 'pruneExpired',
   'createCheckpoint', 'getLatestCheckpoint', 'exportReceipts',
 ] as const
-// The exclusive hold a call runs under. Holds nest: a call made inside a running call
-// queues on that call's own hold, so it never waits on the call that is waiting for it,
-// and two calls inside the same transaction (for example two nested transactions under
-// Promise.all) still run one at a time. Work a call leaves behind after it finishes sees
-// open = false and queues like any outside call. pending holds checkpoint notifications,
-// which run only after the outermost hold is released.
+// The exclusive hold a call runs under. A call made inside a running call belongs to it
+// and runs at once, so it never waits on the call that is waiting for it. Nested
+// transactions inside one hold queue on that hold's txQueue, so two of them (for example
+// under Promise.all) run one after the other and a failed one cannot erase the other's
+// writes. Work a call leaves behind after it finishes sees open = false and queues like
+// any outside call. pending holds checkpoint notifications, which run only after the
+// outermost hold is released.
 interface Hold {
   backend: object
   open: boolean
   parent: Hold | undefined
-  queue: Promise<unknown>
+  txQueue: Promise<unknown>
   pending: Array<() => Promise<void>>
 }
 const holder = new AsyncLocalStorage<Hold>()
@@ -86,13 +87,16 @@ export class VolatileBackend implements StorageBackend {
     return undefined
   }
 
-  /** Run op alone: after every call queued before it at the same level, and before every
-   * call queued after. A top level call waits for any open transaction to end.
+  /** Run op alone: after every call queued before it, and before every call queued
+   * after. A top level call waits for any open transaction to end. A call inside a
+   * running call runs at once. A nested transaction waits only for the nested
+   * transactions queued before it in the same hold.
    * @internal */
-  _serialized<T>(op: () => Promise<T>): Promise<T> {
+  _serialized<T>(op: () => Promise<T>, nestedTransaction = false): Promise<T> {
     const parent = this._owner()
-    const run = (parent ? parent.queue : this._writes).then(async () => {
-      const hold: Hold = { backend: this, open: true, parent: holder.getStore(), queue: Promise.resolve(), pending: [] }
+    if (parent && !nestedTransaction) return op()
+    const run = (parent ? parent.txQueue : this._writes).then(async () => {
+      const hold: Hold = { backend: this, open: true, parent: holder.getStore(), txQueue: Promise.resolve(), pending: [] }
       try {
         const result = await holder.run(hold, op)
         if (parent && parent.open) {
@@ -105,7 +109,7 @@ export class VolatileBackend implements StorageBackend {
       }
     })
     const settled = run.catch(() => undefined)
-    if (parent) parent.queue = settled
+    if (parent) parent.txQueue = settled
     else this._writes = settled
     // Notifications run after the hold is released, so a slow or stuck callback holds up
     // only the call that created the checkpoint.
@@ -128,10 +132,12 @@ export class VolatileBackend implements StorageBackend {
         throw e
       }
     }
-    // Nested: body queues on the outer transaction's hold and runs with its own snapshot,
-    // after the calls queued there before it and before those queued after it. If body
-    // fails, its checkpoint notifications are dropped with its writes.
-    return this._serialized(body)
+    // Nested: body waits for the nested transactions queued before it in the outer
+    // transaction and runs with its own snapshot. If body fails, its checkpoint
+    // notifications are dropped with its writes. A failed nested transaction restores the
+    // state from when it began, so other calls of the outer transaction must not run
+    // concurrently with it.
+    return this._serialized(body, true)
   }
 
   // ── Agents ──
