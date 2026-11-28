@@ -161,6 +161,16 @@ test('the SDK ledger matches the F7 model after every step of every generated se
       else code = ledger.cancel(actionRef(o.ref)).code
       assert.equal(code, step.expect, `${where}: result code`)
       const got = observed(ledger)
+      // Nothing outside the model's view: every counter key is a bounded delegation the
+      // model tracks, and every reservation key is one of the model's refs.
+      const inner = ledger as unknown as { counters: Map<string, unknown>; reservations: Map<string, unknown> }
+      for (const key of inner.counters.keys()) {
+        assert.ok(bounded.includes(leanId.get(key) ?? -1), `${where}: unexpected counter ${key}`)
+      }
+      const refKeys = new Set(Object.keys(step.state.reservations).map((r) => actionRef(Number(r))))
+      for (const key of inner.reservations.keys()) {
+        assert.ok(refKeys.has(key), `${where}: unexpected reservation ${key}`)
+      }
       assert.deepEqual(got.counters, step.state.counters, `${where}: counters`)
       for (const [ref, exp] of Object.entries(step.state.reservations)) {
         const g = got.reservations[ref]
