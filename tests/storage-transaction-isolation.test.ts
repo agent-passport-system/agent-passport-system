@@ -140,17 +140,22 @@ describe('VolatileBackend transaction isolation', () => {
     assert.equal(result, 'done')
   })
 
-  it('work a transaction leaves running after it ends waits like an outside call', async () => {
+  it('a detached call that arrives after a transaction ends cannot join it', async () => {
     const b = new VolatileBackend()
+    const late = gate(); const written = gate(); const release = gate()
     let detached!: Promise<boolean>
     await b.transaction(async (t) => {
-      detached = new Promise((resolve) => setTimeout(resolve, 20)).then(() => t.isRevoked('later'))
+      detached = late.wait.then(() => t.isRevoked('later'))
     })
     const second = b.transaction(async (t) => {
       await t.appendRevocation({ delegationId: 'later', revokedBy: 'x' } as any)
-      await new Promise((resolve) => setTimeout(resolve, 60))
+      written.open()
+      await release.wait
       throw new Error('fail')
     })
+    await written.wait
+    late.open()
+    release.open()
     await assert.rejects(second, /fail/)
     assert.equal(await detached, false)
   })
@@ -173,35 +178,161 @@ describe('VolatileBackend transaction isolation', () => {
     out.spendLimit = 1e9
     assert.equal((await b.getDelegation('d'))!.spendLimit, 10)
     assert.equal((await b.reserveSpend('d', 1000, 'usd')).success, false)
+    const agent = { agentId: 'a', metadata: { role: 'reader' } } as any
+    await b.putAgent(agent)
+    agent.metadata.role = 'admin'
+    assert.equal((await b.getAgent('a'))!.metadata!.role, 'reader')
+  })
+
+  it('a parent read during a failed nested transaction does not see its provisional state', async () => {
+    const b = new VolatileBackend()
+    const written = gate(); const release = gate()
+    let parentSaw: unknown = 'unset'
+    await b.transaction(async (t) => {
+      const nested = t.transaction(async (n) => {
+        await n.putAgent({ agentId: 'provisional' } as any)
+        written.open()
+        await release.wait
+        throw new Error('nested')
+      }).catch(() => undefined)
+      await written.wait
+      const read = t.getAgent('provisional')
+      release.open()
+      parentSaw = await read
+      await nested
+    })
+    assert.equal(parentSaw, null)
+  })
+
+  it('a parent write during a failed nested transaction survives its rollback', async () => {
+    const b = new VolatileBackend()
+    const written = gate(); const release = gate()
+    await b.transaction(async (t) => {
+      const nested = t.transaction(async (n) => {
+        await n.putAgent({ agentId: 'provisional' } as any)
+        written.open()
+        await release.wait
+        throw new Error('nested')
+      }).catch(() => undefined)
+      await written.wait
+      const write = t.putAgent({ agentId: 'parent' } as any)
+      release.open()
+      await write
+      await nested
+    })
+    assert.notEqual(await b.getAgent('parent'), null)
+    assert.equal(await b.getAgent('provisional'), null)
   })
 
   it('a failed nested transaction keeps the writes of a nested transaction beside it', async () => {
     const b = new VolatileBackend()
+    const release = gate()
     await b.transaction(async (t) => {
-      await Promise.all([
-        t.transaction(async (n) => { await new Promise((r) => setTimeout(r, 10)); await n.appendRevocation({ delegationId: 'inner', revokedBy: 'x' } as any); throw new Error('inner') }).catch(() => undefined),
-        t.transaction(async (n) => { await n.appendRevocation({ delegationId: 'other', revokedBy: 'x' } as any) }),
-      ])
+      const failing = t.transaction(async (n) => {
+        await release.wait
+        await n.appendRevocation({ delegationId: 'inner', revokedBy: 'x' } as any)
+        throw new Error('inner')
+      }).catch(() => undefined)
+      const other = t.transaction(async (n) => { await n.appendRevocation({ delegationId: 'other', revokedBy: 'x' } as any) })
+      release.open()
+      await Promise.all([failing, other])
     })
     assert.equal(await b.isRevoked('inner'), false)
     assert.equal(await b.isRevoked('other'), true)
   })
 
-  it('a nested transaction can wait for work its outer transaction does meanwhile', async () => {
+  it('a call of the outer transaction waits until a nested transaction ends', async () => {
     const b = new VolatileBackend()
-    await b.putAgent({ agentId: 'x' } as any)
-    const result = await Promise.race([
-      b.transaction(async (t) => {
-        let found!: (v: unknown) => void
-        const later = new Promise((r) => { found = r })
-        const nested = t.transaction(async () => later)
-        found(await t.getAgent('x'))
-        setTimeout(() => { void b.getAgent('x') }, 0)
-        return nested
-      }).then(() => 'done'),
-      new Promise((resolve) => setTimeout(() => resolve('timeout'), 1000)),
-    ])
-    assert.equal(result, 'done')
+    const order: string[] = []
+    const release = gate()
+    await b.transaction(async (t) => {
+      const nested = t.transaction(async (n) => {
+        await release.wait
+        await n.putAgent({ agentId: 'n' } as any)
+        order.push('nested done')
+      })
+      const parent = t.getAgent('n').then((a) => { order.push(`parent read ${a ? 'n' : 'none'}`) })
+      release.open()
+      await Promise.all([nested, parent])
+    })
+    assert.deepEqual(order, ['nested done', 'parent read n'])
+  })
+
+  it('outstanding nested work cannot survive an outer rollback', async () => {
+    const b = new VolatileBackend()
+    const order: string[] = []
+    const release = gate()
+    const outer = b.transaction(async (t) => {
+      void t.transaction(async (n) => {
+        await release.wait
+        await n.putAgent({ agentId: 'nested' } as any)
+        order.push('nested wrote')
+      })
+      release.open()
+      throw new Error('outer')
+    }).catch((e: Error) => { order.push('outer settled') ; throw e })
+    await assert.rejects(outer, /outer/)
+    assert.deepEqual(order, ['nested wrote', 'outer settled'])
+    assert.equal(await b.getAgent('nested'), null)
+  })
+
+  it('a call that arrives while a transaction is closing waits for it to end', async () => {
+    const b = new VolatileBackend()
+    const late = gate(); const release = gate()
+    let detached!: Promise<void>
+    const outer = b.transaction(async (t) => {
+      detached = late.wait.then(() => t.putAgent({ agentId: 'detached' } as any))
+      void t.transaction(async () => {
+        await release.wait
+        late.open()
+        await late.wait
+        await Promise.resolve()
+      })
+      throw new Error('outer')
+    })
+    release.open()
+    await assert.rejects(outer, /outer/)
+    await detached
+    assert.notEqual(await b.getAgent('detached'), null)
+  })
+
+  it('outstanding nested work completes before an outer commit completes', async () => {
+    const b = new VolatileBackend()
+    const release = gate()
+    let nestedDone = false
+    await b.transaction(async (t) => {
+      void t.transaction(async (n) => {
+        await release.wait
+        await n.putAgent({ agentId: 'nested' } as any)
+        nestedDone = true
+      })
+      release.open()
+    })
+    assert.equal(nestedDone, true)
+    assert.notEqual(await b.getAgent('nested'), null)
+  })
+
+  it('a nested transaction the outer one does not await still ends before outside calls run', async () => {
+    const b = new VolatileBackend()
+    const written = gate(); const release = gate()
+    let nested!: Promise<unknown>
+    const outer = b.transaction(async (t) => {
+      nested = t.transaction(async (n) => {
+        await n.putAgent({ agentId: 'provisional' } as any)
+        written.open()
+        await release.wait
+        throw new Error('nested')
+      }).catch(() => undefined)
+    })
+    await written.wait
+    const seen = b.getAgent('provisional')
+    const outside = b.putAgent({ agentId: 'outside' } as any)
+    release.open()
+    await outer
+    await outside
+    await nested
+    assert.equal(await seen, null)
+    assert.notEqual(await b.getAgent('outside'), null)
   })
 
   it('a checkpoint callback that never settles holds up only the call that created the checkpoint', async () => {
@@ -229,6 +360,18 @@ describe('VolatileBackend transaction isolation', () => {
     assert.deepEqual(seen, [1])
   })
 
+  it('a checkpoint created in a failed nested transaction is never announced', async () => {
+    const b = new VolatileBackend()
+    const seen: number[] = []
+    b.onCheckpoint(async (_root, seq) => { seen.push(seq) })
+    const key = 'a'.repeat(64)
+    await b.transaction(async (t) => {
+      await t.transaction(async (n) => { await n.createCheckpoint('gw', key); throw new Error('nested') }).catch(() => undefined)
+    })
+    assert.deepEqual(seen, [])
+    assert.equal(await b.getLatestCheckpoint(), null)
+  })
+
   it('a data method called through the prototype takes the lock', async () => {
     const b = new VolatileBackend()
     const written = gate(); const g = gate()
@@ -238,35 +381,5 @@ describe('VolatileBackend transaction isolation', () => {
     g.open()
     await assert.rejects(tx, /fail/)
     assert.equal(await seen, null)
-  })
-
-  it('a nested transaction the outer one does not await still ends before outside calls run', async () => {
-    const b = new VolatileBackend()
-    let nested!: Promise<unknown>
-    await b.transaction(async (t) => {
-      nested = t.transaction(async (n) => {
-        await new Promise((r) => setTimeout(r, 30))
-        await n.putAgent({ agentId: 'provisional' } as any)
-        await new Promise((r) => setTimeout(r, 30))
-        throw new Error('nested')
-      }).catch(() => undefined)
-    })
-    const seen = b.getAgent('provisional')
-    await b.putAgent({ agentId: 'outside' } as any)
-    await nested
-    assert.equal(await seen, null)
-    assert.notEqual(await b.getAgent('outside'), null)
-  })
-
-  it('an outer rollback also undoes a nested transaction it did not await', async () => {
-    const b = new VolatileBackend()
-    await assert.rejects(b.transaction(async (t) => {
-      void t.transaction(async (n) => {
-        await new Promise((r) => setTimeout(r, 20))
-        await n.putAgent({ agentId: 'nested' } as any)
-      })
-      throw new Error('outer')
-    }), /outer/)
-    assert.equal(await b.getAgent('nested'), null)
   })
 })
