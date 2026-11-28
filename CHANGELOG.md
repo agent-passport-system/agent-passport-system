@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The authority-delegation v1 wire constants are exported from the package root: `AUTHORITY_DELEGATION_RECORD_TYPE`, `AUTHORITY_DELEGATION_VERSION`, `SCOPE_PROFILE_V1`, `REPUTATION_PROFILE_V1`, `VALUES_PROFILE_V1` and `REVERSIBILITY_PROFILE_V1`. Callers that build record bodies no longer copy the strings.
+- `tests/fixtures/package-consumer` is an outside consumer of the verified-chain API. The packaging acceptance check installs the packed tarball, type checks the consumer with strict settings and runs it.
+
+### Documentation
+
+- `reserveSpend`, `commitSpend` and `recordSpend` are documented as storage and accounting primitives that check only arithmetic, not authorization. The `transaction()` contract no longer promises ACID behavior in general and points to each backend's own semantics.
+
 ## 9.0.3 (2026-11-28)
 
 ### Security

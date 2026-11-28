@@ -20,7 +20,7 @@
 // result a correct implementation must produce.
 
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -55,6 +55,12 @@ import {
   grantsAreCanonical,
   scopeNarrows,
   InMemoryAuthorityBudgetLedger,
+  AUTHORITY_DELEGATION_RECORD_TYPE as ROOT_RECORD_TYPE,
+  AUTHORITY_DELEGATION_VERSION as ROOT_VERSION,
+  SCOPE_PROFILE_V1 as ROOT_SCOPE_PROFILE,
+  REPUTATION_PROFILE_V1 as ROOT_REPUTATION_PROFILE,
+  VALUES_PROFILE_V1 as ROOT_VALUES_PROFILE,
+  REVERSIBILITY_PROFILE_V1 as ROOT_REVERSIBILITY_PROFILE,
   isAuthorityDelegationV1,
   validateAuthorityDelegationShape,
   selectChainForAction,
@@ -86,6 +92,11 @@ const SCOPE_PROFILE_V1 = 'aps-hierarchical-v1'
 const REPUTATION_PROFILE_V1 = 'aps-score-0-100-v1'
 const VALUES_PROFILE_V1 = 'aps-values-identifiers-v1'
 const REVERSIBILITY_PROFILE_V1 = 'aps-tci-v1'
+// The root exports carry exactly these wire values.
+assert.deepEqual(
+  [ROOT_RECORD_TYPE, ROOT_VERSION, ROOT_SCOPE_PROFILE, ROOT_REPUTATION_PROFILE, ROOT_VALUES_PROFILE, ROOT_REVERSIBILITY_PROFILE],
+  [AUTHORITY_DELEGATION_RECORD_TYPE, AUTHORITY_DELEGATION_VERSION, SCOPE_PROFILE_V1, REPUTATION_PROFILE_V1, VALUES_PROFILE_V1, REVERSIBILITY_PROFILE_V1],
+)
 
 const rootKeys = generateKeyPair()
 const childKeys = generateKeyPair()
@@ -317,6 +328,20 @@ try {
   const runnerPath = path.join(installDir, 'verify-exports.mjs')
   writeFileSync(runnerPath, RUNNER_SCRIPT)
   run(process.execPath, [runnerPath], { cwd: installDir })
+
+  // The outside consumer fixture: strict type check against the installed package's
+  // declarations, then run the emitted JavaScript.
+  copyFileSync(path.join(repoRoot, 'tests/fixtures/package-consumer/consumer.ts'), path.join(installDir, 'consumer.ts'))
+  writeFileSync(path.join(installDir, 'tsconfig.json'), JSON.stringify({
+    compilerOptions: {
+      target: 'ES2022', module: 'NodeNext', moduleResolution: 'NodeNext', strict: true,
+      skipLibCheck: false, types: ['node'], typeRoots: [path.join(repoRoot, 'node_modules/@types')],
+      outDir: 'out',
+    },
+    files: ['consumer.ts'],
+  }, null, 2))
+  run(process.execPath, [path.join(repoRoot, 'node_modules/typescript/bin/tsc'), '-p', path.join(installDir, 'tsconfig.json')], { cwd: installDir })
+  run(process.execPath, [path.join(installDir, 'out/consumer.js')], { cwd: installDir })
 
   console.log('\npackaging acceptance check passed')
 } finally {

@@ -2296,6 +2296,16 @@ export type {
   DeepReadonly,
   RevocationResolution,
 } from './v2/authority-delegation/types.js'
+// Wire constants of the authority-delegation v1 profile, for callers that build record
+// bodies themselves.
+export {
+  AUTHORITY_DELEGATION_RECORD_TYPE,
+  AUTHORITY_DELEGATION_VERSION,
+  SCOPE_PROFILE_V1,
+  REPUTATION_PROFILE_V1,
+  VALUES_PROFILE_V1,
+  REVERSIBILITY_PROFILE_V1,
+} from './v2/authority-delegation/types.js'
 // Conforming issuers: mint a section 3.1 root (null parent_delegation_id) or a section
 // 3.6 child (parent signature, temporal validity and revocation checked before signing).
 export { issueAuthorityDelegation, issueSubAuthorityDelegation } from './v2/authority-delegation/issue.js'

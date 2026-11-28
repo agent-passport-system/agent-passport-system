@@ -350,8 +350,9 @@ export function createCommerceDelegation(opts: {
  * responsibility.
  *
  * recordSpend refuses an amount that is not a finite number >= 0, and refuses a spend that would
- * push spentAmount past spendLimit (so it doubles as a safe check-and-record on the returned
- * object). It does not mutate the input.
+ * push spentAmount past spendLimit. That check covers only the numbers on the object it is
+ * given. recordSpend does not verify the delegation, its signature, scope or revocation, so it
+ * is not an authorization check. It does not mutate the input.
  *
  * NOTE: CommerceDelegation is an UNSIGNED accounting object, so incrementing spentAmount is safe.
  * The signed core Delegation carries spentAmount only as its spend-at-issue value (0); that field
