@@ -7,14 +7,18 @@ two children can each reserve 80 and every ledger invariant still holds. F7d rem
 that gap by deriving the ids from the chain itself.
 
 Model.
-- A `Registry` (`record`, `parent`) maps a delegation id to its signed record (F3 `Authority.Record`) and to
-  its parent id. The id is the hash of the signed record, so one id names one record
-  and one parent. This is the fixed-limit assumption: no record changes after
-  issuance, and revocation, rotation and changed authority are outside F7d.
-- A chain is a list of ids, root first. It is admissible when it is rooted (the first
+- A `Registry` (`record`, `parent`) maps a delegation id to its record (F3
+  `Authority.Record`) and its parent id. It stands for an already authenticated,
+  resolved and immutable mapping: the model does not establish that an id is the hash
+  of a signed record, does not check signatures, and has no unknown id or failed lookup
+  (both functions are total). Every result below is relative to that mapping. Records
+  never change, so revocation, rotation and changed authority are outside F7d.
+- The caller supplies the selected chain, a list of ids, root first. It does not supply
+  a separate list of ids to charge. A chain is admissible when it is rooted (the first
   id has no parent), linked (each id's parent is the id before it) and its records
   form an F3 valid chain.
-- `derivedIds` keeps the members with bounded spend. The limits the ledger uses,
+- The ledger derives the ids to charge itself: `derivedIds` keeps the members with
+  bounded spend. The limits the ledger uses,
   `limOf`, are read from the same registry, so they are the records' own limits.
 - `cstep` refuses a reserve on an inadmissible chain and changes nothing. Otherwise it
   runs the F7 `step` on the derived ids. Dispatch, commit and cancel are F7 unchanged.
@@ -486,8 +490,9 @@ theorem chain_ledger_sound (R : Registry) (ops : List COp) :
 /-! ### Concrete runs
 
 Small registries, evaluated by the kernel. They show the theorems above are not
-vacuous: admissible chains are accepted, the root is charged without being listed by
-the caller, and a chain with its root cut off is refused.
+vacuous: admissible chains are accepted, the root is charged because the ledger derives
+the charged ids from the whole chain the caller selected, and a chain with its root
+cut off is refused.
 -/
 
 def wAuth (s : Spend.Spend) (depth : Nat) : Authority.Value :=
@@ -555,10 +560,30 @@ example :
     (cstep twoChildren L2 (.reserve 10 "usd" 80 [1, 2])).1 = .ledger .reserved := by
   decide
 
-/-- A retry with a different chain under the same ref conflicts. -/
+/-- A retry under the same ref whose chain has a different bounded ancestor set
+conflicts. The footprint is the bounded ancestor set, not the chain. -/
 example :
     let L1 := (cstep twoChildren empty (.reserve 10 "usd" 80 [1, 2])).2
     (cstep twoChildren L1 (.reserve 10 "usd" 80 [1, 3])).1 = .ledger .conflict := by
+  decide
+
+/-- Two different admissible chains with the same bounded ancestor set have the same
+footprint. Unbounded root 1 with unbounded children 4 and 5 (so both chains are
+all-unbounded and charge nothing). -/
+def twoLeaves : Registry where
+  record := fun d =>
+    if d = 1 then wRec .unbounded 2
+    else if d = 4 ∨ d = 5 then wRec .unbounded 1
+    else wRec .unbounded 0
+  parent := fun d => if d = 4 ∨ d = 5 then some 1 else none
+
+example : derivedIds twoLeaves [1, 4] = derivedIds twoLeaves [1, 5] := by decide
+
+/-- A retry under the same ref through a different chain with the same (empty) bounded
+ancestor set is an idempotent retry, not a conflict. -/
+example :
+    let L1 := (cstep twoLeaves empty (.reserve 10 "usd" 5 [1, 4])).2
+    (cstep twoLeaves L1 (.reserve 10 "usd" 5 [1, 5])).1 = .ledger .idempotent := by
   decide
 
 end APS.ChainLedger
