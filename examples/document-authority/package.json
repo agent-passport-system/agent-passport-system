@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "agent-passport-system": "8.0.1",
+    "agent-passport-system": "9.0.0",
     "aps-example-authority-engine": "file:../authority-engine",
     "tsx": "4.23.15"
   },
