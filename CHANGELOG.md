@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 9.0.4 (2026-11-28)
+
+### Fixed
+
+- Chain selection without a spend requirement no longer reports `scope_covered` for a chain that expired before its verification completed. `verifyAuthorityChainForBudget` checks the validity window at its evaluation time, so a chain can expire while the revocation check runs and still yield a handle that records that historical result. `selectChainForAction` and `selectWithFallback` now check the handle at its verification completion time and report `AUTHORITY_STALE` as undecided. With a spend requirement the ledger already refused such a handle. The verifier's own result is unchanged. The 8.x line is not affected, because its selection verifies at one caller-supplied instant.
+- A custom reserver whose result object throws when `code` or `ok` is read now leaves selection undecided with `spend_ledger_unavailable` instead of throwing out of `selectChainForAction`.
 
 ### Added
 

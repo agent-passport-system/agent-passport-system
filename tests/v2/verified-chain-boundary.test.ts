@@ -455,6 +455,29 @@ test('validity ending during verification cannot authorize a reservation', () =>
   }
 })
 
+for (const fallback of [false, true]) {
+  test(`selection without spend does not authorize a chain that expired during verification (fallback ${fallback})`, () => {
+    const f = fixture()
+    const child = f.signedChild(body => { body.authority.time.not_after = '2026-07-18T22:10:00.003Z' })
+    let calls = 0
+    const verifier = createAuthorityChainVerifier({ ...f.config, now: () => new Date(Date.parse(NOW) + calls++).toISOString() })
+    const input = { held: [{ chain_id: 'one', chain: [f.root, child] }], requiredGrants: ['commerce:checkout'], verifier }
+    const result = fallback ? selectWithFallback({ ...input, preferred_chain_id: 'one', fallback: null }) : selectChainForAction(input)
+    assert.equal(result.selected, false)
+    assert.equal(result.code, 'selection_undecided')
+    assert.deepEqual(result.evaluations.map(e => [e.outcome, e.code]), [['undecided', 'AUTHORITY_STALE']])
+  })
+
+  test(`selection without spend authorizes a chain valid at verification completion (fallback ${fallback})`, () => {
+    const f = fixture()
+    const verifier = createAuthorityChainVerifier(f.config)
+    const input = { held: [{ chain_id: 'one', chain: f.records }], requiredGrants: ['commerce:checkout'], verifier }
+    const result = fallback ? selectWithFallback({ ...input, preferred_chain_id: 'one', fallback: null }) : selectChainForAction(input)
+    assert.equal(result.selected, true)
+    assert.deepEqual(result.evaluations.map(e => e.code), ['scope_covered'])
+  })
+}
+
 for (const maxVerificationAgeMs of [-1, NaN, Infinity]) {
   test(`invalid maximum verification age ${maxVerificationAgeMs} refuses without mutation`, () => {
     const f = fixture()
@@ -905,3 +928,15 @@ for (const entry of legacyCorpus(legacyFixture)) {
     assert.deepEqual(verifyAuthorityDelegationChain(entry.records, { ...legacyFixture.config, now: NOW, ...entry.options }), entry.expected)
   })
 }
+
+test('a custom reserver result whose properties throw leaves selection undecided', () => {
+  const f = fixture()
+  const verifier = createAuthorityChainVerifier(f.config)
+  const result = selectChainForAction({
+    held: [{ chain_id: 'one', chain: f.records }], requiredGrants: ['commerce:checkout'], verifier,
+    requiredSpend: { unit: UNIT, amount: '25', action_ref: REF },
+    reserveBudget: { reserve: () => ({ get ok(): boolean { throw new Error('ok read') }, get code(): string { throw new Error('code read') } }) as never },
+  })
+  assert.equal(result.selected, false)
+  assert.deepEqual(result.evaluations.map(e => e.code), ['spend_ledger_unavailable'])
+})

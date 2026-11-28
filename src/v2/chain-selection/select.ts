@@ -4,7 +4,7 @@
 import { isValidScopeGrant, scopeGrantCovers } from '../authority-delegation/scope.js'
 import { readPlainDataChainContainer, snapshotPlainData } from '../authority-delegation/plain-data.js'
 import type { PlainDataChainRejection } from '../authority-delegation/plain-data.js'
-import { verifyAuthorityChainForBudget } from '../authority-delegation/verify.js'
+import { consumeVerifiedAuthorityChain, verifyAuthorityChainForBudget } from '../authority-delegation/verify.js'
 import type {
   VerifiedAuthorityChain,
   AuthorityValidationResult,
@@ -181,6 +181,15 @@ function evaluateHeldChain(
     return result.state === 'invalid' ? refuse(code, result.state) : undecided(code, result.state)
   }
 
+  // Current authority. Verification checks the validity window at its evaluation time, so
+  // a chain can expire before verification completes and still yield a handle that
+  // describes that historical result. Selection decides about using the chain now, so the
+  // handle must still be inside its window at the time verification completed. The
+  // reservation path checks this again at the ledger's own clock.
+  const completedAt = verified.chain.context.verifiedAt
+  const current = consumeVerifiedAuthorityChain(verified.chain, input.verifier, { now: () => completedAt })
+  if (!current.ok) return undecided(current.code, result.state)
+
   // Scope. The leaf's grants are what the chain's own narrowing has already reduced the
   // root's grants to, which verification above established.
   const leaf = verified.chain.records[verified.chain.records.length - 1]
@@ -224,14 +233,23 @@ function admitBudget(
   } catch {
     return outcome('spend_ledger_unavailable', 'undecided')
   }
-  if (!reservation || typeof reservation !== 'object' || typeof reservation.code !== 'string') {
+  // Read the result once, inside a guard: a getter on a custom reserver's result is caller
+  // code and must fail closed like the reserve call itself.
+  let code: unknown
+  let ok: unknown
+  try {
+    if (!reservation || typeof reservation !== 'object') return outcome('spend_ledger_unavailable', 'undecided')
+    code = reservation.code
+    ok = reservation.ok
+  } catch {
     return outcome('spend_ledger_unavailable', 'undecided')
   }
-  if (reservation.ok !== true) {
-    return outcome(reservation.code, ['AUTHORITY_UNVERIFIED', 'AUTHORITY_CONTEXT_MISMATCH', 'AUTHORITY_STALE'].includes(reservation.code) ? 'undecided' : 'refuses')
+  if (typeof code !== 'string') return outcome('spend_ledger_unavailable', 'undecided')
+  if (ok !== true) {
+    return outcome(code, ['AUTHORITY_UNVERIFIED', 'AUTHORITY_CONTEXT_MISMATCH', 'AUTHORITY_STALE'].includes(code) ? 'undecided' : 'refuses')
   }
   return {
-    evaluation: { ...scoped.evaluation, outcome: 'authorizes', code: reservation.code },
+    evaluation: { ...scoped.evaluation, outcome: 'authorizes', code },
     result, chain,
   }
 }
