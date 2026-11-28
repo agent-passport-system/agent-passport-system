@@ -116,7 +116,12 @@ export interface StorageOperations {
   getDelegation(delegationId: string): Promise<Delegation | null>
   getDelegationsForAgent(agentPublicKey: string): Promise<Delegation[]>
 
-  // ── Spend (reserve/commit/release — prevents race conditions) ──
+  // ── Spend (reserve/commit/release) ──
+  // Storage primitives, not authorization. reserveSpend checks only the arithmetic: the
+  // amount, the lifetime, and the stored delegation's spendLimit against committed and
+  // pending spend. It does not verify the delegation's signature, chain, scope, expiry or
+  // revocation status. Verify authority first (for example with
+  // createAuthorityChainVerifier and InMemoryAuthorityBudgetLedger), then record spend here.
   reserveSpend(delegationId: string, amount: number, currency: string, ttlSeconds?: number): Promise<SpendReservationResult>
   commitSpend(reservationId: string): Promise<boolean>
   releaseSpend(reservationId: string): Promise<boolean>
@@ -166,10 +171,11 @@ export interface StorageBackend extends StorageOperations {
   close(): Promise<void>
 
   /**
-   * Run multiple operations in an atomic ACID transaction.
-   * If any operation throws, ALL operations roll back.
-   * The callback receives a transactional StorageOperations object.
-   * CRITICAL: Use tx methods inside the callback, not the outer backend.
+   * Run several operations as one transaction. If the callback throws, every change it
+   * made rolls back. What isolation and durability that gives depends on the backend.
+   * VolatileBackend keeps nothing across restarts. Its transaction isolation, and the
+   * waiting pattern it does not support, are described in its source and the CHANGELOG.
+   * Use the tx methods inside the callback.
    */
   transaction<T>(fn: (tx: StorageOperations) => Promise<T>): Promise<T>
 
