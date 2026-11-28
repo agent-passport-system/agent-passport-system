@@ -18,11 +18,26 @@ import type { ScopedReputation, DemotionEvent } from '../types/reputation-author
 import type { KeyRotationEntry } from '../types/identity.js'
 import { canonicalize, canonicalizeForWrite } from '../core/canonical.js'
 import { sign } from '../crypto/keys.js'
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { randomUUID } from 'node:crypto'
+
+// Methods that change state. While a transaction is open, a call to one of these from
+// outside the transaction waits until the transaction ends, so rolling back a failed
+// transaction can only undo the transaction's own writes, never a write (a commit, a
+// revocation, a nonce) that another caller made meanwhile.
+const MUTATORS = [
+  'putAgent', 'putDelegation', 'reserveSpend', 'commitSpend', 'releaseSpend',
+  'appendRevocation', 'appendReceipt', 'tombstoneReceipt', 'putReputation',
+  'appendDemotion', 'appendKeyRotation', 'checkAndStoreNonce', 'rebuildDerivedState',
+  'pruneExpired', 'createCheckpoint',
+] as const
+const insideTransaction = new AsyncLocalStorage<object>()
 
 interface NonceEntry { requestId: string; expiresAt: number }
 interface SpendRes { reservationId: string; delegationId: string; amount: number; currency: string; expiresAt: number; status: 'reserved' | 'committed' | 'released' }
 
 export class VolatileBackend implements StorageBackend {
+  private _writes: Promise<unknown> = Promise.resolve()
   private agents = new Map<string, StoredAgentRecord>()
   private delegations = new Map<string, Delegation>()
   private revocations = new Map<string, RevocationRecord>()
@@ -40,16 +55,38 @@ export class VolatileBackend implements StorageBackend {
   async initialize(): Promise<void> { this._initialized = true }
   async close(): Promise<void> { this._initialized = false }
 
-  async transaction<T>(fn: (tx: StorageOperations) => Promise<T>): Promise<T> {
-    // In-memory: no real transaction needed, but we snapshot state
-    // so we can roll back on error
-    const snapshot = this._snapshot()
-    try {
-      return await fn(this)
-    } catch (e) {
-      this._restore(snapshot)
-      throw e
+  constructor() {
+    for (const name of MUTATORS) {
+      const impl = (this as any)[name].bind(this)
+      ;(this as any)[name] = (...args: unknown[]) => this._serialized(() => impl(...args))
     }
+  }
+
+  /** Run a write after any open transaction ends. A write made from inside a transaction
+   * runs at once. */
+  private _serialized<T>(op: () => Promise<T>): Promise<T> {
+    if (insideTransaction.getStore() === this) return op()
+    const run = this._writes.then(op)
+    this._writes = run.catch(() => undefined)
+    return run
+  }
+
+  async transaction<T>(fn: (tx: StorageOperations) => Promise<T>): Promise<T> {
+    // In memory: snapshot the state and restore it if fn throws. Outside writes wait
+    // until the transaction ends (see MUTATORS), so the restore cannot discard them.
+    const body = async () => {
+      const snapshot = this._snapshot()
+      try {
+        return await insideTransaction.run(this, () => fn(this))
+      } catch (e) {
+        this._restore(snapshot)
+        throw e
+      }
+    }
+    if (insideTransaction.getStore() === this) return body()
+    const run = this._writes.then(body)
+    this._writes = run.catch(() => undefined)
+    return run
   }
 
   // ── Agents ──
@@ -66,18 +103,46 @@ export class VolatileBackend implements StorageBackend {
 
   // ── Spend (reserve/commit/release) ──
   async reserveSpend(delegationId: string, amount: number, currency: string, ttlSeconds = 30): Promise<SpendReservationResult> {
+    // Every number that reaches the limit check must be a finite, non-negative number, as
+    // in the SQLite backend. NaN fails every comparison, so a NaN amount, total or limit
+    // would pass the check. A negative amount lowers the total that later reservations are
+    // checked against. A NaN lifetime gives a reservation that is never counted as pending
+    // but can still be committed. Every refusal happens before any state changes.
+    if (typeof amount !== 'number' || !Number.isFinite(amount)) {
+      return { success: false, reason: `Invalid spend amount: ${amount}` }
+    }
+    if (amount < 0) {
+      return { success: false, reason: `Spend amount must not be negative: ${amount}` }
+    }
+    // Zero keeps its meaning (a reservation that has already expired). The expiry itself
+    // must be a finite instant, which a huge finite lifetime would overflow.
+    const expiresAt = Date.now() + (ttlSeconds as number) * 1000
+    if (typeof ttlSeconds !== 'number' || !Number.isFinite(ttlSeconds) || ttlSeconds < 0 ||
+        !Number.isFinite(expiresAt)) {
+      return { success: false, reason: `Invalid reservation lifetime: ${ttlSeconds}` }
+    }
     const d = this.delegations.get(delegationId)
     if (!d) return { success: false, reason: 'Delegation not found' }
+    const limit = d.spendLimit as unknown
+    if (limit !== undefined && (typeof limit !== 'number' || !Number.isFinite(limit) || limit < 0)) {
+      return { success: false, reason: `Invalid spend limit on delegation: ${String(limit)}` }
+    }
     const committed = this.committedSpend.get(delegationId) ?? 0
     const reserved = this._pendingReserved(delegationId)
     const total = committed + reserved + amount
-    if (d.spendLimit !== undefined && total > d.spendLimit) {
+    // A corrupted or overflowing total cannot be compared safely, so refuse.
+    if (!Number.isFinite(total) || committed < 0 || reserved < 0 || total > Number.MAX_SAFE_INTEGER) {
+      return { success: false, currentSpent: committed, reason: 'Spend totals are not valid finite numbers' }
+    }
+    if (limit !== undefined && total > (limit as number)) {
       return { success: false, currentSpent: committed, limit: d.spendLimit, reason: `Spend $${total} exceeds limit $${d.spendLimit}` }
     }
-    const rid = `res_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+    const rid = `res_${randomUUID()}`
+    if (this.spendReservations.has(rid)) {
+      return { success: false, reason: 'Reservation id collision' }
+    }
     this.spendReservations.set(rid, {
-      reservationId: rid, delegationId, amount, currency,
-      expiresAt: Date.now() + ttlSeconds * 1000, status: 'reserved'
+      reservationId: rid, delegationId, amount, currency, expiresAt, status: 'reserved'
     })
     return { success: true, reservationId: rid, currentSpent: committed, limit: d.spendLimit }
   }
@@ -85,10 +150,17 @@ export class VolatileBackend implements StorageBackend {
   async commitSpend(reservationId: string): Promise<boolean> {
     const r = this.spendReservations.get(reservationId)
     if (!r || r.status !== 'reserved') return false
-    if (Date.now() > r.expiresAt) { r.status = 'released'; return false }
-    r.status = 'committed'
+    // Check the stored reservation and the resulting total before changing anything. An
+    // invalid entry is left as it is, not discarded, so the obligation stays visible.
     const prev = this.committedSpend.get(r.delegationId) ?? 0
-    this.committedSpend.set(r.delegationId, prev + r.amount)
+    const next = prev + r.amount
+    if (!Number.isFinite(r.amount) || r.amount < 0 || !Number.isFinite(r.expiresAt) ||
+        !Number.isFinite(next) || next > Number.MAX_SAFE_INTEGER) return false
+    // The same boundary as the pending total: a reservation counts as pending while
+    // now < expiresAt, so it can be committed only then.
+    if (Date.now() >= r.expiresAt) { r.status = 'released'; return false }
+    r.status = 'committed'
+    this.committedSpend.set(r.delegationId, next)
     return true
   }
 
@@ -278,7 +350,8 @@ export class VolatileBackend implements StorageBackend {
       demotions: [...this.demotions],
       keyRotations: [...this.keyRotations],
       nonces: new Map(this.nonces),
-      spendReservations: new Map(this.spendReservations),
+      // Copy each reservation, since commit and release change its status in place.
+      spendReservations: new Map([...this.spendReservations].map(([k, r]) => [k, { ...r }])),
       committedSpend: new Map(this.committedSpend),
       checkpoints: [...this.checkpoints]
     }

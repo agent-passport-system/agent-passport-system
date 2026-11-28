@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.2.3 (2026-11-28)
+
+Maintenance release of the 8.x line, published under the npm dist-tag `legacy-8`. It contains only the fix below and none of the 9.0.0 API change.
+
+### Security
+
+- `VolatileBackend` keeps its spend limit and its rollback guarantees (GHSA-2fvp-gpw7-fj88). `reserveSpend` refuses a non-numeric, non-finite or negative amount, a non-finite or negative lifetime, an invalid stored limit and an invalid or overflowing total before changing anything. `commitSpend` checks the stored reservation and the resulting total first, and commits a reservation only while it counts as pending. While a `transaction()` is open, writes from outside it wait until it ends, and a rollback restores copies of the reservations, so a failed transaction undoes only its own writes. The same fix is in 9.0.1.
+
 ## 8.2.2 (2026-11-28)
 
 ### Security

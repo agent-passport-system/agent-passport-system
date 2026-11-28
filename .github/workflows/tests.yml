@@ -8,7 +8,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, 'maint/**']
   workflow_dispatch: {}
 
 permissions:
@@ -76,6 +76,11 @@ jobs:
 
       - name: Test suite
         run: npm test
+
+      # The release controls are also tested on every pull request, so a change that
+      # breaks them is found before a release tag, not during one.
+      - name: Release control tests
+        run: node --test .github/scripts/release-state.test.mjs .github/scripts/release-verify-npm.test.mjs .github/scripts/release-line.test.mjs
 
       - name: Interop tests
         run: npm run test:interop
