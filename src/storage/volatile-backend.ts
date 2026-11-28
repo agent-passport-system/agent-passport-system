@@ -21,17 +21,27 @@ import { sign } from '../crypto/keys.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 
-// Methods that change state. While a transaction is open, a call to one of these from
-// outside the transaction waits until the transaction ends, so rolling back a failed
+// Every data method, reads included. While a transaction is open, a call to one of these
+// from outside the transaction waits until the transaction ends. So rolling back a failed
 // transaction can only undo the transaction's own writes, never a write (a commit, a
-// revocation, a nonce) that another caller made meanwhile.
-const MUTATORS = [
-  'putAgent', 'putDelegation', 'reserveSpend', 'commitSpend', 'releaseSpend',
-  'appendRevocation', 'appendReceipt', 'tombstoneReceipt', 'putReputation',
-  'appendDemotion', 'appendKeyRotation', 'checkAndStoreNonce', 'rebuildDerivedState',
-  'pruneExpired', 'createCheckpoint',
+// revocation, a nonce) that another caller made meanwhile, and no outside caller reads
+// state that the transaction may still roll back.
+const GUARDED = [
+  'putAgent', 'getAgent', 'listAgents',
+  'putDelegation', 'getDelegation', 'getDelegationsForAgent',
+  'reserveSpend', 'commitSpend', 'releaseSpend', 'getSpentAmount',
+  'appendRevocation', 'isRevoked', 'getRevocationsBy',
+  'appendReceipt', 'getReceipt', 'queryReceipts', 'getReceiptCount', 'tombstoneReceipt',
+  'getReputation', 'putReputation', 'appendDemotion', 'getDemotionCount', 'getDemotions',
+  'appendKeyRotation', 'getKeyRotations', 'checkAndStoreNonce',
+  'verifyIntegrity', 'rebuildDerivedState', 'pruneExpired',
+  'createCheckpoint', 'getLatestCheckpoint', 'exportReceipts',
 ] as const
-const insideTransaction = new AsyncLocalStorage<object>()
+// The exclusive hold a call runs under. Calls made inside a held call, and only while it
+// is still running, belong to it and run at once. Work it leaves behind after it finishes
+// sees open = false and queues like any outside call.
+interface Hold { backend: object; open: boolean }
+const holder = new AsyncLocalStorage<Hold>()
 
 interface NonceEntry { requestId: string; expiresAt: number }
 interface SpendRes { reservationId: string; delegationId: string; amount: number; currency: string; expiresAt: number; status: 'reserved' | 'committed' | 'released' }
@@ -56,37 +66,49 @@ export class VolatileBackend implements StorageBackend {
   async close(): Promise<void> { this._initialized = false }
 
   constructor() {
-    for (const name of MUTATORS) {
+    for (const name of GUARDED) {
       const impl = (this as any)[name].bind(this)
       ;(this as any)[name] = (...args: unknown[]) => this._serialized(() => impl(...args))
     }
   }
 
-  /** Run a write after any open transaction ends. A write made from inside a transaction
+  /** Run a call after any open transaction ends. A call made from inside a transaction
    * runs at once. */
+  private _holds(): boolean {
+    const h = holder.getStore()
+    return h !== undefined && h.backend === this && h.open
+  }
+
+  /** Run op alone: after every call queued before it, and before every call queued after. */
   private _serialized<T>(op: () => Promise<T>): Promise<T> {
-    if (insideTransaction.getStore() === this) return op()
-    const run = this._writes.then(op)
+    if (this._holds()) return op()
+    const run = this._writes.then(async () => {
+      const hold: Hold = { backend: this, open: true }
+      try {
+        return await holder.run(hold, op)
+      } finally {
+        hold.open = false
+      }
+    })
     this._writes = run.catch(() => undefined)
     return run
   }
 
   async transaction<T>(fn: (tx: StorageOperations) => Promise<T>): Promise<T> {
-    // In memory: snapshot the state and restore it if fn throws. Outside writes wait
-    // until the transaction ends (see MUTATORS), so the restore cannot discard them.
+    // In memory: snapshot the state and restore it if fn throws. Outside calls wait
+    // until the transaction ends (see GUARDED), so the restore cannot discard their
+    // writes and they never read provisional state.
     const body = async () => {
       const snapshot = this._snapshot()
       try {
-        return await insideTransaction.run(this, () => fn(this))
+        return await fn(this)
       } catch (e) {
         this._restore(snapshot)
         throw e
       }
     }
-    if (insideTransaction.getStore() === this) return body()
-    const run = this._writes.then(body)
-    this._writes = run.catch(() => undefined)
-    return run
+    // Nested: the outer hold is still open, so body runs at once with its own snapshot.
+    return this._serialized(body)
   }
 
   // ── Agents ──
