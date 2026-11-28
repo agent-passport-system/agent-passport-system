@@ -39,7 +39,7 @@ metadata:
 npm install agent-passport-system        # SDK: /core subpath is the curated default
 npm install agent-passport-system-mcp    # MCP server, all 154 tools by default, APS_PROFILE=essential for 28
 go get github.com/aeoess/agent-passport-go@v0.7.0   # Go SDK, byte-parity subset (passport, delegation, attribution, completion, in-toto, values)
-pip install agent-passport-system==4.3.0             # Python SDK
+pip install agent-passport-system==5.0.0             # Python SDK
 cargo add agent-passport-system@0.3.0                # Rust SDK, library crate agent_passport
 ```
 
