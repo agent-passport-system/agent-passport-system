@@ -1,5 +1,12 @@
 # Changelog
 
+## 9.0.1 (2026-11-28)
+
+### Security
+
+- `VolatileBackend` keeps its spend limit and its rollback guarantees (GHSA-2fvp-gpw7-fj88). `reserveSpend` refuses a non-numeric, non-finite or negative amount, a non-finite or negative lifetime, an invalid stored limit and an invalid or overflowing total before changing anything. `commitSpend` checks the stored reservation and the resulting total first, and commits a reservation only while it counts as pending. While a `transaction()` is open, writes from outside it wait until it ends, and a rollback restores copies of the reservations, so a failed transaction undoes only its own writes. The same fix is released for 8.x as 8.2.3 under the npm dist-tag `legacy-8`.
+- `tests/helpers/spend-matrix.ts` holds the numerical checks for any `StorageBackend`, run here against `VolatileBackend`.
+
 ## 9.0.0 (2026-11-28)
 
 ### Verified authority required for budget reservations

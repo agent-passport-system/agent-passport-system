@@ -10,6 +10,7 @@
 import { describe, it, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { VolatileBackend } from '../src/storage/volatile-backend.js'
+import { spendMatrix } from './helpers/spend-matrix.js'
 import { generateKeyPair } from '../src/crypto/keys.js'
 import type { StorageBackend, StoredAgentRecord } from '../src/storage/types.js'
 import type { Delegation, RevocationRecord, ActionReceipt } from '../src/types/passport.js'
@@ -345,5 +346,112 @@ describe('StorageBackend Test Suite (VolatileBackend)', () => {
     const a = await b.getAgent('lifecycle-agent')
     assert.ok(a)
     await b.close()
+  })
+})
+
+describe('VolatileBackend spend accounting numerical matrix', () => {
+  for (const c of spendMatrix) {
+    it(c.name, async () => { await c.run(async () => new VolatileBackend()) })
+  }
+
+  it('a reservation counts as pending until expiresAt and can be committed only before it', async () => {
+    const b = new VolatileBackend()
+    await b.putDelegation({ delegationId: 'd', spendLimit: 100 } as any)
+    const realNow = Date.now
+    let now = 1_000_000
+    Date.now = () => now
+    try {
+      const a = await b.reserveSpend('d', 80, 'usd', 10)
+      now += 10_000 // exactly expiresAt
+      const second = await b.reserveSpend('d', 80, 'usd', 10)
+      assert.equal(second.success, true, 'the first reservation no longer counts as pending')
+      assert.equal(await b.commitSpend(a.reservationId!), false, 'so it cannot be committed either')
+      assert.equal(await b.commitSpend(second.reservationId!), true)
+      assert.equal(await b.getSpentAmount('d'), 80)
+    } finally { Date.now = realNow }
+  })
+
+  it('a corrupted committed total refuses new reservations and is not reset', async () => {
+    const b = new VolatileBackend()
+    await b.putDelegation({ delegationId: 'd', spendLimit: 100 } as any)
+    ;(b as any).committedSpend.set('d', NaN)
+    assert.equal((await b.reserveSpend('d', 1, 'usd')).success, false)
+    assert.ok(Number.isNaN(await b.getSpentAmount('d')))
+  })
+
+  it('a negative committed total refuses new reservations', async () => {
+    const b = new VolatileBackend()
+    await b.putDelegation({ delegationId: 'd', spendLimit: 100 } as any)
+    ;(b as any).committedSpend.set('d', -50)
+    assert.equal((await b.reserveSpend('d', 120, 'usd')).success, false)
+  })
+
+  for (const [label, patch] of [
+    ['a negative amount', { amount: -5 }],
+    ['a NaN expiry', { expiresAt: NaN }],
+    ['an amount that takes the total past the safe range', { amount: Number.MAX_SAFE_INTEGER }],
+  ] as [string, Record<string, number>][]) {
+    it(`a stored reservation with ${label} is not committed and stays recorded`, async () => {
+      const b = new VolatileBackend()
+      await b.putDelegation({ delegationId: 'd' } as any)
+      const r = await b.reserveSpend('d', 10, 'usd')
+      ;(b as any).committedSpend.set('d', 10)
+      Object.assign((b as any).spendReservations.get(r.reservationId), patch)
+      assert.equal(await b.commitSpend(r.reservationId!), false)
+      assert.equal(await b.getSpentAmount('d'), 10)
+      assert.equal((b as any).spendReservations.get(r.reservationId).status, 'reserved')
+    })
+  }
+
+  it('two concurrent reservations cannot both pass the limit', async () => {
+    const b = new VolatileBackend()
+    await b.putDelegation({ delegationId: 'd', spendLimit: 100 } as any)
+    const [x, y] = await Promise.all([b.reserveSpend('d', 60, 'usd'), b.reserveSpend('d', 60, 'usd')])
+    assert.equal([x.success, y.success].filter(Boolean).length, 1)
+  })
+
+  it('a failed transaction keeps spend, revocations and nonces written outside it meanwhile', async () => {
+    const b = new VolatileBackend()
+    await b.putDelegation({ delegationId: 'd', spendLimit: 100 } as any)
+    let open!: () => void
+    const gate = new Promise<void>((resolve) => { open = resolve })
+    const tx = b.transaction(async () => { await gate; throw new Error('fail') })
+    const outside = (async () => {
+      const r = await b.reserveSpend('d', 90, 'usd')
+      assert.equal(await b.commitSpend(r.reservationId!), true)
+      await b.appendRevocation({ delegationId: 'other', revokedBy: 'x' } as any)
+      assert.equal(await b.checkAndStoreNonce('n1', 60), true)
+    })()
+    open()
+    await assert.rejects(tx, /fail/)
+    await outside
+    assert.equal(await b.getSpentAmount('d'), 90)
+    assert.equal(await b.isRevoked('other'), true)
+    assert.equal(await b.checkAndStoreNonce('n1', 60), false, 'the nonce is still recorded')
+    assert.equal((await b.reserveSpend('d', 11, 'usd')).success, false)
+  })
+
+  it('a failed transaction restores a reservation it committed', async () => {
+    const b = new VolatileBackend()
+    await b.putDelegation({ delegationId: 'd', spendLimit: 100 } as any)
+    const r = await b.reserveSpend('d', 40, 'usd')
+    await assert.rejects(b.transaction(async (tx) => {
+      assert.equal(await tx.commitSpend(r.reservationId!), true)
+      throw new Error('fail')
+    }), /fail/)
+    assert.equal(await b.getSpentAmount('d'), 0)
+    assert.equal((b as any).spendReservations.get(r.reservationId).status, 'reserved')
+    assert.equal(await b.commitSpend(r.reservationId!), true)
+    assert.equal(await b.getSpentAmount('d'), 40)
+  })
+
+  it('a stored reservation with an invalid amount is not committed and stays recorded', async () => {
+    const b = new VolatileBackend()
+    await b.putDelegation({ delegationId: 'd', spendLimit: 100 } as any)
+    const r = await b.reserveSpend('d', 10, 'usd')
+    ;(b as any).spendReservations.get(r.reservationId).amount = NaN
+    assert.equal(await b.commitSpend(r.reservationId!), false)
+    assert.equal(await b.getSpentAmount('d'), 0)
+    assert.equal((b as any).spendReservations.get(r.reservationId).status, 'reserved')
   })
 })
