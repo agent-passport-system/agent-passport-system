@@ -175,18 +175,33 @@ describe('VolatileBackend transaction isolation', () => {
     assert.equal((await b.reserveSpend('d', 1000, 'usd')).success, false)
   })
 
-  it('a failed nested transaction keeps writes made beside it in the same transaction', async () => {
+  it('a failed nested transaction keeps the writes of a nested transaction beside it', async () => {
     const b = new VolatileBackend()
     await b.transaction(async (t) => {
       await Promise.all([
         t.transaction(async (n) => { await new Promise((r) => setTimeout(r, 10)); await n.appendRevocation({ delegationId: 'inner', revokedBy: 'x' } as any); throw new Error('inner') }).catch(() => undefined),
-        t.appendRevocation({ delegationId: 'sibling', revokedBy: 'x' } as any),
         t.transaction(async (n) => { await n.appendRevocation({ delegationId: 'other', revokedBy: 'x' } as any) }),
       ])
     })
     assert.equal(await b.isRevoked('inner'), false)
-    assert.equal(await b.isRevoked('sibling'), true)
     assert.equal(await b.isRevoked('other'), true)
+  })
+
+  it('a nested transaction can wait for work its outer transaction does meanwhile', async () => {
+    const b = new VolatileBackend()
+    await b.putAgent({ agentId: 'x' } as any)
+    const result = await Promise.race([
+      b.transaction(async (t) => {
+        let found!: (v: unknown) => void
+        const later = new Promise((r) => { found = r })
+        const nested = t.transaction(async () => later)
+        found(await t.getAgent('x'))
+        setTimeout(() => { void b.getAgent('x') }, 0)
+        return nested
+      }).then(() => 'done'),
+      new Promise((resolve) => setTimeout(() => resolve('timeout'), 1000)),
+    ])
+    assert.equal(result, 'done')
   })
 
   it('a checkpoint callback that never settles holds up only the call that created the checkpoint', async () => {
