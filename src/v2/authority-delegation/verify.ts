@@ -95,7 +95,7 @@ function shapeState(failures: readonly AuthorityFailure[]): AuthorityValidationS
 }
 
 /** Result-only verification preserves the existing validation states and failures.
- * Capture plain records and options once, then verify the frozen snapshot in phase order.
+ * Snapshot and validate each member before reading the next, then verify in phase order.
  * Trust and revocation callbacks receive mutable copies, never the owned snapshot. */
 export function verifyAuthorityDelegationChain(
   rawChain: readonly unknown[],
@@ -127,22 +127,28 @@ export function verifyAuthorityDelegationChain(
     return result('invalid', [{ code: 'NONCANONICAL_VALUE', message: 'verification clock must be canonical UTC milliseconds' }])
   }
 
-  return verifyCapturedChain(capture(container), { now, trustRoot: trustRoot!, resolveVerificationKey: resolveVerificationKey!, resolveRevocation: resolveRevocation! })
+  return verifyChainMembers(container, { now, trustRoot: trustRoot!, resolveVerificationKey: resolveVerificationKey!, resolveRevocation: resolveRevocation! },
+    member => freezeOwned(snapshotPlainData(member)))
 }
 
-// Called only with an owned, deeply frozen snapshot. Callbacks receive fresh copies.
+// The legacy path captures members as schema validation reaches them. The budget path
+// supplies members from its already frozen full snapshot unchanged, so its registered
+// records are exactly those evaluated here. Callbacks always receive fresh copies.
 // The first failing phase determines the result, then the lowest member index.
-function verifyCapturedChain(
-  captured: readonly unknown[],
+function verifyChainMembers(
+  members: readonly unknown[],
   options: AuthorityChainVerificationOptions,
+  captureMember: (member: unknown) => unknown,
   revocationQuery?: (edge: 'start' | 'end') => void,
 ): AuthorityValidationResult {
   const { now, trustRoot, resolveVerificationKey, resolveRevocation } = options
-  const chain = captured as readonly AuthorityDelegationV1[]
+  const chain: AuthorityDelegationV1[] = []
   // Phase 1: closed schema and canonical values, member by member.
-  for (let i = 0; i < captured.length; i++) {
-    const failures = validateAuthorityDelegationShape(captured[i], { childIssuanceTime: false }).map(item => indexed(item, i))
+  for (let i = 0; i < members.length; i++) {
+    const snapshot = captureMember(members[i])
+    const failures = validateAuthorityDelegationShape(snapshot, { childIssuanceTime: false }).map(item => indexed(item, i))
     if (failures.length > 0) return result(shapeState(failures), failures)
+    chain.push(snapshot as AuthorityDelegationV1)
   }
 
   // Phase 2: delegation_id.
@@ -370,7 +376,7 @@ export function verifyAuthorityChainForBudget(
     if (edge === 'start' && startedAt === null) startedAt = at
     if (edge === 'end') completedAt = at
   }
-  const validation = verifyCapturedChain(snapshot, { ...config, now: evaluatedAt }, query)
+  const validation = verifyChainMembers(snapshot, { ...config, now: evaluatedAt }, member => member, query)
   if (validation.state !== 'valid') return failed(validation)
   const verifiedAt = readClock(config.now)
   if (clockInvalid || verifiedAt === null || verifiedAt < previous || startedAt === null || completedAt === null) return clockFailure()

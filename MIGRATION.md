@@ -47,7 +47,8 @@ cancellation, dispatch, commitment and shared-ancestor accounting rules remain i
 time. `validFrom` and `validUntil` intersect all members' windows. Revocation query
 start/completion times record when the configured source was queried. Source observation
 time and revision remain null because the resolver does not supply them. No freshness
-assurance is inferred. Reverify at dispatch to check current validity and revocation.
+assurance is inferred. `markDispatched` does not verify the chain. Before dispatch, the
+caller must verify the chain again to check current authority and revocation.
 
 The package version is unchanged. This section proposes migration for the next major
 release.

@@ -14,7 +14,8 @@ import {
 } from '../../src/index.js'
 import type {
   AuthorityDelegationBodyV1, AuthorityDelegationV1, AuthorityVerifierConfig,
-  VerifiedAuthorityChain, AuthorityChainVerifier,
+  VerifiedAuthorityChain, AuthorityChainVerifier, AuthorityBudgetLedgerOptions,
+  AuthorityChainVerificationOptions, AuthorityValidationResult,
 } from '../../src/index.js'
 
 const START = '2026-07-18T22:00:00.000Z'
@@ -366,3 +367,541 @@ test('selection context refusal is undecided and retains the selected chain', ()
   assert.equal(result.evaluations.length, 1)
   assert.equal(result.evaluations[0].code, 'AUTHORITY_CONTEXT_MISMATCH')
 })
+
+test('ledger verifier and clock properties cannot replace its private construction context', () => {
+  const f = fixture()
+  const other = createAuthorityChainVerifier(f.config)
+  const store = ledger(f.verifier)
+  const runtime = store as unknown as Record<string, unknown>
+  runtime.verifier = other
+  refused(store, handle(f.records, other), 'AUTHORITY_CONTEXT_MISMATCH')
+  for (const property of ['#verifier', 'clockOptions', '#clockOptions', 'now', 'maxVerificationAgeMs']) {
+    runtime[property] = property.includes('verifier') ? other : { now: () => END, maxVerificationAgeMs: -1 }
+  }
+  refused(store, handle(f.records, other), 'AUTHORITY_CONTEXT_MISMATCH')
+  assert.equal(store.reserve(handle(f.records, f.verifier), REF, UNIT, '25').code, 'RESERVED')
+})
+
+test('legacy schema rejection does not inspect later members of a long chain', t => {
+  const f = fixture()
+  const later = Array.from({ length: 255 }, () => structuredClone(f.root))
+  const originals = new Set<object>(later)
+  const ownNames = Object.getOwnPropertyNames
+  let reads = 0
+  const spy = t.mock.method(Object, 'getOwnPropertyNames', (value: object) => {
+    if (originals.has(value)) reads++
+    return ownNames(value)
+  })
+  let invalid: AuthorityValidationResult
+  let control: AuthorityValidationResult
+  let skippedReads: number
+  try {
+    invalid = verifyAuthorityDelegationChain([null, ...later], { ...f.config, now: NOW })
+    skippedReads = reads
+    // Positive control: the same instrumentation observes member 1 when member 0 passes schema.
+    control = verifyAuthorityDelegationChain([f.root, later[0]], { ...f.config, now: NOW })
+  } finally { spy.mock.restore() }
+  assert.deepEqual(invalid, {
+    state: 'invalid', valid: false,
+    failures: [{ code: 'SCHEMA_INVALID', message: 'delegation must be an exact closed v1 object', index: 0 }],
+  })
+  assert.equal(skippedReads, 0)
+  assert.ok(reads > 0)
+  assert.equal(control.failures[0]?.code, 'CHAIN_DUPLICATE_ID')
+})
+
+for (const boundary of ['root-start', 'root-end', 'child-start', 'child-end', 'completion'] as const) {
+  for (const fault of ['throws', 'noncanonical', 'rollback'] as const) {
+    test(`verification clock ${fault} at ${boundary} refuses without a handle`, () => {
+      const f = fixture()
+      const failAt = ['root-start', 'root-end', 'child-start', 'child-end', 'completion'].indexOf(boundary) + 1
+      let calls = 0
+      const verifier = createAuthorityChainVerifier({ ...f.config, now: () => {
+        const index = calls++
+        if (index === failAt) {
+          if (fault === 'throws') throw new Error('clock unavailable')
+          if (fault === 'noncanonical') return '2026-07-18T22:10:00Z'
+          return START
+        }
+        return new Date(Date.parse(NOW) + index).toISOString()
+      } })
+      const checked = verifyAuthorityChainForBudget(f.records, verifier)
+      assert.deepEqual(checked, {
+        ok: false, result: { state: 'invalid', valid: false, failures: [{
+          code: 'NONCANONICAL_VALUE',
+          message: 'verification clock must be canonical UTC milliseconds and nondecreasing',
+        }] },
+      })
+      assert.equal('chain' in checked, false)
+      assert.equal(calls, 6)
+    })
+  }
+}
+
+test('validity ending during verification cannot authorize a reservation', () => {
+  const f = fixture()
+  const validUntil = '2026-07-18T22:10:00.003Z'
+  const child = f.signedChild(body => { body.authority.time.not_after = validUntil })
+  let calls = 0
+  const verifier = createAuthorityChainVerifier({ ...f.config, now: () => new Date(Date.parse(NOW) + calls++).toISOString() })
+  const checked = verifyAuthorityChainForBudget([f.root, child], verifier)
+  assert.equal(calls, 6)
+  if (checked.ok) {
+    assert.equal(checked.chain.context.validUntil, validUntil)
+    assert.ok(checked.chain.context.verifiedAt >= validUntil)
+    refused(ledger(verifier, () => checked.chain.context.verifiedAt), checked.chain, 'AUTHORITY_STALE')
+  } else {
+    assert.equal('chain' in checked, false)
+  }
+})
+
+for (const maxVerificationAgeMs of [-1, NaN, Infinity]) {
+  test(`invalid maximum verification age ${maxVerificationAgeMs} refuses without mutation`, () => {
+    const f = fixture()
+    const store = new InMemoryAuthorityBudgetLedger(f.verifier, { now: () => NOW, maxVerificationAgeMs })
+    refused(store, handle(f.records, f.verifier), 'AUTHORITY_STALE')
+  })
+}
+
+test('all caller configuration and ledger option fields are captured at construction', () => {
+  const f = fixture()
+  const calls = { now: 0, keys: 0, trust: 0, revocation: 0, ledger: 0, replacements: 0 }
+  const config = {
+    policyId: f.config.policyId, revocationSourceId: f.config.revocationSourceId,
+    now: () => { calls.now++; return NOW },
+    resolveVerificationKey: (...args) => { calls.keys++; return f.config.resolveVerificationKey(...args) },
+    trustRoot: root => { calls.trust++; return f.config.trustRoot(root) },
+    resolveRevocation: record => { calls.revocation++; return f.config.resolveRevocation(record) },
+  } satisfies AuthorityVerifierConfig
+  const options = {
+    now: () => { calls.ledger++; return NOW }, maxVerificationAgeMs: 0,
+  } satisfies AuthorityBudgetLedgerOptions
+  const verifier = createAuthorityChainVerifier(config)
+  const store = new InMemoryAuthorityBudgetLedger(verifier, options)
+  config.policyId = 'changed-policy'
+  config.revocationSourceId = 'changed-source'
+  config.now = () => { calls.replacements++; return END }
+  config.resolveVerificationKey = () => { calls.replacements++; return null }
+  config.trustRoot = () => { calls.replacements++; return false }
+  config.resolveRevocation = () => { calls.replacements++; return 'revoked' }
+  options.now = () => { calls.replacements++; return END }
+  options.maxVerificationAgeMs = -1
+  const chain = handle(f.records, verifier)
+  assert.equal(chain.context.policyId, 'test-policy')
+  assert.equal(chain.context.revocationSourceId, 'test-source')
+  assert.equal(store.reserve(chain, REF, UNIT, '25').code, 'RESERVED')
+  assert.deepEqual(calls, { now: 6, keys: 2, trust: 1, revocation: 2, ledger: 1, replacements: 0 })
+})
+
+test('authorized fallback reserves the exact retained handles without re-verification', () => {
+  const f = fixture()
+  const limited = f.signedChild(body => { body.authority.spend = { mode: 'bounded', unit: UNIT, per_action: '10', cumulative: '100' } })
+  const calls = { keys: 0, trust: 0, revocation: 0, clock: 0, ledger: 0 }
+  const verifier = createAuthorityChainVerifier({
+    ...f.config,
+    now: () => { calls.clock++; return NOW },
+    resolveVerificationKey: (...args) => { calls.keys++; return f.config.resolveVerificationKey(...args) },
+    trustRoot: root => { calls.trust++; return f.config.trustRoot(root) },
+    resolveRevocation: record => { calls.revocation++; return f.config.resolveRevocation(record) },
+  })
+  const retained: VerifiedAuthorityChain[] = []
+  const reserved: VerifiedAuthorityChain[] = []
+  class RecordingLedger extends InMemoryAuthorityBudgetLedger {
+    override reserve(chain: VerifiedAuthorityChain, ref: string, unit: string, amount: string) {
+      reserved.push(chain)
+      assert.equal(chain, retained[retained.length - 1])
+      return super.reserve(chain, ref, unit, amount)
+    }
+  }
+  const store = new RecordingLedger(verifier, { now: () => { calls.ledger++; return NOW } })
+  const result = selectWithFallback({
+    held: [{ chain_id: 'preferred', chain: [f.root, limited] }, { chain_id: 'fallback', chain: f.records }],
+    preferred_chain_id: 'preferred', fallback: { authorization_ref: 'caller-approved-switch' },
+    requiredGrants: ['commerce:checkout'], verifier,
+    requiredSpend: { unit: UNIT, amount: '25', action_ref: REF },
+    reserveBudget: { reserve(chain, ref, unit, amount) {
+      retained.push(chain)
+      return store.reserve(chain, ref, unit, amount)
+    } },
+  })
+  assert.ok(result.selected)
+  assert.equal(result.chain_id, 'fallback')
+  assert.equal(result.switched_from, 'preferred')
+  assert.equal(result.fallback_ref, 'caller-approved-switch')
+  assert.equal(result.fallback_considered, true)
+  assert.deepEqual(result.evaluations.map(item => item.code), ['PER_ACTION_EXCEEDED', 'RESERVED'])
+  assert.equal(retained.length, 2)
+  assert.equal(reserved[0], retained[0])
+  assert.equal(reserved[1], retained[1])
+  assert.notEqual(retained[0], retained[1])
+  assert.deepEqual(retained[1].records, f.records)
+  assert.deepEqual(store.counter(limited.delegation_id), { reserved: '0', committed: '0' })
+  for (const record of f.records) assert.deepEqual(store.counter(record.delegation_id), { reserved: '25', committed: '0' })
+  assert.deepEqual(calls, { keys: 4, trust: 2, revocation: 4, clock: 12, ledger: 2 })
+})
+
+// Literal outputs captured from origin/main at df780cec7bb0efa6de1b07640194a83b2910b04a.
+// The baseline verifier was executed from a temporary git archive, without network access.
+// Keep these expectations independent of both current verification entry points.
+function legacyCorpus(f: ReturnType<typeof fixture>) {
+  const cases: {
+    name: string
+    records: readonly unknown[]
+    options?: Partial<AuthorityChainVerificationOptions>
+    expected: AuthorityValidationResult
+  }[] = [
+    {
+      name: 'success',
+      records: f.records,
+      expected: {
+        "state": "valid",
+        "valid": true,
+        "failures": []
+      },
+    },
+    {
+      name: 'empty-container',
+      records: [],
+      expected: {
+        "state": "invalid",
+        "valid": false,
+        "failures": [
+          {
+            "code": "SCHEMA_INVALID",
+            "message": "chain must be a container of at least one record"
+          }
+        ]
+      },
+    },
+    {
+      name: 'chain-ceiling',
+      records: Array(257).fill(f.root),
+      expected: {
+        "state": "indeterminate",
+        "valid": false,
+        "failures": [
+          {
+            "code": "RESOURCE_LIMIT",
+            "message": "chain exceeds this implementation's 256-record ceiling"
+          }
+        ]
+      },
+    },
+    {
+      name: 'noncanonical-clock',
+      records: f.records,
+      options: { now: '2026-07-18T22:10:00Z' },
+      expected: {
+        "state": "invalid",
+        "valid": false,
+        "failures": [
+          {
+            "code": "NONCANONICAL_VALUE",
+            "message": "verification clock must be canonical UTC milliseconds"
+          }
+        ]
+      },
+    },
+    {
+      name: 'phase1-schema',
+      records: [null],
+      expected: {
+        "state": "invalid",
+        "valid": false,
+        "failures": [
+          {
+            "code": "SCHEMA_INVALID",
+            "message": "delegation must be an exact closed v1 object",
+            "index": 0
+          }
+        ]
+      },
+    },
+    {
+      name: 'phase1-version',
+      records: [{ ...f.root, version: '2.0' }],
+      expected: {
+        "state": "unsupported",
+        "valid": false,
+        "failures": [
+          {
+            "code": "UNSUPPORTED_VERSION",
+            "message": "unsupported authority-delegation version",
+            "index": 0
+          }
+        ]
+      },
+    },
+    {
+      name: 'phase1-profile',
+      records: [f.root, f.signedChild(body => { (body.authority.scope as { profile: string }).profile = 'unknown' })],
+      expected: {
+        "state": "unsupported",
+        "valid": false,
+        "failures": [
+          {
+            "code": "UNSUPPORTED_PROFILE",
+            "message": "unsupported scope profile",
+            "index": 1
+          }
+        ]
+      },
+    },
+    {
+      name: 'phase2-id',
+      records: [{ ...f.root, nonce: '3'.repeat(32) }, f.records[1]],
+      expected: {
+        "state": "invalid",
+        "valid": false,
+        "failures": [
+          {
+            "code": "ID_MISMATCH",
+            "index": 0,
+            "message": "delegation content address does not match body"
+          }
+        ]
+      },
+    },
+    {
+      name: 'phase3-key',
+      records: f.records,
+      options: { resolveVerificationKey: () => null },
+      expected: {
+        "state": "indeterminate",
+        "valid": false,
+        "failures": [
+          {
+            "code": "KEY_RESOLUTION_FAILED",
+            "index": 0,
+            "message": "issuer verification key could not be resolved"
+          }
+        ]
+      },
+    },
+    {
+      name: 'phase3-key-scheme',
+      records: f.records,
+      options: { resolveVerificationKey: () => ({ outcome: 'unsupported_scheme' }) },
+      expected: {
+        "state": "unsupported",
+        "valid": false,
+        "failures": [
+          {
+            "code": "KEY_SCHEME_UNSUPPORTED",
+            "index": 0,
+            "message": "identifier scheme is not supported by the resolver"
+          }
+        ]
+      },
+    },
+    {
+      name: 'phase3-signature',
+      records: [f.root, { ...f.records[1], signature: '0'.repeat(128) }],
+      expected: {
+        "state": "invalid",
+        "valid": false,
+        "failures": [
+          {
+            "code": "SIGNATURE_INVALID",
+            "index": 1,
+            "message": "Ed25519 signature is invalid"
+          }
+        ]
+      },
+    },
+    {
+      name: 'phase4-duplicate',
+      records: [f.root, f.root],
+      expected: {
+        "state": "invalid",
+        "valid": false,
+        "failures": [
+          {
+            "code": "CHAIN_DUPLICATE_ID",
+            "index": 1,
+            "message": "delegation ID repeats in chain"
+          }
+        ]
+      },
+    },
+    {
+      name: 'phase5-trust',
+      records: f.records,
+      options: { trustRoot: () => false },
+      expected: {
+        "state": "invalid",
+        "valid": false,
+        "failures": [
+          {
+            "code": "ROOT_UNTRUSTED",
+            "index": 0,
+            "message": "root is not accepted by verifier trust policy"
+          }
+        ]
+      },
+    },
+    {
+      name: 'phase5-trust-unavailable',
+      records: f.records,
+      options: { trustRoot: () => { throw new Error('unavailable') } },
+      expected: {
+        "state": "indeterminate",
+        "valid": false,
+        "failures": [
+          {
+            "code": "ROOT_UNTRUSTED",
+            "index": 0,
+            "message": "root trust policy could not decide"
+          }
+        ]
+      },
+    },
+    {
+      name: 'phase6-parent',
+      records: [f.root, f.signedChild(body => { body.parent_delegation_id = 'sha256:' + '0'.repeat(64) })],
+      expected: {
+        "state": "invalid",
+        "valid": false,
+        "failures": [
+          {
+            "code": "PARENT_MISMATCH",
+            "index": 1,
+            "message": "child does not name immediate parent content address"
+          }
+        ]
+      },
+    },
+    {
+      name: 'phase7-continuity',
+      records: [f.root, f.signedChild(body => { body.issuer = 'did:example:other' })],
+      expected: {
+        "state": "invalid",
+        "valid": false,
+        "failures": [
+          {
+            "code": "CHAIN_CONTINUITY",
+            "index": 1,
+            "message": "child issuer is not parent subject"
+          }
+        ]
+      },
+    },
+    {
+      name: 'phase8-issuance',
+      records: [f.root, f.signedChild(body => { body.issued_at = END })],
+      expected: {
+        "state": "invalid",
+        "valid": false,
+        "failures": [
+          {
+            "code": "ISSUED_AT_OUTSIDE_PARENT",
+            "index": 1,
+            "message": "child was issued outside parent validity window"
+          }
+        ]
+      },
+    },
+    {
+      name: 'phase9-attenuation',
+      records: [f.root, f.signedChild(body => { body.authority.scope.grants = ['*'] })],
+      expected: {
+        "state": "invalid",
+        "valid": false,
+        "failures": [
+          {
+            "code": "SCOPE_WIDENING",
+            "facet": "scope",
+            "message": "child scope is not covered by parent scope",
+            "index": 1
+          }
+        ]
+      },
+    },
+    {
+      name: 'phase10-not-yet-valid',
+      records: f.records,
+      options: { now: '2026-07-18T21:59:59.999Z' },
+      expected: {
+        "state": "invalid",
+        "valid": false,
+        "failures": [
+          {
+            "code": "NOT_YET_VALID",
+            "index": 0,
+            "message": "delegation is not yet valid"
+          }
+        ]
+      },
+    },
+    {
+      name: 'phase10-expired',
+      records: f.records,
+      options: { now: END },
+      expected: {
+        "state": "invalid",
+        "valid": false,
+        "failures": [
+          {
+            "code": "EXPIRED",
+            "index": 0,
+            "message": "delegation has expired"
+          }
+        ]
+      },
+    },
+    {
+      name: 'phase11-revoked',
+      records: f.records,
+      options: { resolveRevocation: () => 'revoked' },
+      expected: {
+        "state": "invalid",
+        "valid": false,
+        "failures": [
+          {
+            "code": "REVOKED",
+            "index": 0,
+            "message": "delegation is revoked"
+          }
+        ]
+      },
+    },
+    {
+      name: 'phase11-unknown',
+      records: f.records,
+      options: { resolveRevocation: () => 'unknown' },
+      expected: {
+        "state": "indeterminate",
+        "valid": false,
+        "failures": [
+          {
+            "code": "REVOCATION_UNKNOWN",
+            "index": 0,
+            "message": "revocation status is unknown"
+          }
+        ]
+      },
+    },
+    {
+      name: 'phase2-before-phase3',
+      records: [{ ...f.root, nonce: '3'.repeat(32) }, { ...f.records[1], signature: '0'.repeat(128) }],
+      expected: {
+        "state": "invalid",
+        "valid": false,
+        "failures": [
+          {
+            "code": "ID_MISMATCH",
+            "index": 0,
+            "message": "delegation content address does not match body"
+          }
+        ]
+      },
+    },
+  ]
+  return cases
+}
+const legacyFixture = fixture()
+for (const entry of legacyCorpus(legacyFixture)) {
+  test(`pinned origin/main legacy output: ${entry.name}`, () => {
+    assert.deepEqual(verifyAuthorityDelegationChain(entry.records, { ...legacyFixture.config, now: NOW, ...entry.options }), entry.expected)
+  })
+}

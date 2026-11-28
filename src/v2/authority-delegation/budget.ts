@@ -35,13 +35,13 @@ export class InMemoryAuthorityBudgetLedger {
   private readonly counters = new Map<string, Counter>()
   private readonly reservations = new Map<string, Reservation>()
 
-  private readonly verifier: AuthorityChainVerifier
-  private readonly clockOptions: AuthorityBudgetLedgerOptions
+  readonly #verifier: AuthorityChainVerifier
+  readonly #clockOptions: AuthorityBudgetLedgerOptions
 
   /** Bind reservations to one configured verifier and a captured consumer clock. */
   constructor(verifier: AuthorityChainVerifier, options: AuthorityBudgetLedgerOptions = {}) {
-    this.verifier = verifier
-    this.clockOptions = Object.freeze({ now: options.now, maxVerificationAgeMs: options.maxVerificationAgeMs })
+    this.#verifier = verifier
+    this.#clockOptions = Object.freeze({ now: options.now, maxVerificationAgeMs: options.maxVerificationAgeMs })
   }
 
   /** Enforce prior verification before argument, footprint or idempotency checks.
@@ -52,7 +52,7 @@ export class InMemoryAuthorityBudgetLedger {
     unit: string,
     amountString: string,
   ): BudgetOperationResult {
-    const consumed = consumeVerifiedAuthorityChain(verifiedChain, this.verifier, this.clockOptions)
+    const consumed = consumeVerifiedAuthorityChain(verifiedChain, this.#verifier, this.#clockOptions)
     if (!consumed.ok) return consumed
     if (
       typeof actionRef !== 'string' || !ACTION_REF.test(actionRef) ||
