@@ -62,13 +62,44 @@ ledger, under one fixed limit table (`ledger_safe`):
   `commit_all_or_none`, `cancel_all_or_none`). Commit keeps reserved plus committed
   unchanged (`commit_preserves_charged`). The natural-number subtraction in commit and
   cancel never truncates on a reachable ledger (`reachable_holds`).
+- Each completed operation writes only its own entry, with its preconditions
+  (`commit_correct`, `reserve_res`, `dispatch_res`, `cancel_res`). An idempotent retry
+  changes nothing (`step_idempotent`). Committed entries never change and committed
+  counters never fall (`run_keeps_committed`, `run_committed_mono`). Unit and per_action
+  limits hold for every recorded entry (`run_limInv`). The ceiling also holds over the
+  reservation records themselves (`records_fit`), and `ledger_sound` states all of these
+  on one reachable ledger.
+- Acceptance in both directions: each completed result code holds exactly when its
+  conditions hold (`reserve_reserved_iff`, `dispatch_dispatched_iff`,
+  `commit_committed_iff`, `cancel_cancelled_iff`).
+
+## Chain-driven ledger (`ChainLedger.lean`)
+
+The ledger above charges the ids it is given. `ChainLedger.lean` derives them from the
+chain. A registry maps each id to its record and parent, a chain is admissible when it
+is rooted, linked and an F3 valid chain, and the charged ids are its bounded members.
+
+- An admissible chain ending at `x` holds exactly the ancestors of `x`
+  (`chain_eq_ancestors`), so the charged ids are exactly the bounded ancestors of `x`,
+  each once (`derived_iff_bounded_ancestor`, `derived_nodup`), charged against their own
+  records' limits.
+- In a valid chain unbounded members only stand above every bounded member
+  (`bounded_downward`).
+- A successful chain reserve charges every bounded ancestor of the leaf and nothing else
+  (`chain_reserve_charges`). Reservations under leaves that share a bounded ancestor fit
+  inside its one limit (`chain_shared_ancestor`).
+- Every reachable chain-driven ledger satisfies `ledger_sound` under the records' own
+  limits, and every recorded reservation charges exactly the bounded ancestors of an
+  admissible chain's leaf (`chain_ledger_sound`).
+- Kernel-evaluated examples: with a root of 100 and two children, the second child's 80
+  is refused, and a chain with the root cut off or a link skipped is refused.
 
 What the ledger proofs do not establish:
 
-- That the ids passed to reserve are the right ones. The model charges the list it is
-  given. Omitting a governing ancestor keeps both invariants true while that ancestor goes
-  uncharged. The SDK derives the list from a verified chain, and that step is outside the
-  model.
+- That the SDK chooses the ids the same way. `ChainLedger.lean` proves the derivation
+  on the model's chain. Matching budget.ts and the verifier to it is a reading of the
+  code, not a theorem.
+- Signatures, and authority that changes after issuance. The registry is fixed.
 - The SDK's quantity domain. Amounts are unbounded naturals here, where the SDK accepts
   canonical decimals up to 2^63 - 1.
 - Behaviour on a ledger that was not built by these calls. Counters always exist in the

@@ -41,10 +41,13 @@ Proved:
      and recorded ids are duplicate free
  10. the ceiling stated over the records themselves (`records_fit`), and accounting,
      both ceilings and the limit invariant together on one ledger (`ledger_sound`)
+ 11. acceptance: each completed result code holds if and only if its conditions hold
+     (`reserve_reserved_iff`, `dispatch_dispatched_iff`, `commit_committed_iff`,
+     `cancel_cancelled_iff`), so a model that refused valid requests would fail them
 
-Not proved: that the ids passed to reserve are all the bounded ancestors of the chain,
-and any refinement from budget.ts executions to `step`. Both are stated as abstraction
-above and in the README.
+Not proved here: that the ids passed to reserve are all the bounded ancestors of the
+chain. ChainLedger.lean (F7d) derives them from a rooted, linked, valid chain and proves
+it. Not proved anywhere: refinement from budget.ts executions to `step`.
 -/
 
 namespace APS.Ledger
@@ -1122,6 +1125,108 @@ theorem reachable_ids_nodup (lim : Id → Limit) (ops : List Op) (r : Ref) (p : 
     (hp : (run lim empty ops).res r = some p) : p.ids.Nodup :=
   run_nodupInv lim empty ops (by intro r p hp; simp [empty] at hp) r p hp
 
+/-! ### 12. Acceptance: each operation succeeds exactly when it should
+
+The theorems above say what holds when an operation succeeds. A model that refused
+every operation would satisfy them. These give the converse: each completed result
+code holds if and only if its stated conditions hold, so a valid request is accepted.
+-/
+
+theorem limitCheck_none_iff (lim : Id → Limit) (c : Id → Counter) (unit : String)
+    (amount : Nat) : ∀ (ids : List Id),
+    limitCheck lim c unit amount ids = none ↔
+      ∀ d ∈ ids, (lim d).unit = unit ∧ amount ≤ (lim d).perAction ∧
+        (c d).reserved + (c d).committed + amount ≤ (lim d).cumulative
+  | [] => by simp [limitCheck]
+  | x :: xs => by
+      have ih := limitCheck_none_iff lim c unit amount xs
+      simp only [limitCheck, List.mem_cons, forall_eq_or_imp]
+      by_cases h1 : (lim x).unit = unit
+      · by_cases h2 : (lim x).perAction < amount
+        · simp [h1, h2]; omega
+        · by_cases h3 : (lim x).cumulative < (c x).reserved + (c x).committed + amount
+          · simp [h1, h2, h3]; omega
+          · simp only [h1, h2, h3, ne_eq, not_true_eq_false, if_false, ih]
+            constructor
+            · intro h; exact ⟨⟨trivial, by omega, by omega⟩, h⟩
+            · intro h; exact h.2
+      · simp [h1]
+
+theorem fresh_reserved_iff (lim : Id → Limit) (L : Ledger) (r : Ref) (unit : String)
+    (amount : Nat) (ids : List Id) :
+    (fresh lim L r unit amount ids).1 = .reserved ↔
+      limitCheck lim L.counters unit amount ids = none := by
+  unfold fresh
+  cases hc : limitCheck lim L.counters unit amount ids with
+  | none => simp
+  | some e => simp [limitCheck_not_reserved hc]
+
+/-- Reserve newly reserves exactly when the ids are duplicate free, the ref is free or
+holds a cancelled reservation with the same footprint, and every limit check passes. -/
+theorem reserve_reserved_iff (lim : Id → Limit) (L : Ledger) (r : Ref) (unit : String)
+    (amount : Nat) (ids : List Id) :
+    (reserve lim L r unit amount ids).1 = .reserved ↔
+      ids.Nodup ∧
+      (L.res r = none ∨ ∃ p, L.res r = some p ∧ sameFootprint p unit amount ids = true ∧
+        p.state = .cancelled) ∧
+      limitCheck lim L.counters unit amount ids = none := by
+  unfold reserve
+  by_cases hn : ids.Nodup
+  · simp only [hn, not_true_eq_false, if_false, true_and]
+    cases hp : L.res r with
+    | none => simp [fresh_reserved_iff]
+    | some p =>
+      by_cases hf : sameFootprint p unit amount ids = true
+      · by_cases hs : p.state = .cancelled
+        · simp [hf, hs, fresh_reserved_iff]
+        · simp [hf, hs]
+      · simp [hf]
+  · simp [hn]
+
+theorem dispatch_dispatched_iff (L : Ledger) (r : Ref) :
+    (dispatch L r).1 = .dispatched ↔ ∃ p, L.res r = some p ∧ p.state = .reserved := by
+  unfold dispatch
+  cases hp : L.res r with
+  | none => simp
+  | some p => cases hs : p.state <;> simp [hs]
+
+theorem commit_committed_iff (L : Ledger) (r : Ref) :
+    (commit L r).1 = .committed ↔ ∃ p, L.res r = some p ∧
+      (p.state = .reserved ∨ p.state = .dispatched) ∧ holds L.counters p = true := by
+  unfold commit
+  cases hp : L.res r with
+  | none => simp
+  | some p =>
+    cases hh : holds L.counters p <;> cases hs : p.state <;> simp [hs, hh]
+
+theorem cancel_cancelled_iff (L : Ledger) (r : Ref) :
+    (cancel L r).1 = .cancelled ↔ ∃ p, L.res r = some p ∧ p.state = .reserved ∧
+      holds L.counters p = true := by
+  unfold cancel
+  cases hp : L.res r with
+  | none => simp
+  | some p =>
+    cases hh : holds L.counters p <;> cases hs : p.state <;> simp [hs, hh]
+
+/-- On reachable ledgers the counter precondition of commit and cancel always holds,
+so acceptance depends only on the entry's state. -/
+theorem reachable_commit_iff (lim : Id → Limit) (ops : List Op) (r : Ref) :
+    (commit (run lim empty ops) r).1 = .committed ↔
+      ∃ p, (run lim empty ops).res r = some p ∧
+        (p.state = .reserved ∨ p.state = .dispatched) := by
+  rw [commit_committed_iff]
+  constructor
+  · rintro ⟨p, hp, hs, _⟩; exact ⟨p, hp, hs⟩
+  · rintro ⟨p, hp, hs⟩; exact ⟨p, hp, hs, reachable_holds lim ops r p hp hs⟩
+
+theorem reachable_cancel_iff (lim : Id → Limit) (ops : List Op) (r : Ref) :
+    (cancel (run lim empty ops) r).1 = .cancelled ↔
+      ∃ p, (run lim empty ops).res r = some p ∧ p.state = .reserved := by
+  rw [cancel_cancelled_iff]
+  constructor
+  · rintro ⟨p, hp, hs, _⟩; exact ⟨p, hp, hs⟩
+  · rintro ⟨p, hp, hs⟩; exact ⟨p, hp, hs, reachable_holds lim ops r p hp (Or.inl hs)⟩
+
 end APS.Ledger
 
 #print axioms APS.Ledger.ceiling
@@ -1246,3 +1351,19 @@ end APS.Ledger
 #print axioms APS.Ledger.reachable_ids_nodup
 
 #print axioms APS.Ledger.limitCheck_code
+
+#print axioms APS.Ledger.limitCheck_none_iff
+
+#print axioms APS.Ledger.fresh_reserved_iff
+
+#print axioms APS.Ledger.reserve_reserved_iff
+
+#print axioms APS.Ledger.dispatch_dispatched_iff
+
+#print axioms APS.Ledger.commit_committed_iff
+
+#print axioms APS.Ledger.cancel_cancelled_iff
+
+#print axioms APS.Ledger.reachable_commit_iff
+
+#print axioms APS.Ledger.reachable_cancel_iff
