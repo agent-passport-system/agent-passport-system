@@ -1,5 +1,14 @@
 # Changelog
 
+## 9.0.2 (2026-11-28)
+
+### Security
+
+- `VolatileBackend` isolates a transaction from every other caller (GHSA-gqp7-85q7-mr89). In 9.0.1 outside writes waited for an open `transaction()`, but outside reads still ran during it and could see state the transaction later rolled back. Every data operation, reads included, now runs alone in the order it was called, and calls from outside a transaction wait until it ends. Calls made inside a transaction belong to it and also run one at a time, so a failed nested transaction undoes only its own writes, including when it runs under `Promise.all` beside other calls. A rollback now restores a receipt tombstoned inside the failed transaction. Records are stored and returned as copies, so a caller that keeps an object cannot change stored state. Checkpoint callbacks run after the lock is released and only once the enclosing transaction has kept the checkpoint, so a slow callback holds up only the call that created the checkpoint. Calls through the prototype take the lock too. The same fix is released for 8.x as 8.2.4 under the npm dist-tag `legacy-8`.
+- `tests/storage-transaction-isolation.test.ts` covers concurrent transactions, failed callbacks, lock release, a transaction's own calls, nested transactions, expiry while a commit waits, reads used for authorization, tombstone rollback, record copies and checkpoint callbacks.
+
+Known limits: a transaction that waits for outside work which itself calls the same backend waits forever, and code a transaction starts in its own async context (timers it sets, event listeners it triggers synchronously) belongs to the transaction. `VolatileBackend` keeps nothing across restarts and is not a persistent store.
+
 ## 9.0.1 (2026-11-28)
 
 ### Security
