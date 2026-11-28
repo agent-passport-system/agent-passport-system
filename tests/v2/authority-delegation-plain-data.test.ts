@@ -19,6 +19,8 @@ import {
   AUTHORITY_DELEGATION_RECORD_TYPE,
   AUTHORITY_DELEGATION_VERSION,
   InMemoryAuthorityBudgetLedger,
+  createAuthorityChainVerifier,
+  verifyAuthorityChainForBudget,
   REPUTATION_PROFILE_V1,
   REVERSIBILITY_PROFILE_V1,
   SCOPE_PROFILE_V1,
@@ -33,6 +35,7 @@ import {
   verifyAuthorityDelegationChain,
 } from '../../src/v2/authority-delegation/index.js'
 import type {
+  VerifiedAuthorityChain,
   AuthorityChainVerificationOptions,
   AuthorityDelegationBodyV1,
   AuthorityDelegationV1,
@@ -140,6 +143,18 @@ function chainOptions(trustedId: string): AuthorityChainVerificationOptions {
   }
 }
 
+const budgetVerifier = createAuthorityChainVerifier({
+  ...chainOptions(root.delegation_id), now: () => NOW,
+  policyId: 'plain-data-tests', revocationSourceId: 'test-active',
+})
+function budgetInput(records: readonly unknown[]): VerifiedAuthorityChain {
+  const checked = verifyAuthorityChainForBudget(records, budgetVerifier)
+  if (checked.ok) return checked.chain
+  assert.equal('chain' in checked, false)
+  assert.deepEqual(checked.result, verifyAuthorityDelegationChain(records, chainOptions(root.delegation_id)))
+  return records as unknown as VerifiedAuthorityChain
+}
+
 function codesOf(checked: { failures: { code: string }[] }): string[] {
   return checked.failures.map(item => item.code)
 }
@@ -238,9 +253,9 @@ test('an accessor property whose getter throws and counts its calls is never cal
   assert.equal(checked.failures[0]?.code, 'SCHEMA_INVALID')
   assert.equal(callCount, 0)
 
-  const ledger = new InMemoryAuthorityBudgetLedger()
-  const reserved = ledger.reserve([root, badChild], 'a'.repeat(64), 'iso4217:USD:minor', '10')
-  assert.deepEqual(reserved, { ok: false, code: 'CONFLICT' })
+  const ledger = new InMemoryAuthorityBudgetLedger(budgetVerifier, { now: () => NOW })
+  const reserved = ledger.reserve(budgetInput([root, badChild]), 'a'.repeat(64), 'iso4217:USD:minor', '10')
+  assert.deepEqual(reserved, { ok: false, code: 'AUTHORITY_UNVERIFIED' })
   assert.deepEqual(ledger.counter(root.delegation_id), { reserved: '0', committed: '0' })
   assert.equal(callCount, 0)
 
@@ -295,7 +310,7 @@ test('a cycle inside a facet with an unsupported profile is SCHEMA_INVALID, neve
   assert.deepEqual(codesOf(checked), ['SCHEMA_INVALID', 'UNSUPPORTED_PROFILE'])
 })
 
-test('any Proxy member is SCHEMA_INVALID, whatever its get trap or its descriptors show, and the ledger gives CONFLICT', () => {
+test('any Proxy member is SCHEMA_INVALID, whatever its get trap or its descriptors show, and reservation requires prior verification', () => {
   // The descriptor truth is an unsupported profile; the get() trap lies that it is the
   // supported one. A Proxy member is rejected outright, before any of its descriptors
   // are read, so it is invalid rather than judged unsupported by the descriptor value.
@@ -312,10 +327,10 @@ test('any Proxy member is SCHEMA_INVALID, whatever its get trap or its descripto
   const invalidChecked = verifyAuthorityDelegationChain([root, invalidChild], chainOptions(root.delegation_id))
   assert.equal(invalidChecked.state, 'invalid', 'a Proxy member is invalid, never unsupported by its descriptor value')
   assert.ok(codesOf(invalidChecked).includes('SCHEMA_INVALID'))
-  const ledgerForUnsupportedView = new InMemoryAuthorityBudgetLedger()
+  const ledgerForUnsupportedView = new InMemoryAuthorityBudgetLedger(budgetVerifier, { now: () => NOW })
   assert.deepEqual(
-    ledgerForUnsupportedView.reserve([root, invalidChild], 'a'.repeat(64), 'iso4217:USD:minor', '1'),
-    { ok: false, code: 'CONFLICT' },
+    ledgerForUnsupportedView.reserve(budgetInput([root, invalidChild]), 'a'.repeat(64), 'iso4217:USD:minor', '1'),
+    { ok: false, code: 'AUTHORITY_UNVERIFIED' },
   )
 
   // The descriptor truth is the supported profile, signed as such; the get() trap lies
@@ -338,10 +353,10 @@ test('any Proxy member is SCHEMA_INVALID, whatever its get trap or its descripto
   const presentedChecked = verifyAuthorityDelegationChain([root, presentedChild], chainOptions(root.delegation_id))
   assert.equal(presentedChecked.state, 'invalid', 'a Proxy member must never be judged valid by its descriptors')
   assert.ok(codesOf(presentedChecked).includes('SCHEMA_INVALID'))
-  const ledgerForSupportedView = new InMemoryAuthorityBudgetLedger()
+  const ledgerForSupportedView = new InMemoryAuthorityBudgetLedger(budgetVerifier, { now: () => NOW })
   assert.deepEqual(
-    ledgerForSupportedView.reserve([root, presentedChild], 'a'.repeat(64), 'iso4217:USD:minor', '1'),
-    { ok: false, code: 'CONFLICT' },
+    ledgerForSupportedView.reserve(budgetInput([root, presentedChild]), 'a'.repeat(64), 'iso4217:USD:minor', '1'),
+    { ok: false, code: 'AUTHORITY_UNVERIFIED' },
   )
 })
 
@@ -358,9 +373,9 @@ test('a valid chain decoded with JSON.parse in another realm verifies exactly li
   // The whole chain array, and every member it holds, decoded together in another realm.
   const wholeChainCrossRealm = decodeInNewRealm(chain)
   assert.deepEqual(verifyAuthorityDelegationChain(wholeChainCrossRealm, chainOptions(root.delegation_id)), inRealmChecked)
-  const wholeChainLedger = new InMemoryAuthorityBudgetLedger()
+  const wholeChainLedger = new InMemoryAuthorityBudgetLedger(budgetVerifier, { now: () => NOW })
   assert.equal(
-    wholeChainLedger.reserve(wholeChainCrossRealm, 'a'.repeat(64), 'iso4217:USD:minor', '1').ok,
+    wholeChainLedger.reserve(budgetInput(wholeChainCrossRealm), 'a'.repeat(64), 'iso4217:USD:minor', '1').ok,
     true,
   )
   for (const member of wholeChainCrossRealm) {
@@ -371,9 +386,9 @@ test('a valid chain decoded with JSON.parse in another realm verifies exactly li
   // this realm.
   const perMemberCrossRealm = chain.map(member => decodeInNewRealm(member))
   assert.deepEqual(verifyAuthorityDelegationChain(perMemberCrossRealm, chainOptions(root.delegation_id)), inRealmChecked)
-  const perMemberLedger = new InMemoryAuthorityBudgetLedger()
+  const perMemberLedger = new InMemoryAuthorityBudgetLedger(budgetVerifier, { now: () => NOW })
   assert.equal(
-    perMemberLedger.reserve(perMemberCrossRealm, 'b'.repeat(64), 'iso4217:USD:minor', '1').ok,
+    perMemberLedger.reserve(budgetInput(perMemberCrossRealm), 'b'.repeat(64), 'iso4217:USD:minor', '1').ok,
     true,
   )
   for (const member of perMemberCrossRealm) {
@@ -474,9 +489,9 @@ function assertHostileProxyIsAlwaysContained(label: string, memberShaped: unknow
   }, `${label}: chain container must not throw`)
 
   assert.doesNotThrow(() => {
-    const ledger = new InMemoryAuthorityBudgetLedger()
-    const reserved = ledger.reserve([root, memberShaped] as unknown as AuthorityDelegationV1[], 'a'.repeat(64), 'iso4217:USD:minor', '1')
-    assert.deepEqual(reserved, { ok: false, code: 'CONFLICT' }, `${label}: ledger chain member`)
+    const ledger = new InMemoryAuthorityBudgetLedger(budgetVerifier, { now: () => NOW })
+    const reserved = ledger.reserve(budgetInput([root, memberShaped] as unknown as AuthorityDelegationV1[]), 'a'.repeat(64), 'iso4217:USD:minor', '1')
+    assert.deepEqual(reserved, { ok: false, code: 'AUTHORITY_UNVERIFIED' }, `${label}: ledger chain member`)
   }, `${label}: ledger chain member must not throw`)
 
   assert.throws(
@@ -533,9 +548,9 @@ test('a Proxy chain container is invalid even when its own descriptors show a fu
   // view never reaches the record ceiling and this stays a container failure.
   assert.deepEqual(codesOf(checked), ['SCHEMA_INVALID'])
 
-  const ledger = new InMemoryAuthorityBudgetLedger()
-  const reserved = ledger.reserve(widenedLengthView as unknown as AuthorityDelegationV1[], 'a'.repeat(64), 'iso4217:USD:minor', '1')
-  assert.deepEqual(reserved, { ok: false, code: 'CONFLICT' })
+  const ledger = new InMemoryAuthorityBudgetLedger(budgetVerifier, { now: () => NOW })
+  const reserved = ledger.reserve(budgetInput(widenedLengthView as unknown as AuthorityDelegationV1[]), 'a'.repeat(64), 'iso4217:USD:minor', '1')
+  assert.deepEqual(reserved, { ok: false, code: 'AUTHORITY_UNVERIFIED' })
 })
 
 /** A null-prototype object whose own "constructor" data property names `constructorFn`:
@@ -605,7 +620,7 @@ function assertPlainDataAttackIsRejected(label: string, corrupt: (target: any) =
   assert.equal(controlChecked.state, 'valid', `${label}: control verify`)
   assert.equal(isAuthorityDelegationV1(structuredClone(signedChild)), true, `${label}: control isAuthorityDelegationV1`)
   assert.equal(
-    new InMemoryAuthorityBudgetLedger().reserve([root, structuredClone(signedChild)], 'a'.repeat(64), 'iso4217:USD:minor', '1').code,
+    new InMemoryAuthorityBudgetLedger(budgetVerifier, { now: () => NOW }).reserve(budgetInput([root, structuredClone(signedChild)]), 'a'.repeat(64), 'iso4217:USD:minor', '1').code,
     'RESERVED',
     `${label}: control ledger`,
   )
@@ -623,13 +638,13 @@ function assertPlainDataAttackIsRejected(label: string, corrupt: (target: any) =
   assert.equal(isAuthorityDelegationV1(corrupt(structuredClone(signedChild))), false, `${label}: isAuthorityDelegationV1`)
 
   assert.deepEqual(
-    new InMemoryAuthorityBudgetLedger().reserve(
-      [root, corrupt(structuredClone(signedChild))] as unknown as AuthorityDelegationV1[],
+    new InMemoryAuthorityBudgetLedger(budgetVerifier, { now: () => NOW }).reserve(budgetInput(
+      [root, corrupt(structuredClone(signedChild))] as unknown as AuthorityDelegationV1[]),
       'a'.repeat(64),
       'iso4217:USD:minor',
       '1',
     ),
-    { ok: false, code: 'CONFLICT' },
+    { ok: false, code: 'AUTHORITY_UNVERIFIED' },
     `${label}: ledger`,
   )
 
@@ -787,7 +802,7 @@ test('a chain container carrying an own property that is neither an index nor "l
 
   assert.equal(verifyAuthorityDelegationChain(container, chainOptions(root.delegation_id)).state, 'valid')
   assert.equal(
-    new InMemoryAuthorityBudgetLedger().reserve(container as AuthorityDelegationV1[], 'a'.repeat(64), 'iso4217:USD:minor', '1').code,
+    new InMemoryAuthorityBudgetLedger(budgetVerifier, { now: () => NOW }).reserve(budgetInput(container as AuthorityDelegationV1[]), 'a'.repeat(64), 'iso4217:USD:minor', '1').code,
     'RESERVED',
   )
 
@@ -987,7 +1002,7 @@ test('the verifier reads each member of its options object exactly once, and a t
   assert.deepEqual(codesOf(contained), ['NONCANONICAL_VALUE'])
 })
 
-test('a chain container with an own Symbol.iterator is SCHEMA_INVALID, and the ledger gives CONFLICT', () => {
+test('a chain container with an own Symbol.iterator is SCHEMA_INVALID, and reservation requires prior verification', () => {
   const properChild = issueSubAuthorityDelegation(root, childBody(root), childKeys.privateKey, {
     now: ROOT_NOT_BEFORE,
     resolveVerificationKey: resolveKeys,
@@ -1000,7 +1015,7 @@ test('a chain container with an own Symbol.iterator is SCHEMA_INVALID, and the l
   const plainContainer: unknown[] = [root, properChild]
   assert.equal(verifyAuthorityDelegationChain(plainContainer, chainOptions(root.delegation_id)).state, 'valid')
   assert.equal(
-    new InMemoryAuthorityBudgetLedger().reserve(plainContainer as AuthorityDelegationV1[], 'a'.repeat(64), 'iso4217:USD:minor', '1').code,
+    new InMemoryAuthorityBudgetLedger(budgetVerifier, { now: () => NOW }).reserve(budgetInput(plainContainer as AuthorityDelegationV1[]), 'a'.repeat(64), 'iso4217:USD:minor', '1').code,
     'RESERVED',
   )
 
@@ -1014,8 +1029,8 @@ test('a chain container with an own Symbol.iterator is SCHEMA_INVALID, and the l
   assert.ok(codesOf(checked).includes('SCHEMA_INVALID'))
 
   assert.deepEqual(
-    new InMemoryAuthorityBudgetLedger().reserve(hostileContainer as unknown as AuthorityDelegationV1[], 'a'.repeat(64), 'iso4217:USD:minor', '1'),
-    { ok: false, code: 'CONFLICT' },
+    new InMemoryAuthorityBudgetLedger(budgetVerifier, { now: () => NOW }).reserve(budgetInput(hostileContainer as unknown as AuthorityDelegationV1[]), 'a'.repeat(64), 'iso4217:USD:minor', '1'),
+    { ok: false, code: 'AUTHORITY_UNVERIFIED' },
   )
 })
 
@@ -1045,8 +1060,8 @@ test('a member named "__proto__" stays a member of the snapshot, so a signed rec
     const checked = verifyAuthorityDelegationChain([record], chainOptions(root.delegation_id))
     assert.equal(checked.state, 'invalid', label)
     assert.equal(checked.failures[0]?.code, 'SCHEMA_INVALID', label)
-    const ledger = new InMemoryAuthorityBudgetLedger()
-    assert.equal(ledger.reserve([record], 'a'.repeat(64), 'iso4217:USD:minor', '1').code, 'CONFLICT', label)
+    const ledger = new InMemoryAuthorityBudgetLedger(budgetVerifier, { now: () => NOW })
+    assert.equal(ledger.reserve(budgetInput([record]), 'a'.repeat(64), 'iso4217:USD:minor', '1').code, 'AUTHORITY_UNVERIFIED', label)
   }
   const bodyWithProto = JSON.parse(`${JSON.stringify(rootBody()).slice(0, -1)},"__proto__":null}`)
   assert.throws(() => issueAuthorityDelegation(bodyWithProto, rootKeys.privateKey), /\(SCHEMA_INVALID\)$/)

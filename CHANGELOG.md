@@ -1,5 +1,20 @@
 # Changelog
 
+## 9.0.0 (2026-11-28)
+
+### Verified authority required for budget reservations
+
+Budget reservations now require a verified authority chain produced by the APS verifier. Earlier versions required callers to verify the delegation chain before passing it to the ledger, and the known callers in this SDK did. Version 9.0.0 enforces that requirement at runtime. The ledger accepts only a verified chain from its own configured verifier, checks the verification context, and derives the bounded delegation ids from the verified records. A successful reservation does not replace the authority check required before dispatch.
+
+This is a breaking API change. Applications calling `InMemoryAuthorityBudgetLedger.reserve` or implementing `AuthorityBudgetReserver` must move to the verified chain interface (see MIGRATION.md).
+
+### Breaking changes
+
+- Authority budget reservation enforces prior verification at runtime. Construct a configured verifier with `createAuthorityChainVerifier`, obtain a `VerifiedAuthorityChain` from `verifyAuthorityChainForBudget`, and pass that handle to a ledger constructed with the same verifier. `reserve` no longer accepts record arrays.
+- Reservation checks registered handle identity, configured verifier identity and the consumer clock before argument, footprint and idempotency checks. Refusals use `AUTHORITY_UNVERIFIED`, `AUTHORITY_CONTEXT_MISMATCH` or `AUTHORITY_STALE` without changing ledger state. Existing budget arithmetic and reservation lifecycle rules are preserved.
+- Chain selection takes `verifier` instead of `options` and carries the verified snapshot through scope checking and reservation. Custom reservers use `consumeVerifiedAuthorityChain` to enforce the same runtime checks.
+- Verification context records policy/source identifiers, evaluation and completion times, the intersected validity window and revocation query times. Query times do not establish source data freshness. `markDispatched` does not verify the chain. Before dispatch, the caller must verify the chain again to check current authority and revocation. The result-only verification API retains its output.
+
 ## 8.2.2 (2026-11-28)
 
 ### Security

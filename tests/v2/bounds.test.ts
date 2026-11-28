@@ -49,7 +49,7 @@ import {
   type AuthorityExhaustion,
   type BoundEvaluation,
 } from '../../src/v2/bounds/index.js'
-import { verifyAuthorityDelegationChain } from '../../src/v2/authority-delegation/verify.js'
+import { createAuthorityChainVerifier, verifyAuthorityDelegationChain } from '../../src/v2/authority-delegation/verify.js'
 import { InMemoryAuthorityBudgetLedger } from '../../src/v2/authority-delegation/budget.js'
 import { isPurposePermitted as isPurposePermittedOriginal } from '../../src/core/data-lifecycle.js'
 
@@ -366,7 +366,10 @@ describe('v2/bounds: nothing existing changed', () => {
   })
 
   test('the budget kind reads the ledger counter shape rather than a shape of its own', () => {
-    const ledger = new InMemoryAuthorityBudgetLedger()
+    const ledger = new InMemoryAuthorityBudgetLedger(createAuthorityChainVerifier({
+      policyId: 'bounds-test', revocationSourceId: 'test', now: () => '2026-09-23T10:00:00.000Z',
+      resolveVerificationKey: () => null, trustRoot: () => false, resolveRevocation: () => 'unknown',
+    }))
     const counter = ledger.counter('sha256:' + 'a'.repeat(64))
     const budgetCase = vectors.evaluation_cases.find(v => v.bound.kind === 'budget')
     assert.ok(budgetCase, 'the fixture must carry a budget evaluation case')

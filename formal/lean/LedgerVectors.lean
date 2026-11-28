@@ -129,11 +129,37 @@ def memberJson (m : Member) : Json :=
       | .bounded u p c => Json.mkObj [("mode", "bounded"), ("unit", toJson u),
           ("per_action", toJson p), ("cumulative", toJson c)])]
 
+/-- The root-first chain to a member, through its parents. -/
+def chainTo : Nat → Nat → List Nat
+  | 0, _ => []
+  | fuel + 1, d => match (find d).bind (·.parent) with
+    | none => [d]
+    | some p => chainTo fuel p ++ [d]
+
+/-- Explicit boundary sequences for every bounded member, along the chain to it, so each
+check is reached rather than left to chance: exactly per_action, per_action plus one,
+filling to exactly the cumulative limit, one more, then a cancel that frees capacity
+and a reserve of one that now fits. -/
+def boundarySeqs : List (List COp) :=
+  members.filterMap fun m => match m.spend with
+    | .unbounded => none
+    | .bounded u p c =>
+      let ch := chainTo 8 m.id
+      let fill := c - p
+      some [
+        .reserve 1 u p ch,
+        .reserve 2 u (p + 1) ch,
+        .reserve 3 u fill ch,
+        .reserve 4 u 1 ch,
+        .cancel 3,
+        .reserve 5 u 1 ch,
+        .dispatch 1, .commit 1, .reserve 4 u 1 ch]
+
 def sequences : List (List COp) :=
   let rec build : Nat → Nat → List (List COp)
     | 0, _ => []
     | n + 1, s => let (ops, s') := genSeq 12 s; ops :: build n s'
-  build 300 20261128
+  boundarySeqs ++ build 300 20261128
 
 def main : IO Unit := do
   let out := Json.mkObj [

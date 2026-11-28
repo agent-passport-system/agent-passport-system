@@ -4,9 +4,9 @@
 import { isValidScopeGrant, scopeGrantCovers } from '../authority-delegation/scope.js'
 import { readPlainDataChainContainer, snapshotPlainData } from '../authority-delegation/plain-data.js'
 import type { PlainDataChainRejection } from '../authority-delegation/plain-data.js'
-import { verifyAuthorityDelegationChain } from '../authority-delegation/verify.js'
+import { verifyAuthorityChainForBudget } from '../authority-delegation/verify.js'
 import type {
-  AuthorityDelegationV1,
+  VerifiedAuthorityChain,
   AuthorityValidationResult,
 } from '../authority-delegation/types.js'
 import {
@@ -118,6 +118,7 @@ function readRequirement(
 interface Evaluated {
   evaluation: ChainEvaluation
   result: AuthorityValidationResult | null
+  chain?: VerifiedAuthorityChain
 }
 
 /**
@@ -134,9 +135,7 @@ interface Evaluated {
 function evaluateHeldChain(
   entry: ReadHeldChain,
   needed: readonly string[],
-  spend: RequiredSpendV1 | null,
   input: ChainSelectionInput,
-  reserveBudget: AuthorityBudgetReserver | null,
 ): Evaluated {
   const refuse = (code: string, chainState: ChainEvaluation['chain_state']): Evaluated => ({
     evaluation: { chain_id: entry.chain_id, outcome: 'refuses', code, chain_state: chainState },
@@ -156,10 +155,7 @@ function evaluateHeldChain(
     // Deferred to the chain verifier so the code for an unreadable container is named in
     // exactly one place in this SDK. It reads the caller's value itself in this branch,
     // which is the branch where there is nothing to snapshot.
-    const result = verifyAuthorityDelegationChain(
-      Array.isArray(entry.chain) ? (entry.chain as readonly unknown[]) : [],
-      input.options,
-    )
+    const { result } = verifyAuthorityChainForBudget(entry.chain as readonly unknown[], input.verifier)
     const code = result.failures[0]?.code ?? 'SCHEMA_INVALID'
     return result.state === 'invalid' ? refuse(code, result.state) : undecided(code, result.state)
   }
@@ -178,15 +174,16 @@ function evaluateHeldChain(
     }
   }
 
-  const result = verifyAuthorityDelegationChain(records, input.options)
-  if (result.state !== 'valid') {
+  const verified = verifyAuthorityChainForBudget(records, input.verifier)
+  const result: AuthorityValidationResult = { ...verified.result, failures: verified.result.failures.map(failure => ({ ...failure })) }
+  if (!verified.ok) {
     const code = result.failures[0]?.code ?? result.state
     return result.state === 'invalid' ? refuse(code, result.state) : undecided(code, result.state)
   }
 
   // Scope. The leaf's grants are what the chain's own narrowing has already reduced the
   // root's grants to, which verification above established.
-  const leaf = records[records.length - 1] as AuthorityDelegationV1
+  const leaf = verified.chain.records[verified.chain.records.length - 1]
   const grants = leaf.authority.scope.grants
   for (const want of needed) {
     if (!grants.some(grant => scopeGrantCovers(grant, want))) {
@@ -194,37 +191,48 @@ function evaluateHeldChain(
     }
   }
 
-  if (!spend) {
-    return {
-      evaluation: { chain_id: entry.chain_id, outcome: 'authorizes', code: 'scope_covered', chain_state: result.state },
-      result,
-    }
+  return {
+    evaluation: { chain_id: entry.chain_id, outcome: 'authorizes', code: 'scope_covered', chain_state: result.state },
+    result,
+    chain: verified.chain,
   }
+}
+
+// Reserve the same handle whose records passed scope checks, without rereading input.
+function admitBudget(
+  scoped: Evaluated,
+  spend: RequiredSpendV1,
+  reserveBudget: AuthorityBudgetReserver | null,
+): Evaluated {
+  const { result, chain } = scoped
+  const outcome = (code: string, outcome: 'refuses' | 'undecided'): Evaluated => ({
+    evaluation: { ...scoped.evaluation, outcome, code }, result: null,
+  })
   if (!reserveBudget) {
     // Not established, not a refusal: nothing was learned about whether this chain's
     // ceiling covers the amount.
-    return undecided('spend_ledger_unavailable', result.state)
+    return outcome('spend_ledger_unavailable', 'undecided')
   }
   let reservation
   try {
     reservation = reserveBudget.reserve(
-      records as readonly AuthorityDelegationV1[],
+      chain!,
       spend.action_ref,
       spend.unit,
       spend.amount,
     )
   } catch {
-    return undecided('spend_ledger_unavailable', result.state)
+    return outcome('spend_ledger_unavailable', 'undecided')
   }
   if (!reservation || typeof reservation !== 'object' || typeof reservation.code !== 'string') {
-    return undecided('spend_ledger_unavailable', result.state)
+    return outcome('spend_ledger_unavailable', 'undecided')
   }
   if (reservation.ok !== true) {
-    return refuse(reservation.code, result.state)
+    return outcome(reservation.code, ['AUTHORITY_UNVERIFIED', 'AUTHORITY_CONTEXT_MISMATCH', 'AUTHORITY_STALE'].includes(reservation.code) ? 'undecided' : 'refuses')
   }
   return {
-    evaluation: { chain_id: entry.chain_id, outcome: 'authorizes', code: reservation.code, chain_state: result.state },
-    result,
+    evaluation: { ...scoped.evaluation, outcome: 'authorizes', code: reservation.code },
+    result, chain,
   }
 }
 
@@ -270,8 +278,7 @@ function fail(code: ChainSelectionFailureCode, evaluations: readonly ChainEvalua
  * failed is switching, not selecting, and should use `selectWithFallback`. This function
  * does not know that a previous selection existed and cannot report a switch.
  *
- * Nothing here reads a clock, a random source or the network: `options.now` and the three
- * resolvers are the caller's, exactly as `verifyAuthorityDelegationChain` takes them.
+ * Verification uses the supplied configured verifier's clock and callbacks.
  * This function never throws.
  */
 export function selectChainForAction(input: ChainSelectionInput): SelectionOutcome {
@@ -282,28 +289,24 @@ export function selectChainForAction(input: ChainSelectionInput): SelectionOutco
   const reserveBudget = input?.reserveBudget ?? null
 
   const evaluations: ChainEvaluation[] = []
-  // Two passes over the candidates, because a reservation mutates a ledger and a refused
-  // scope check does not: every candidate is scope-checked with no spend requirement
-  // first, and only the one that wins is reserved against. A single pass would reserve
-  // against a chain that a later, better candidate replaces.
+  // Verify candidates in order, then reserve only for the first scope-covered chain.
   let chosen: ReadHeldChain | null = null
-  let chosenResult: AuthorityValidationResult | null = null
+  let chosenEvaluation: Evaluated | null = null
   for (const entry of held) {
-    const evaluated = evaluateHeldChain(entry, requirement.grants, null, input, null)
+    const evaluated = evaluateHeldChain(entry, requirement.grants, input)
     evaluations.push(evaluated.evaluation)
     if (evaluated.evaluation.outcome === 'authorizes') {
       chosen = entry
-      chosenResult = evaluated.result
+      chosenEvaluation = evaluated
       break
     }
   }
-  if (!chosen || !chosenResult) return fail(failureFor(evaluations), evaluations)
+  if (!chosen || !chosenEvaluation?.result) return fail(failureFor(evaluations), evaluations)
   if (!requirement.spend) {
-    return { selected: true, chain_id: chosen.chain_id, result: chosenResult, evaluations }
+    return { selected: true, chain_id: chosen.chain_id, result: chosenEvaluation.result, evaluations }
   }
-  // Re-evaluate the winner with the spend requirement attached. This is the only
-  // reservation this call makes.
-  const admitted = evaluateHeldChain(chosen, requirement.grants, requirement.spend, input, reserveBudget)
+  // Carry the selected verified snapshot into the only reservation this call makes.
+  const admitted = admitBudget(chosenEvaluation, requirement.spend, reserveBudget)
   evaluations[evaluations.length - 1] = admitted.evaluation
   if (admitted.evaluation.outcome !== 'authorizes' || !admitted.result) {
     return fail(failureFor(evaluations), evaluations)
@@ -368,7 +371,7 @@ export function selectWithFallback(input: ChainSelectionWithFallbackInput): Sele
   const evaluations: ChainEvaluation[] = []
 
   const decide = (entry: ReadHeldChain): { ok: boolean; result: AuthorityValidationResult | null } => {
-    const scoped = evaluateHeldChain(entry, requirement.grants, null, input, null)
+    const scoped = evaluateHeldChain(entry, requirement.grants, input)
     if (scoped.evaluation.outcome !== 'authorizes') {
       evaluations.push(scoped.evaluation)
       return { ok: false, result: null }
@@ -377,7 +380,7 @@ export function selectWithFallback(input: ChainSelectionWithFallbackInput): Sele
       evaluations.push(scoped.evaluation)
       return { ok: true, result: scoped.result }
     }
-    const admitted = evaluateHeldChain(entry, requirement.grants, requirement.spend, input, reserveBudget)
+    const admitted = admitBudget(scoped, requirement.spend, reserveBudget)
     evaluations.push(admitted.evaluation)
     return { ok: admitted.evaluation.outcome === 'authorizes' && admitted.result !== null, result: admitted.result }
   }

@@ -36,8 +36,8 @@ export function computeAuthorityDelegationId(body: AuthorityDelegationBodyV1): s
  *
  *  Reaches a canonicalizer only indirectly, through authorityDelegationIdInputForWrite,
  *  the restricted builder that refuses an integer outside the interoperable range. Use when
- *  ISSUING a delegation; verify.ts and the budget ledger keep calling the unrestricted
- *  form so a delegation issued before this rule still re-derives its id. */
+ *  ISSUING a delegation; verify.ts keeps calling the unrestricted form so a
+ *  delegation issued before this rule still re-derives its id. */
 export function computeAuthorityDelegationIdForWrite(body: AuthorityDelegationBodyV1): string {
   return `sha256:${sha256Hex(authorityDelegationIdInputForWrite(body))}`
 }

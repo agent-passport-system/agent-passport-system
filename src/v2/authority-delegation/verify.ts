@@ -11,6 +11,13 @@ import { readPlainDataChainContainer, snapshotPlainData } from './plain-data.js'
 import { childNotBeforePredatesIssuedAt, isCanonicalTimestamp, validateAuthorityDelegationShape } from './schema.js'
 import type {
   AuthorityChainVerificationOptions,
+  AuthorityChainVerifier,
+  AuthorityVerifierConfig,
+  AuthorityBudgetLedgerOptions,
+  AuthorityVerificationContext,
+  VerifiedAuthorityChain,
+  VerifiedChainResult,
+  VerifiedAuthorityConsumption,
   AuthorityDelegationV1,
   AuthorityFailure,
   AuthorityFailureCode,
@@ -87,34 +94,9 @@ function shapeState(failures: readonly AuthorityFailure[]): AuthorityValidationS
   return 'indeterminate'
 }
 
-/**
- * Full root-to-leaf structural, cryptographic, temporal, and revocation validation.
- *
- * Each chain member is snapshotted to plain JSON data (see plain-data.ts) before any
- * other read of it, and every later read in this function comes from that snapshot,
- * never from the caller's original chain member: the strings passed to
- * `options.resolveVerificationKey` are read from it, and `options.trustRoot` and
- * `options.resolveRevocation` are each handed a fresh copy of it.
- *
- * `options.trustRoot` is handed a copy, not the snapshot itself, because this function
- * reads that snapshot again after the callback returns: the child-to-parent linkage
- * loop, with its continuity, issuance-time and attenuation checks, and then the
- * validity and revocation checks on every member, all run after it. The root's own
- * null-parent check and the duplicate-identifier check run before it. A trust callback that wrote to what it was given would
- * otherwise change what those checks see, and a chain that widens its parent's authority
- * would verify valid. `options.resolveRevocation` is handed a copy for the same reason
- * rather than from the same need: it is called last, after every other check of that
- * member, so a write there changes nothing this function still reads. The child issuer
- * is where a revocation callback's write does reach later checks, and it copies too.
- * What a callback does to its own copy changes nothing in either place.
- *
- * The four members of `options` are read once each, immediately after the chain
- * container check, so a caller object whose property is a getter cannot answer one way
- * when a value is checked and another way when it is used. A container that fails that
- * check returns before any of them is read. A getter that throws leaves that member
- * undefined, which gives the same coded result an unusable one gives. This function
- * never throws.
- */
+/** Result-only verification preserves the existing validation states and failures.
+ * Snapshot and validate each member before reading the next, then verify in phase order.
+ * Trust and revocation callbacks receive mutable copies, never the owned snapshot. */
 export function verifyAuthorityDelegationChain(
   rawChain: readonly unknown[],
   options: AuthorityChainVerificationOptions,
@@ -145,27 +127,27 @@ export function verifyAuthorityDelegationChain(
     return result('invalid', [{ code: 'NONCANONICAL_VALUE', message: 'verification clock must be canonical UTC milliseconds' }])
   }
 
-  // Draft line 580 lists the order as phases over the whole root-to-leaf chain, not as a
-  // pass over each member in turn: closed schema and canonical values; delegation_id;
-  // historical signing-key resolution and signature; duplicate identifiers; root trust;
-  // parent_delegation_id; issuer-to-subject continuity; child issuance time; the seven
-  // facet comparisons; current validity; and revocation state for every member.
-  //
-  // This function used to run phases 2, 3 and 4 inside one loop over the members, so a
-  // later member's signature failure could be reported where an earlier member's
-  // duplicate identifier comes first in the listed order. The first failing listed phase
-  // now decides the state and the code, and within that phase the lowest member index
-  // wins. Two faults inside one phase that the draft does not order have no normative
-  // winner, and no vector claims one.
+  return verifyChainMembers(container, { now, trustRoot: trustRoot!, resolveVerificationKey: resolveVerificationKey!, resolveRevocation: resolveRevocation! },
+    member => freezeOwned(snapshotPlainData(member)))
+}
 
-  // Phase 1: closed schema and canonical values, member by member.
+// The legacy path captures members as schema validation reaches them. The budget path
+// supplies members from its already frozen full snapshot unchanged, so its registered
+// records are exactly those evaluated here. Callbacks always receive fresh copies.
+// The first failing phase determines the result, then the lowest member index.
+function verifyChainMembers(
+  members: readonly unknown[],
+  options: AuthorityChainVerificationOptions,
+  captureMember: (member: unknown) => unknown,
+  revocationQuery?: (edge: 'start' | 'end') => void,
+): AuthorityValidationResult {
+  const { now, trustRoot, resolveVerificationKey, resolveRevocation } = options
   const chain: AuthorityDelegationV1[] = []
-  for (let i = 0; i < container.length; i++) {
-    const snapshot = snapshotPlainData(container[i])
+  // Phase 1: closed schema and canonical values, member by member.
+  for (let i = 0; i < members.length; i++) {
+    const snapshot = captureMember(members[i])
     const failures = validateAuthorityDelegationShape(snapshot, { childIssuanceTime: false }).map(item => indexed(item, i))
-    if (failures.length > 0) {
-      return result(shapeState(failures), failures)
-    }
+    if (failures.length > 0) return result(shapeState(failures), failures)
     chain.push(snapshot as AuthorityDelegationV1)
   }
 
@@ -284,9 +266,10 @@ export function verifyAuthorityDelegationChain(
   for (let i = 0; i < chain.length; i++) {
     let revocation: 'active' | 'revoked' | 'unknown' = 'unknown'
     try {
+      revocationQuery?.('start')
       const resolved = resolveRevocation!(snapshotPlainData(chain[i]) as AuthorityDelegationV1)
       revocation = resolved === 'active' || resolved === 'revoked' ? resolved : 'unknown'
-    } catch { revocation = 'unknown' }
+    } catch { revocation = 'unknown' } finally { revocationQuery?.('end') }
     if (revocation === 'revoked') {
       return result('invalid', [{ code: 'REVOKED', index: i, message: 'delegation is revoked' }])
     }
@@ -303,4 +286,133 @@ export function verifyAuthorityDelegation(
   options: AuthorityChainVerificationOptions,
 ): AuthorityValidationResult {
   return verifyAuthorityDelegationChain([delegation], options)
+}
+
+// These registries belong to this module evaluation only.
+const issued = new WeakSet<object>()
+const payloads = new WeakMap<object, Readonly<{
+  records: VerifiedAuthorityChain['records']
+  context: AuthorityVerificationContext
+  verifier: AuthorityChainVerifier
+}>>()
+const verifierConfigs = new WeakMap<object, Readonly<AuthorityVerifierConfig>>()
+
+// Iterative to retain the plain-data boundary's support for deeply nested inputs.
+function freezeOwned<T>(value: T): T {
+  const frames: { value: object; keys: string[] | null; index: number }[] = []
+  const seen = new WeakSet<object>()
+  const enter = (current: unknown): void => {
+    if (current === null || typeof current !== 'object' || seen.has(current)) return
+    seen.add(current)
+    Object.freeze(current)
+    frames.push({ value: current, keys: Array.isArray(current) ? null : Object.keys(current), index: 0 })
+  }
+  enter(value)
+  while (frames.length) {
+    const frame = frames[frames.length - 1]
+    if (Array.isArray(frame.value)) {
+      if (frame.index >= frame.value.length) { frames.pop(); continue }
+      enter(frame.value[frame.index++])
+    } else {
+      if (frame.index >= frame.keys!.length) { frames.pop(); continue }
+      enter((frame.value as Record<string, unknown>)[frame.keys![frame.index++]])
+    }
+  }
+  return value
+}
+
+function capture(container: readonly unknown[]): readonly unknown[] {
+  return freezeOwned(container.map(member => snapshotPlainData(member)))
+}
+
+function readClock(now: () => string): string | null {
+  try {
+    const at = now()
+    return isCanonicalTimestamp(at) ? at : null
+  } catch { return null }
+}
+
+/** Capture configuration once and create an opaque identity for consumers to share. */
+export function createAuthorityChainVerifier(config: AuthorityVerifierConfig): AuthorityChainVerifier {
+  const { policyId, revocationSourceId, now, resolveVerificationKey, trustRoot, resolveRevocation } = config
+  if (typeof policyId !== 'string' || !policyId || typeof revocationSourceId !== 'string' || !revocationSourceId ||
+      typeof now !== 'function' || typeof resolveVerificationKey !== 'function' ||
+      typeof trustRoot !== 'function' || typeof resolveRevocation !== 'function') {
+    throw new TypeError('verifier requires policy/source IDs, a clock and verification callbacks')
+  }
+  const verifier = Object.freeze({}) as AuthorityChainVerifier
+  verifierConfigs.set(verifier, Object.freeze({ policyId, revocationSourceId, now, resolveVerificationKey, trustRoot, resolveRevocation }))
+  return verifier
+}
+
+/** Verify an owned frozen snapshot and produce a handle only on full success.
+ * Query timestamps do not establish revocation source freshness. */
+export function verifyAuthorityChainForBudget(
+  rawChain: readonly unknown[],
+  verifier: AuthorityChainVerifier,
+): VerifiedChainResult {
+  const config = verifierConfigs.get(verifier)
+  const failed = (validation: AuthorityValidationResult): VerifiedChainResult => freezeOwned({ ok: false, result: validation })
+  if (!config) return failed(result('invalid', [{ code: 'SCHEMA_INVALID', message: 'configured verifier is required' }]))
+  const rejection = { reason: 'not-a-container' as 'not-a-container' | 'over-ceiling' }
+  const container = readPlainDataChainContainer(rawChain, 1, 256, rejection)
+  if (!container) {
+    return failed(rejection.reason === 'over-ceiling'
+      ? result('indeterminate', [{ code: 'RESOURCE_LIMIT', message: "chain exceeds this implementation's 256-record ceiling" }])
+      : result('invalid', [{ code: 'SCHEMA_INVALID', message: 'chain must be a container of at least one record' }]))
+  }
+  const clockFailure = () => failed(result('invalid', [{ code: 'NONCANONICAL_VALUE', message: 'verification clock must be canonical UTC milliseconds and nondecreasing' }]))
+  const snapshot = capture(container)
+  const evaluatedAt = readClock(config.now)
+  if (evaluatedAt === null) return clockFailure()
+  let startedAt: string | null = null
+  let completedAt: string | null = null
+  let previous = evaluatedAt
+  let clockInvalid = false
+  const query = (edge: 'start' | 'end'): void => {
+    const at = readClock(config.now)
+    if (at === null || at < previous) { clockInvalid = true; return }
+    previous = at
+    if (edge === 'start' && startedAt === null) startedAt = at
+    if (edge === 'end') completedAt = at
+  }
+  const validation = verifyChainMembers(snapshot, { ...config, now: evaluatedAt }, member => member, query)
+  if (validation.state !== 'valid') return failed(validation)
+  const verifiedAt = readClock(config.now)
+  if (clockInvalid || verifiedAt === null || verifiedAt < previous || startedAt === null || completedAt === null) return clockFailure()
+  const records = snapshot as readonly AuthorityDelegationV1[]
+  const validFrom = records.reduce((at, record) => record.authority.time.not_before > at ? record.authority.time.not_before : at, records[0].authority.time.not_before)
+  const validUntil = records.reduce((at, record) => record.authority.time.not_after < at ? record.authority.time.not_after : at, records[0].authority.time.not_after)
+  const context = freezeOwned({
+    policyId: config.policyId, revocationSourceId: config.revocationSourceId,
+    evaluatedAt, verifiedAt, validFrom, validUntil,
+    revocationCheck: { startedAt, completedAt, sourceAsOf: null, sourceRevision: null },
+  })
+  const chain = Object.freeze({ records, context }) as unknown as VerifiedAuthorityChain
+  payloads.set(chain, Object.freeze({ records, context, verifier }))
+  issued.add(chain)
+  return freezeOwned({ ok: true, result: validation, chain })
+}
+
+/** Consume prior verification at runtime. Check membership before any candidate read,
+ * then verifier identity and time. Reveals only frozen registered data and never issues a handle.
+ * Custom reservers must call this before idempotency checks or mutations. */
+export function consumeVerifiedAuthorityChain(
+  candidate: unknown,
+  verifier: AuthorityChainVerifier,
+  options: AuthorityBudgetLedgerOptions = {},
+): VerifiedAuthorityConsumption {
+  if (candidate === null || typeof candidate !== 'object' || !issued.has(candidate)) {
+    return { ok: false, code: 'AUTHORITY_UNVERIFIED' }
+  }
+  const payload = payloads.get(candidate)!
+  if (payload.verifier !== verifier) return { ok: false, code: 'AUTHORITY_CONTEXT_MISMATCH' }
+  const at = readClock(options.now ?? (() => new Date().toISOString()))
+  const { context } = payload
+  const age = options.maxVerificationAgeMs
+  if (at === null || at < context.verifiedAt || at < context.validFrom || at >= context.validUntil ||
+      (age !== undefined && (!Number.isFinite(age) || age < 0 || Date.parse(at) - Date.parse(context.verifiedAt) > age))) {
+    return { ok: false, code: 'AUTHORITY_STALE' }
+  }
+  return Object.freeze({ ok: true, records: payload.records, context })
 }
