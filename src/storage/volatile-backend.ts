@@ -3,9 +3,9 @@
 // ══════════════════════════════════════════════════════════════════
 // VolatileBackend — In-memory StorageBackend for testing
 // ══════════════════════════════════════════════════════════════════
-// WARNING: All state is lost on process restart.
-// This is NOT suitable for production. Use @aeoess/storage-sqlite.
-// This backend exists for testing and development ONLY.
+// WARNING: All state is lost on process restart. This backend is for testing,
+// development and single-process use. It does not persist anything. The archived
+// @aeoess/storage-sqlite package is not a supported replacement (GHSA-2fvp-gpw7-fj88).
 // ══════════════════════════════════════════════════════════════════
 
 import type {
@@ -37,11 +37,24 @@ const GUARDED = [
   'verifyIntegrity', 'rebuildDerivedState', 'pruneExpired',
   'createCheckpoint', 'getLatestCheckpoint', 'exportReceipts',
 ] as const
-// The exclusive hold a call runs under. Calls made inside a held call, and only while it
-// is still running, belong to it and run at once. Work it leaves behind after it finishes
-// sees open = false and queues like any outside call.
-interface Hold { backend: object; open: boolean }
+// The exclusive hold a call runs under. Holds nest: a call made inside a running call
+// queues on that call's own hold, so it never waits on the call that is waiting for it,
+// and two calls inside the same transaction (for example two nested transactions under
+// Promise.all) still run one at a time. Work a call leaves behind after it finishes sees
+// open = false and queues like any outside call. pending holds checkpoint notifications,
+// which run only after the outermost hold is released.
+interface Hold {
+  backend: object
+  open: boolean
+  parent: Hold | undefined
+  queue: Promise<unknown>
+  pending: Array<() => Promise<void>>
+}
 const holder = new AsyncLocalStorage<Hold>()
+
+// Records go in and out as copies, so no caller can change stored state, or the state a
+// rollback restores, by holding on to an object.
+const copy = <T>(value: T): T => structuredClone(value)
 
 interface NonceEntry { requestId: string; expiresAt: number }
 interface SpendRes { reservationId: string; delegationId: string; amount: number; currency: string; expiresAt: number; status: 'reserved' | 'committed' | 'released' }
@@ -65,33 +78,41 @@ export class VolatileBackend implements StorageBackend {
   async initialize(): Promise<void> { this._initialized = true }
   async close(): Promise<void> { this._initialized = false }
 
-  constructor() {
-    for (const name of GUARDED) {
-      const impl = (this as any)[name].bind(this)
-      ;(this as any)[name] = (...args: unknown[]) => this._serialized(() => impl(...args))
+  /** The innermost running call on this backend that the current code belongs to. */
+  private _owner(): Hold | undefined {
+    for (let h = holder.getStore(); h; h = h.parent) {
+      if (h.backend === this && h.open) return h
     }
+    return undefined
   }
 
-  /** Run a call after any open transaction ends. A call made from inside a transaction
-   * runs at once. */
-  private _holds(): boolean {
-    const h = holder.getStore()
-    return h !== undefined && h.backend === this && h.open
-  }
-
-  /** Run op alone: after every call queued before it, and before every call queued after. */
-  private _serialized<T>(op: () => Promise<T>): Promise<T> {
-    if (this._holds()) return op()
-    const run = this._writes.then(async () => {
-      const hold: Hold = { backend: this, open: true }
+  /** Run op alone: after every call queued before it at the same level, and before every
+   * call queued after. A top level call waits for any open transaction to end.
+   * @internal */
+  _serialized<T>(op: () => Promise<T>): Promise<T> {
+    const parent = this._owner()
+    const run = (parent ? parent.queue : this._writes).then(async () => {
+      const hold: Hold = { backend: this, open: true, parent: holder.getStore(), queue: Promise.resolve(), pending: [] }
       try {
-        return await holder.run(hold, op)
+        const result = await holder.run(hold, op)
+        if (parent && parent.open) {
+          parent.pending.push(...hold.pending)
+          return { result, pending: [] as Hold['pending'] }
+        }
+        return { result, pending: hold.pending }
       } finally {
         hold.open = false
       }
     })
-    this._writes = run.catch(() => undefined)
-    return run
+    const settled = run.catch(() => undefined)
+    if (parent) parent.queue = settled
+    else this._writes = settled
+    // Notifications run after the hold is released, so a slow or stuck callback holds up
+    // only the call that created the checkpoint.
+    return run.then(async ({ result, pending }) => {
+      for (const notify of pending) await notify()
+      return result
+    })
   }
 
   async transaction<T>(fn: (tx: StorageOperations) => Promise<T>): Promise<T> {
@@ -107,20 +128,22 @@ export class VolatileBackend implements StorageBackend {
         throw e
       }
     }
-    // Nested: the outer hold is still open, so body runs at once with its own snapshot.
+    // Nested: body queues on the outer transaction's hold and runs with its own snapshot,
+    // after the calls queued there before it and before those queued after it. If body
+    // fails, its checkpoint notifications are dropped with its writes.
     return this._serialized(body)
   }
 
   // ── Agents ──
-  async putAgent(agent: StoredAgentRecord): Promise<void> { this.agents.set(agent.agentId, agent) }
-  async getAgent(agentId: string): Promise<StoredAgentRecord | null> { return this.agents.get(agentId) ?? null }
-  async listAgents(): Promise<StoredAgentRecord[]> { return [...this.agents.values()] }
+  async putAgent(agent: StoredAgentRecord): Promise<void> { this.agents.set(agent.agentId, copy(agent)) }
+  async getAgent(agentId: string): Promise<StoredAgentRecord | null> { return copy(this.agents.get(agentId) ?? null) }
+  async listAgents(): Promise<StoredAgentRecord[]> { return [...this.agents.values()].map(copy) }
 
   // ── Delegations ──
-  async putDelegation(d: Delegation): Promise<void> { this.delegations.set(d.delegationId, d) }
-  async getDelegation(id: string): Promise<Delegation | null> { return this.delegations.get(id) ?? null }
+  async putDelegation(d: Delegation): Promise<void> { this.delegations.set(d.delegationId, copy(d)) }
+  async getDelegation(id: string): Promise<Delegation | null> { return copy(this.delegations.get(id) ?? null) }
   async getDelegationsForAgent(pubKey: string): Promise<Delegation[]> {
-    return [...this.delegations.values()].filter(d => d.delegatedTo === pubKey)
+    return [...this.delegations.values()].filter(d => d.delegatedTo === pubKey).map(copy)
   }
 
   // ── Spend (reserve/commit/release) ──
@@ -207,16 +230,16 @@ export class VolatileBackend implements StorageBackend {
   }
 
   // ── Revocations ──
-  async appendRevocation(rev: RevocationRecord): Promise<void> { this.revocations.set(rev.delegationId, rev) }
+  async appendRevocation(rev: RevocationRecord): Promise<void> { this.revocations.set(rev.delegationId, copy(rev)) }
   async isRevoked(delegationId: string): Promise<boolean> { return this.revocations.has(delegationId) }
   async getRevocationsBy(revokedBy: string): Promise<RevocationRecord[]> {
-    return [...this.revocations.values()].filter(r => r.revokedBy === revokedBy)
+    return [...this.revocations.values()].filter(r => r.revokedBy === revokedBy).map(copy)
   }
 
   // ── Receipts (append-only) ──
-  async appendReceipt(receipt: ActionReceipt): Promise<void> { this.receipts.push(receipt) }
+  async appendReceipt(receipt: ActionReceipt): Promise<void> { this.receipts.push(copy(receipt)) }
   async getReceipt(receiptId: string): Promise<ActionReceipt | null> {
-    return this.receipts.find(r => r.receiptId === receiptId) ?? null
+    return copy(this.receipts.find(r => r.receiptId === receiptId) ?? null)
   }
   async queryReceipts(filter: ReceiptFilter, limit = 50, cursor?: string): Promise<CursorPage<ActionReceipt>> {
     let items = this.receipts
@@ -227,7 +250,7 @@ export class VolatileBackend implements StorageBackend {
     const startIdx = cursor ? parseInt(cursor, 10) : 0
     const page = items.slice(startIdx, startIdx + limit)
     const hasMore = startIdx + limit < items.length
-    return { items: page, hasMore, nextCursor: hasMore ? String(startIdx + limit) : undefined }
+    return { items: page.map(copy), hasMore, nextCursor: hasMore ? String(startIdx + limit) : undefined }
   }
   async getReceiptCount(agentId?: string, scope?: string): Promise<number> {
     let items = this.receipts
@@ -237,36 +260,42 @@ export class VolatileBackend implements StorageBackend {
   }
 
   async tombstoneReceipt(receiptId: string, reason: string): Promise<boolean> {
-    const r = this.receipts.find(r => r.receiptId === receiptId)
-    if (!r) return false
-    r.tombstoned = true
-    r.tombstoneReason = reason
-    r.action = { type: '[REDACTED]', target: '[REDACTED]', scopeUsed: r.action.scopeUsed }
-    r.result = { status: r.result.status, summary: '[REDACTED]' }
+    const i = this.receipts.findIndex(r => r.receiptId === receiptId)
+    if (i < 0) return false
+    const r = this.receipts[i]
+    // Replace the entry instead of editing it, so a rollback that restores the earlier
+    // array also restores the receipt.
+    this.receipts[i] = {
+      ...r,
+      tombstoned: true,
+      tombstoneReason: reason,
+      action: { type: '[REDACTED]', target: '[REDACTED]', scopeUsed: r.action.scopeUsed },
+      result: { status: r.result.status, summary: '[REDACTED]' },
+    }
     return true
   }
 
   // ── Reputation (derived cache) ──
   async getReputation(agentId: string, scope: string): Promise<ScopedReputation | null> {
-    return this.reputations.get(`${agentId}:${scope}`) ?? null
+    return copy(this.reputations.get(`${agentId}:${scope}`) ?? null)
   }
   async putReputation(rep: ScopedReputation): Promise<void> {
-    this.reputations.set(`${rep.agentId}:${rep.scope}`, rep)
+    this.reputations.set(`${rep.agentId}:${rep.scope}`, copy(rep))
   }
 
   // ── Demotions (permanent, append-only) ──
-  async appendDemotion(d: DemotionEvent): Promise<void> { this.demotions.push(d) }
+  async appendDemotion(d: DemotionEvent): Promise<void> { this.demotions.push(copy(d)) }
   async getDemotionCount(agentId: string): Promise<number> {
     return this.demotions.filter(d => d.agentId === agentId).length
   }
   async getDemotions(agentId: string): Promise<DemotionEvent[]> {
-    return this.demotions.filter(d => d.agentId === agentId)
+    return this.demotions.filter(d => d.agentId === agentId).map(copy)
   }
 
   // ── Key Rotations (append-only) ──
-  async appendKeyRotation(entry: KeyRotationEntry): Promise<void> { this.keyRotations.push(entry) }
+  async appendKeyRotation(entry: KeyRotationEntry): Promise<void> { this.keyRotations.push(copy(entry)) }
   async getKeyRotations(publicKey: string): Promise<KeyRotationEntry[]> {
-    return this.keyRotations.filter(k => k.oldPublicKey === publicKey || k.newPublicKey === publicKey)
+    return this.keyRotations.filter(k => k.oldPublicKey === publicKey || k.newPublicKey === publicKey).map(copy)
   }
 
   // ── Replay Protection ──
@@ -340,15 +369,20 @@ export class VolatileBackend implements StorageBackend {
       signature: sign(canonicalizeForWrite({ sequence, stateRoot, previousHash }), gatewayPrivateKey)
     }
     this.checkpoints.push(checkpoint)
-    // Emit to external anchoring callbacks
-    for (const cb of this.checkpointCallbacks) {
-      try { await cb(checkpoint.stateRootHash, checkpoint.sequence) } catch { /* best effort */ }
-    }
-    return checkpoint
+    // Tell external anchoring callbacks once this call, and any transaction it runs in,
+    // has finished and kept the checkpoint. A callback never runs inside the lock or for
+    // a checkpoint a rollback removed.
+    const callbacks = [...this.checkpointCallbacks]
+    this._owner()?.pending.push(async () => {
+      for (const cb of callbacks) {
+        try { await cb(checkpoint.stateRootHash, checkpoint.sequence) } catch { /* best effort */ }
+      }
+    })
+    return copy(checkpoint)
   }
 
   async getLatestCheckpoint(): Promise<GatewayCheckpoint | null> {
-    return this.checkpoints.length > 0 ? this.checkpoints[this.checkpoints.length - 1] : null
+    return copy(this.checkpoints.length > 0 ? this.checkpoints[this.checkpoints.length - 1] : null)
   }
 
   onCheckpoint(callback: CheckpointCallback): void {
@@ -392,4 +426,18 @@ export class VolatileBackend implements StorageBackend {
     this.committedSpend = snap.committedSpend
     this.checkpoints = snap.checkpoints
   }
+}
+
+// Wrap the data methods on the prototype, so every way of calling one (b.getAgent(),
+// VolatileBackend.prototype.getAgent.call(b), super.getAgent() in a subclass) takes the
+// lock.
+for (const name of GUARDED) {
+  const impl = (VolatileBackend.prototype as any)[name] as (...args: unknown[]) => Promise<unknown>
+  Object.defineProperty(VolatileBackend.prototype, name, {
+    value: function (this: VolatileBackend, ...args: unknown[]) {
+      return this._serialized(() => impl.apply(this, args))
+    },
+    writable: true,
+    configurable: true,
+  })
 }
