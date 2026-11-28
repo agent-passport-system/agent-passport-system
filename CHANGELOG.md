@@ -1,5 +1,14 @@
 # Changelog
 
+## 9.0.3 (2026-11-28)
+
+### Security
+
+- `VolatileBackend` isolates a nested transaction from the rest of its outer transaction (GHSA-gqp7-85q7-mr89). In 9.0.2 the outer transaction's own calls ran at once while a nested transaction was open, so they could read its provisional state and a write they made could be undone when it rolled back. Every call inside a transaction now queues on that transaction, so the outer transaction's calls wait until a nested transaction ends. A transaction is active while its callback runs, then closing while it finishes the calls it already accepted, then done. It commits, rolls back and releases the lock only after that, and a call that arrives while it is closing or after it is done waits like an outside call. The same fix is released for 8.x as 8.2.5 under the npm dist-tag `legacy-8`.
+- The isolation tests use explicit gates instead of sleeps and cover parent reads and writes during a failed nested transaction, outstanding nested work during an outer commit and rollback, calls that arrive while a transaction closes, and checkpoints created in a failed nested transaction.
+
+Unsupported pattern: a transaction that waits for a call queued behind it waits forever. Examples are a nested transaction that awaits a later call of its outer transaction or a nested transaction started after it, and a transaction that awaits outside work using the same backend. The other limits listed for 9.0.2 still apply, except the one about a failed nested transaction undoing concurrent calls of its outer transaction, which this release removes.
+
 ## 9.0.2 (2026-11-28)
 
 ### Security
