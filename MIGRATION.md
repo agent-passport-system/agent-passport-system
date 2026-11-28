@@ -1,4 +1,4 @@
-# Unreleased, proposed 9.0.0
+# 9.0.0: budget reservations take a verified chain
 
 Authority budget reservation now enforces prior verification at runtime. Share one
 configured verifier between verification, selection and the ledger. Replace array
@@ -49,9 +49,6 @@ start/completion times record when the configured source was queried. Source obs
 time and revision remain null because the resolver does not supply them. No freshness
 assurance is inferred. `markDispatched` does not verify the chain. Before dispatch, the
 caller must verify the chain again to check current authority and revocation.
-
-The package version is unchanged. This section proposes migration for the next major
-release.
 
 # 8.2.2: timestamps read as real instants
 

@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased, proposed 9.0.0
+## 9.0.0 (2026-11-28)
+
+### Verified authority required for budget reservations
+
+Budget reservations now require a verified authority chain produced by the APS verifier. Earlier versions required callers to verify the delegation chain before passing it to the ledger, and the known callers in this SDK did. Version 9.0.0 enforces that requirement at runtime. The ledger accepts only a verified chain from its own configured verifier, checks the verification context, and derives the bounded delegation ids from the verified records. A successful reservation does not replace the authority check required before dispatch.
+
+This is a breaking API change. Applications calling `InMemoryAuthorityBudgetLedger.reserve` or implementing `AuthorityBudgetReserver` must move to the verified chain interface (see MIGRATION.md).
 
 ### Breaking changes
 

@@ -8,10 +8,12 @@
 // counters, and every reservation's state, unit, amount and charged delegations.
 //
 // Two layers are checked at once. Chain boundary: the model refuses an inadmissible
-// chain (no root, a skipped link, a repeated id), and the SDK's verifier must refuse
-// to produce a verified chain for it, leaving the ledger unchanged. Ledger: for every
-// admissible chain the verified handle goes to reserve, and the result and state must
-// match the model.
+// chain (no root, a skipped link, a repeated id). The 9.x verifier must refuse to
+// produce a verified chain for it, and reserve given the raw records must refuse them
+// as AUTHORITY_UNVERIFIED and change nothing. (Under 8.x the same chains reached
+// reserve and returned CONFLICT. Mutation evidence gathered against that version
+// belongs to it.) Ledger: every admissible chain is verified, the verified chain goes to
+// reserve, and the result and full state must match the model after every step.
 //
 // This is correspondence testing over the listed sequences, not a refinement proof.
 
@@ -135,73 +137,73 @@ function observed(ledger: InMemoryAuthorityBudgetLedger): Expected {
 const sameSet = (a: number[], b: number[]) =>
   a.length === b.length && [...a].sort().join() === [...b].sort().join()
 
-test('the SDK ledger matches the F7 model after every step of every generated sequence', () => {
-  let steps = 0
-  let refusedChains = 0
-  corpus.sequences.forEach((seq, si) => {
-    const ledger = new InMemoryAuthorityBudgetLedger(verifier, { now })
-    seq.forEach((step, ti) => {
-      const where = `sequence ${si} step ${ti} ${JSON.stringify(step.do)}`
-      const o = step.do
-      let code: string
-      if (o.op === 'reserve') {
-        const checked = verifyAuthorityChainForBudget(o.chain.map((id) => records.get(id)!), verifier)
-        if (step.expect === 'REFUSED') {
-          assert.equal(checked.ok, false, `${where}: the verifier accepted a chain the model refuses`)
-          refusedChains++
-          code = 'REFUSED'
-        } else {
-          assert.ok(checked.ok, `${where}: the verifier refused an admissible chain: ${JSON.stringify(checked.result)}`)
-          code = ledger.reserve(checked.chain, actionRef(o.ref), UNIT[o.unit], String(o.amount)).code
-        }
-      } else if (o.op === 'dispatch') code = ledger.markDispatched(actionRef(o.ref)).code
-      else if (o.op === 'commit') code = ledger.commit(actionRef(o.ref)).code
-      else code = ledger.cancel(actionRef(o.ref)).code
-      assert.equal(code, step.expect, `${where}: result code`)
-      const got = observed(ledger)
-      // Nothing outside the model's view: every counter key is a bounded delegation the
-      // model tracks, and every reservation key is one of the model's refs.
-      const inner = ledger as unknown as { counters: Map<string, unknown>; reservations: Map<string, unknown> }
-      for (const key of inner.counters.keys()) {
-        assert.ok(bounded.includes(leanId.get(key) ?? -1), `${where}: unexpected counter ${key}`)
+/** Replay one sequence against a fresh SDK ledger and assert, after every step, that the
+ * result code and the full ledger state equal the expectation. Returns how many chains
+ * the verifier refused. The main test and the negative control both use this. */
+function replay(seq: Step[], si: number): number {
+  let refused = 0
+  const ledger = new InMemoryAuthorityBudgetLedger(verifier, { now })
+  seq.forEach((step, ti) => {
+    const where = `sequence ${si} step ${ti} ${JSON.stringify(step.do)}`
+    const o = step.do
+    let code: string
+    if (o.op === 'reserve') {
+      const checked = verifyAuthorityChainForBudget(o.chain.map((id) => records.get(id)!), verifier)
+      if (step.expect === 'REFUSED') {
+        assert.equal(checked.ok, false, `${where}: the verifier accepted a chain the model refuses`)
+        // The runtime boundary: the raw records are not a verified chain, so reserve
+        // refuses them before any accounting, and nothing changes.
+        const raw = ledger.reserve(o.chain.map((id) => records.get(id)!) as never, actionRef(o.ref), UNIT[o.unit], String(o.amount))
+        assert.equal(raw.code, 'AUTHORITY_UNVERIFIED', `${where}: reserve on raw records`)
+        refused++
+        code = 'REFUSED'
+      } else {
+        assert.ok(checked.ok, `${where}: the verifier refused an admissible chain: ${JSON.stringify(checked.result)}`)
+        code = ledger.reserve(checked.chain, actionRef(o.ref), UNIT[o.unit], String(o.amount)).code
       }
-      const refKeys = new Set(Object.keys(step.state.reservations).map((r) => actionRef(Number(r))))
-      for (const key of inner.reservations.keys()) {
-        assert.ok(refKeys.has(key), `${where}: unexpected reservation ${key}`)
-      }
-      assert.deepEqual(got.counters, step.state.counters, `${where}: counters`)
-      for (const [ref, exp] of Object.entries(step.state.reservations)) {
-        const g = got.reservations[ref]
-        if (exp === null) { assert.equal(g, null, `${where}: reservation ${ref} should not exist`); continue }
-        assert.ok(g, `${where}: reservation ${ref} missing`)
-        assert.equal(g.state, exp.state, `${where}: reservation ${ref} state`)
-        assert.equal(g.unit, exp.unit, `${where}: reservation ${ref} unit`)
-        assert.equal(g.amount, exp.amount, `${where}: reservation ${ref} amount`)
-        assert.ok(sameSet(g.ids, exp.ids), `${where}: reservation ${ref} charged ${g.ids} not ${exp.ids}`)
-      }
-      steps++
-    })
+    } else if (o.op === 'dispatch') code = ledger.markDispatched(actionRef(o.ref)).code
+    else if (o.op === 'commit') code = ledger.commit(actionRef(o.ref)).code
+    else code = ledger.cancel(actionRef(o.ref)).code
+    assert.equal(code, step.expect, `${where}: result code`)
+    const got = observed(ledger)
+    // Nothing outside the model's view: every counter key is a bounded delegation the
+    // model tracks, and every reservation key is one of the model's refs.
+    const inner = ledger as unknown as { counters: Map<string, unknown>; reservations: Map<string, unknown> }
+    for (const key of inner.counters.keys()) {
+      assert.ok(bounded.includes(leanId.get(key) ?? -1), `${where}: unexpected counter ${key}`)
+    }
+    const refKeys = new Set(Object.keys(step.state.reservations).map((r) => actionRef(Number(r))))
+    for (const key of inner.reservations.keys()) {
+      assert.ok(refKeys.has(key), `${where}: unexpected reservation ${key}`)
+    }
+    assert.deepEqual(got.counters, step.state.counters, `${where}: counters`)
+    for (const [ref, exp] of Object.entries(step.state.reservations)) {
+      const g = got.reservations[ref]
+      if (exp === null) { assert.equal(g, null, `${where}: reservation ${ref} should not exist`); continue }
+      assert.ok(g, `${where}: reservation ${ref} missing`)
+      assert.equal(g.state, exp.state, `${where}: reservation ${ref} state`)
+      assert.equal(g.unit, exp.unit, `${where}: reservation ${ref} unit`)
+      assert.equal(g.amount, exp.amount, `${where}: reservation ${ref} amount`)
+      assert.ok(sameSet(g.ids, exp.ids), `${where}: reservation ${ref} charged ${g.ids} not ${exp.ids}`)
+    }
   })
-  assert.equal(steps, corpus.sequences.reduce((n, s) => n + s.length, 0))
+  return refused
+}
+
+test('the SDK ledger matches the F7 model after every step of every generated sequence', () => {
+  let refusedChains = 0
+  corpus.sequences.forEach((seq, si) => { refusedChains += replay(seq, si) })
   assert.ok(refusedChains > 0, 'the corpus exercises refused chains')
 })
 
-test('negative control: a corrupted expectation is detected', () => {
-  const seq = corpus.sequences.find((s) => s.some((t) => t.expect === 'RESERVED'))!
-  const i = seq.findIndex((t) => t.expect === 'RESERVED')
-  const step = seq[i]
-  const counters = structuredClone(step.state.counters)
-  const touched = Object.keys(counters).find((k) => counters[k][0] > 0)!
-  counters[touched][0] += 1
-  const ledger = new InMemoryAuthorityBudgetLedger(verifier, { now })
-  for (const t of seq.slice(0, i + 1)) {
-    const o = t.do
-    if (o.op === 'reserve' && t.expect !== 'REFUSED') {
-      const checked = verifyAuthorityChainForBudget(o.chain.map((id) => records.get(id)!), verifier)
-      if (checked.ok) ledger.reserve(checked.chain, actionRef(o.ref), UNIT[o.unit], String(o.amount))
-    } else if (o.op === 'dispatch') ledger.markDispatched(actionRef(o.ref))
-    else if (o.op === 'commit') ledger.commit(actionRef(o.ref))
-    else if (o.op === 'cancel') ledger.cancel(actionRef(o.ref))
-  }
-  assert.notDeepEqual(observed(ledger).counters, counters)
+test('negative control: the same replay rejects a corrupted expectation', () => {
+  const si = corpus.sequences.findIndex((s) => s.some((t) => t.expect === 'RESERVED'))
+  const bad = structuredClone(corpus.sequences[si])
+  const step = bad.find((t) => t.expect === 'RESERVED')!
+  const touched = Object.keys(step.state.counters).find((k) => step.state.counters[k][0] > 0)!
+  step.state.counters[touched][0] += 1
+  assert.throws(() => replay(bad, si), /counters/)
+  const wrongCode = structuredClone(corpus.sequences[si])
+  wrongCode.find((t) => t.expect === 'RESERVED')!.expect = 'CUMULATIVE_EXCEEDED'
+  assert.throws(() => replay(wrongCode, si), /result code/)
 })
