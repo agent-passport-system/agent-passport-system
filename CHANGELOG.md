@@ -10,6 +10,7 @@ Behavior change: records are copied with `structuredClone`, so a stored record m
 
 Known limits:
 - A transaction that waits for outside work which itself calls the same backend waits forever.
+- A nested transaction that waits for a nested transaction started after it in the same outer transaction waits forever. A transaction commits, rolls back and releases the lock only after the nested transactions it started have ended, awaited or not.
 - Code a transaction starts in its own async context (timers it sets, event listeners it triggers synchronously) belongs to the transaction.
 - A failed nested transaction restores the state from when it began, so a call the outer transaction runs concurrently with it can be undone. Run a nested transaction alone.
 - `createCheckpoint` resolves after the checkpoint callbacks finish, so a callback that never settles holds up the call that created the checkpoint.
