@@ -46,6 +46,8 @@ import {
   issueAuthorityDelegation,
   issueSubAuthorityDelegation,
   verifyAuthorityDelegationChain,
+  createAuthorityChainVerifier,
+  verifyAuthorityChainForBudget,
   verifyAuthorityDelegation,
   compareAuthority,
   isValidScopeGrant,
@@ -173,8 +175,16 @@ ok('grantsAreCanonical', grantsAreCanonical(['commerce:checkout']) === true)
 ok('scopeNarrows', scopeNarrows(root.authority.scope.grants, child.authority.scope.grants) === true)
 
 // 7. budget module: InMemoryAuthorityBudgetLedger.reserve against the chain just verified.
-const ledger = new InMemoryAuthorityBudgetLedger()
-const reservation = ledger.reserve([root, child], 'a'.repeat(64), 'iso4217:USD:minor', '25')
+const verifier = createAuthorityChainVerifier({
+  policyId: 'packed-root', revocationSourceId: 'test-active', now: () => '2026-07-18T22:10:00.000Z',
+  resolveVerificationKey: (_issuer, method) => keysByMethod.get(method) ?? null,
+  trustRoot: candidate => candidate.issuer === 'did:example:root', resolveRevocation: () => 'active',
+})
+const verified = verifyAuthorityChainForBudget([root, child], verifier)
+assert.equal(verified.ok, true)
+const ledger = new InMemoryAuthorityBudgetLedger(verifier, { now: () => '2026-07-18T22:10:00.000Z' })
+assert.deepEqual(ledger.reserve([root, child], 'b'.repeat(64), 'iso4217:USD:minor', '25'), { ok: false, code: 'AUTHORITY_UNVERIFIED' })
+const reservation = ledger.reserve(verified.chain, 'a'.repeat(64), 'iso4217:USD:minor', '25')
 ok('InMemoryAuthorityBudgetLedger', reservation.ok === true && reservation.code === 'RESERVED')
 
 // 8. schema module: isAuthorityDelegationV1, validateAuthorityDelegationShape.
@@ -220,13 +230,14 @@ const selectionOptions = {
   trustRoot: candidate => candidate.issuer === 'did:example:root' || candidate.issuer === 'did:example:root-2',
   resolveRevocation: () => 'active',
 }
+const selectionVerifier = createAuthorityChainVerifier({ ...selectionOptions, now: () => selectionOptions.now, policyId: 'packed-selection', revocationSourceId: 'test-active' })
 const held = [
   { chain_id: 'chain-commerce', chain: [root, child] },
   { chain_id: 'chain-support', chain: [root2, child2] },
 ]
 
 // One chain is selected per action, and the result names which one.
-const picked = selectChainForAction({ held, requiredGrants: ['commerce:checkout'], options: selectionOptions })
+const picked = selectChainForAction({ held, requiredGrants: ['commerce:checkout'], verifier: selectionVerifier })
 ok('selectChainForAction', picked.selected === true && picked.chain_id === 'chain-commerce')
 
 // The MUST NOT: a grant set that only the two chains together cover is refused, not
@@ -234,7 +245,7 @@ ok('selectChainForAction', picked.selected === true && picked.chain_id === 'chai
 const unioned = selectChainForAction({
   held,
   requiredGrants: ['commerce:checkout', 'support:refund'],
-  options: selectionOptions,
+  verifier: selectionVerifier,
 })
 ok('selectChainForAction refuses a union', unioned.selected === false && unioned.chain_id === null)
 
@@ -244,7 +255,7 @@ const noFallback = selectWithFallback({
   preferred_chain_id: 'chain-support',
   requiredGrants: ['commerce:checkout'],
   fallback: null,
-  options: selectionOptions,
+  verifier: selectionVerifier,
 })
 ok(
   'selectWithFallback refuses to switch by default',

@@ -14,6 +14,8 @@ import {
   AUTHORITY_DELEGATION_RECORD_TYPE,
   AUTHORITY_DELEGATION_VERSION,
   InMemoryAuthorityBudgetLedger,
+  createAuthorityChainVerifier,
+  verifyAuthorityChainForBudget,
   REPUTATION_PROFILE_V1,
   REVERSIBILITY_PROFILE_V1,
   SCOPE_PROFILE_V1,
@@ -497,14 +499,20 @@ test('a key resolver returning undefined for the root is indeterminate, KEY_RESO
 test('budget reserve rejects a non-string actionRef instead of coercing it into a Map key, and a non-array verifiedChain instead of throwing', () => {
   const root = issueAuthorityDelegation(standardRootBody(), ROOT_KEY)
   const unit = 'iso4217:USD:minor'
-  const ledger = new InMemoryAuthorityBudgetLedger()
-  const badRef = ['ab'.repeat(32)] as any
+  const verifier = createAuthorityChainVerifier({
+    policyId: 'draft03-test', revocationSourceId: 'test-active', now: () => STANDARD_NOW,
+    resolveVerificationKey: () => publicKeyFromPrivate(ROOT_KEY), trustRoot: () => true, resolveRevocation: () => 'active',
+  })
+  const checked = verifyAuthorityChainForBudget([root], verifier)
+  assert.ok(checked.ok)
+  const ledger = new InMemoryAuthorityBudgetLedger(verifier, { now: () => STANDARD_NOW })
+  const badRef = ['ab'.repeat(32)] as unknown as string
 
-  assert.deepEqual(ledger.reserve([root], badRef, unit, '1'), { ok: false, code: 'CONFLICT' })
-  assert.deepEqual(ledger.reserve([root], badRef, unit, '1'), { ok: false, code: 'CONFLICT' })
-  assert.deepEqual(ledger.reserve([root], badRef, unit, '1'), { ok: false, code: 'CONFLICT' })
+  assert.deepEqual(ledger.reserve(checked.chain, badRef, unit, '1'), { ok: false, code: 'CONFLICT' })
+  assert.deepEqual(ledger.reserve(checked.chain, badRef, unit, '1'), { ok: false, code: 'CONFLICT' })
+  assert.deepEqual(ledger.reserve(checked.chain, badRef, unit, '1'), { ok: false, code: 'CONFLICT' })
   assert.equal(ledger.counter(root.delegation_id).reserved, '0')
 
-  assert.equal(ledger.reserve(null as any, 'a'.repeat(64), unit, '1').code, 'CONFLICT')
-  assert.equal(ledger.reserve({ 0: root } as any, 'b'.repeat(64), unit, '1').code, 'CONFLICT')
+  assert.equal(ledger.reserve(null as never, 'a'.repeat(64), unit, '1').code, 'AUTHORITY_UNVERIFIED')
+  assert.equal(ledger.reserve({ 0: root } as never, 'b'.repeat(64), unit, '1').code, 'AUTHORITY_UNVERIFIED')
 })

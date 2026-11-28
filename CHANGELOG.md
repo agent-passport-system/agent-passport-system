@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased, proposed 9.0.0
+
+### Breaking changes
+
+- Authority budget reservation enforces prior verification at runtime. Construct a configured verifier with `createAuthorityChainVerifier`, obtain a `VerifiedAuthorityChain` from `verifyAuthorityChainForBudget`, and pass that handle to a ledger constructed with the same verifier. `reserve` no longer accepts record arrays.
+- Reservation checks registered handle identity, configured verifier identity and the consumer clock before argument, footprint and idempotency checks. Refusals use `AUTHORITY_UNVERIFIED`, `AUTHORITY_CONTEXT_MISMATCH` or `AUTHORITY_STALE` without changing ledger state. Existing budget arithmetic and reservation lifecycle rules are preserved.
+- Chain selection takes `verifier` instead of `options` and carries the verified snapshot through scope checking and reservation. Custom reservers use `consumeVerifiedAuthorityChain` to enforce the same runtime checks.
+- Verification context records policy/source identifiers, evaluation and completion times, the intersected validity window and revocation query times. Query times do not establish source data freshness. Dispatch still requires current verification. The result-only verification API retains its output.
+
 ## 8.2.2 (2026-11-28)
 
 ### Security

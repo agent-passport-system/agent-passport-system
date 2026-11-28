@@ -18,10 +18,12 @@ import { createHash } from 'node:crypto'
 import { publicKeyFromPrivate } from '../../src/crypto/keys.js'
 import {
   InMemoryAuthorityBudgetLedger,
+  createAuthorityChainVerifier,
   issueAuthorityDelegation,
 } from '../../src/v2/authority-delegation/index.js'
 import type {
   AuthorityDelegationV1,
+  AuthorityChainVerificationOptions,
   RevocationResolution,
 } from '../../src/v2/authority-delegation/index.js'
 import {
@@ -85,13 +87,19 @@ function optionsFor(vector: VectorCase) {
   }
 }
 
+function configured(options: AuthorityChainVerificationOptions) {
+  return createAuthorityChainVerifier({ ...options, now: () => options.now, policyId: 'selection-test', revocationSourceId: 'test' })
+}
+
 function runVector(vector: VectorCase): SelectionOutcome {
+  const options = optionsFor(vector)
+  const verifier = configured(options)
   const shared = {
     held: heldFor(vector),
     requiredGrants: vector.required_grants,
     requiredSpend: vector.required_spend,
-    options: optionsFor(vector),
-    reserveBudget: vector.ledger === 'none' ? null : new InMemoryAuthorityBudgetLedger(),
+    verifier,
+    reserveBudget: vector.ledger === 'none' ? null : new InMemoryAuthorityBudgetLedger(verifier, { now: () => VECTORS.now }),
   }
   return vector.api === 'selectChainForAction'
     ? selectChainForAction(shared)
@@ -196,15 +204,17 @@ const OPTIONS = {
   resolveRevocation: (): RevocationResolution => 'active',
 }
 
+const VERIFIER = configured(OPTIONS)
+
 test('a refused selection reserves nothing against any chain', () => {
   const a = mint(['resource1:read'], '5', '00000000000000000000000000000001')
   const b = mint(['resource1:read'], '5', '00000000000000000000000000000002')
-  const ledger = new InMemoryAuthorityBudgetLedger()
+  const ledger = new InMemoryAuthorityBudgetLedger(VERIFIER, { now: () => OPTIONS.now })
   const outcome = selectChainForAction({
     held: [{ chain_id: 'a', chain: [a] }, { chain_id: 'b', chain: [b] }],
     requiredGrants: ['resource1:read'],
     requiredSpend: { unit: 'iso4217:USD:minor', amount: '8', action_ref: 'a'.repeat(64) },
-    options: OPTIONS,
+    verifier: VERIFIER,
     reserveBudget: ledger,
   })
   assert.equal(outcome.selected, false)
@@ -217,12 +227,12 @@ test('a refused selection reserves nothing against any chain', () => {
 test('a selection reserves against exactly one chain, never both', () => {
   const a = mint(['resource1:read'], '5', '00000000000000000000000000000003')
   const b = mint(['resource1:read'], '5', '00000000000000000000000000000004')
-  const ledger = new InMemoryAuthorityBudgetLedger()
+  const ledger = new InMemoryAuthorityBudgetLedger(VERIFIER, { now: () => OPTIONS.now })
   const outcome = selectChainForAction({
     held: [{ chain_id: 'a', chain: [a] }, { chain_id: 'b', chain: [b] }],
     requiredGrants: ['resource1:read'],
     requiredSpend: { unit: 'iso4217:USD:minor', amount: '4', action_ref: 'b'.repeat(64) },
-    options: OPTIONS,
+    verifier: VERIFIER,
     reserveBudget: ledger,
   })
   assert.equal(outcome.selected, true)
@@ -239,13 +249,13 @@ test('fallback null never hands a second chain to any callback', () => {
     held: [{ chain_id: 'a', chain: [a] }, { chain_id: 'b', chain: [b] }],
     requiredGrants: ['resource1:read'],
     requiredSpend: null,
-    options: {
+    verifier: configured({
       ...OPTIONS,
       resolveRevocation: (delegation: AuthorityDelegationV1): RevocationResolution => {
         seenByRevocation.push(delegation.delegation_id)
         return 'revoked'
       },
-    },
+    }),
     preferred_chain_id: 'a',
     fallback: null,
   })
@@ -263,11 +273,11 @@ test('an authorized fallback names what it switched from and the reference it wa
     held: [{ chain_id: 'a', chain: [a] }, { chain_id: 'b', chain: [b] }],
     requiredGrants: ['resource1:read'],
     requiredSpend: null,
-    options: {
+    verifier: configured({
       ...OPTIONS,
       resolveRevocation: (delegation: AuthorityDelegationV1): RevocationResolution =>
         delegation.delegation_id === a.delegation_id ? 'revoked' : 'active',
-    },
+    }),
     preferred_chain_id: 'a',
     fallback: { authorization_ref: 'opaque-ref' },
   })
@@ -288,7 +298,7 @@ test('an authorization object with no usable reference does not switch', () => {
     held: [{ chain_id: 'a', chain: [a] }, { chain_id: 'b', chain: [b] }],
     requiredGrants: ['resource1:read'],
     requiredSpend: null,
-    options: { ...OPTIONS, resolveRevocation: (): RevocationResolution => 'revoked' },
+    verifier: configured({ ...OPTIONS, resolveRevocation: (): RevocationResolution => 'revoked' }),
     preferred_chain_id: 'a',
     fallback: { authorization_ref: '' },
   })
@@ -323,7 +333,7 @@ test('a caller mutating its own chain after the call cannot change what was deci
     held: [{ chain_id: 'a', chain }],
     requiredGrants: ['resource1:read'],
     requiredSpend: null,
-    options: OPTIONS,
+    verifier: VERIFIER,
   })
   assert.equal(outcome.selected, true)
   chain[0].subject = 'did:example:someone-else'

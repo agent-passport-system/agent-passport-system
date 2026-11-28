@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Tymofii Pidlisnyi
 // SPDX-License-Identifier: Apache-2.0
 
-import { isCanonicalQuantity, validateAuthorityDelegationShape } from './schema.js'
-import { authorityDelegationBody, computeAuthorityDelegationId } from './canonical.js'
-import { readPlainDataChainContainer, snapshotPlainData } from './plain-data.js'
+import { isCanonicalQuantity } from './schema.js'
+import { consumeVerifiedAuthorityChain } from './verify.js'
 import type {
-  AuthorityDelegationV1,
+  AuthorityChainVerifier,
+  AuthorityBudgetLedgerOptions,
+  VerifiedAuthorityChain,
   BudgetOperationResult,
   BudgetReservationState,
 } from './types.js'
@@ -34,56 +35,32 @@ export class InMemoryAuthorityBudgetLedger {
   private readonly counters = new Map<string, Counter>()
   private readonly reservations = new Map<string, Reservation>()
 
-  /**
-   * Each chain member is snapshotted to plain JSON data (see plain-data.ts) before any
-   * other read of it; a member that is not plain gives CONFLICT here, before any
-   * counter changes, the same as a malformed member does today. Every later read in
-   * this method comes from the snapshot rather than from the caller's original chain
-   * array: the shape check, the delegation_id recomputation, chain continuity
-   * (parent_delegation_id and issuer against the parent's subject), and, for each
-   * bounded delegation, its authority.spend fields and its delegation_id used to key
-   * the reservation counters. This method makes no attenuation reads of its own;
-   * verifyAuthorityDelegationChain is what compares a child's authority against its
-   * parent's.
-   */
+  private readonly verifier: AuthorityChainVerifier
+  private readonly clockOptions: AuthorityBudgetLedgerOptions
+
+  /** Bind reservations to one configured verifier and a captured consumer clock. */
+  constructor(verifier: AuthorityChainVerifier, options: AuthorityBudgetLedgerOptions = {}) {
+    this.verifier = verifier
+    this.clockOptions = Object.freeze({ now: options.now, maxVerificationAgeMs: options.maxVerificationAgeMs })
+  }
+
+  /** Enforce prior verification before argument, footprint or idempotency checks.
+   * Every budget read uses the registered frozen snapshot. */
   reserve(
-    verifiedChain: readonly AuthorityDelegationV1[],
+    verifiedChain: VerifiedAuthorityChain,
     actionRef: string,
     unit: string,
     amountString: string,
   ): BudgetOperationResult {
+    const consumed = consumeVerifiedAuthorityChain(verifiedChain, this.verifier, this.clockOptions)
+    if (!consumed.ok) return consumed
     if (
       typeof actionRef !== 'string' || !ACTION_REF.test(actionRef) ||
       typeof unit !== 'string' || !isCanonicalQuantity(amountString)
     ) {
       return { ok: false, code: 'CONFLICT' }
     }
-    // Provisional: the same 256-record limit the chain verifier applies, and the same
-    // choice of this SDK's own, pending a protocol ruling.
-    const container = readPlainDataChainContainer(verifiedChain, 1, 256)
-    if (!container) {
-      return { ok: false, code: 'CONFLICT' }
-    }
-    const chain: AuthorityDelegationV1[] = new Array(container.length)
-    const seen = new Set<string>()
-    for (let i = 0; i < container.length; i++) {
-      const current = snapshotPlainData(container[i]) as AuthorityDelegationV1
-      if (validateAuthorityDelegationShape(current).length > 0 ||
-          computeAuthorityDelegationId(authorityDelegationBody(current)) !== current.delegation_id ||
-          seen.has(current.delegation_id)) {
-        return { ok: false, code: 'CONFLICT' }
-      }
-      seen.add(current.delegation_id)
-      if (i === 0) {
-        if (current.parent_delegation_id !== null) return { ok: false, code: 'CONFLICT' }
-      } else {
-        const parent = chain[i - 1]
-        if (current.parent_delegation_id !== parent.delegation_id || current.issuer !== parent.subject) {
-          return { ok: false, code: 'CONFLICT' }
-        }
-      }
-      chain[i] = current
-    }
+    const chain = consumed.records
     const amount = BigInt(amountString)
     const bounded = chain.filter(item => item.authority.spend.mode === 'bounded')
     const ids = bounded.map(item => item.delegation_id)

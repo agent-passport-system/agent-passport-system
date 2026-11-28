@@ -181,6 +181,70 @@ export interface BudgetOperationResult {
   ok: boolean
   code: 'RESERVED' | 'DISPATCHED' | 'COMMITTED' | 'CANCELLED' | 'IDEMPOTENT' |
     'CONFLICT' | 'UNIT_MISMATCH' | 'PER_ACTION_EXCEEDED' |
-    'CUMULATIVE_EXCEEDED' | 'NOT_FOUND' | 'INVALID_STATE'
+    'CUMULATIVE_EXCEEDED' | 'NOT_FOUND' | 'INVALID_STATE' |
+    'AUTHORITY_UNVERIFIED' | 'AUTHORITY_CONTEXT_MISMATCH' | 'AUTHORITY_STALE'
   state?: BudgetReservationState
 }
+
+/** Recursively readonly view of owned verification data. */
+export type DeepReadonly<T> = T extends readonly (infer U)[]
+  ? readonly DeepReadonly<U>[]
+  : T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T
+
+declare const verifierBrand: unique symbol
+declare const verifiedChainBrand: unique symbol
+
+/** Configured verifier identity. Policy changes require a new identity. */
+export interface AuthorityChainVerifier {
+  readonly [verifierBrand]: never
+}
+
+/** Captured once. IDs describe the policy and source, while object identity binds consumers. */
+export interface AuthorityVerifierConfig {
+  readonly policyId: string
+  readonly revocationSourceId: string
+  readonly now: () => string
+  readonly resolveVerificationKey: AuthorityChainVerificationOptions['resolveVerificationKey']
+  readonly trustRoot: AuthorityChainVerificationOptions['trustRoot']
+  readonly resolveRevocation: AuthorityChainVerificationOptions['resolveRevocation']
+}
+
+/** Local verification times and the intersection of all delegation validity windows.
+ * Revocation query times describe queries only, not the freshness of source data. */
+export interface AuthorityVerificationContext {
+  readonly policyId: string
+  readonly revocationSourceId: string
+  readonly evaluatedAt: string
+  readonly verifiedAt: string
+  readonly validFrom: string
+  readonly validUntil: string
+  readonly revocationCheck: {
+    readonly startedAt: string
+    readonly completedAt: string
+    readonly sourceAsOf: null
+    readonly sourceRevision: null
+  }
+}
+
+/** Verifier-produced, process-local handle over a deeply frozen verified snapshot. */
+export interface VerifiedAuthorityChain {
+  readonly [verifiedChainBrand]: never
+  readonly records: DeepReadonly<readonly AuthorityDelegationV1[]>
+  readonly context: AuthorityVerificationContext
+}
+
+/** Only successful verification returns a handle. */
+export type VerifiedChainResult =
+  | { readonly ok: true; readonly result: DeepReadonly<AuthorityValidationResult>; readonly chain: VerifiedAuthorityChain }
+  | { readonly ok: false; readonly result: DeepReadonly<AuthorityValidationResult> }
+
+/** Consumer clock, read once per registered, matching handle. */
+export interface AuthorityBudgetLedgerOptions {
+  readonly now?: () => string
+  readonly maxVerificationAgeMs?: number
+}
+
+/** Frozen registered data, or a prior-verification refusal with no ledger mutation. */
+export type VerifiedAuthorityConsumption =
+  | { readonly ok: true; readonly records: VerifiedAuthorityChain['records']; readonly context: AuthorityVerificationContext }
+  | { readonly ok: false; readonly code: 'AUTHORITY_UNVERIFIED' | 'AUTHORITY_CONTEXT_MISMATCH' | 'AUTHORITY_STALE' }

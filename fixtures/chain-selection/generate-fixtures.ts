@@ -35,6 +35,7 @@ import {
   SCOPE_PROFILE_V1,
   VALUES_PROFILE_V1,
   InMemoryAuthorityBudgetLedger,
+  createAuthorityChainVerifier,
   issueAuthorityDelegation,
 } from '../../src/v2/authority-delegation/index.js'
 import type {
@@ -499,13 +500,14 @@ function run(vector: VectorCase): SelectionOutcome {
     trustRoot: () => true,
     resolveRevocation: resolverFor(vector),
   }
+  const verifier = createAuthorityChainVerifier({ ...options, now: () => NOW, policyId: 'selection-vectors', revocationSourceId: 'test' })
   const shared = {
     held: heldFor(vector),
     requiredGrants: vector.required_grants,
     requiredSpend: spendFor(vector),
-    options,
+    verifier,
     // A fresh ledger per case, so a reservation never leaks between cases.
-    reserveBudget: vector.omit_ledger ? null : new InMemoryAuthorityBudgetLedger(),
+    reserveBudget: vector.omit_ledger ? null : new InMemoryAuthorityBudgetLedger(verifier, { now: () => NOW }),
   }
   return vector.api === 'selectChainForAction'
     ? selectChainForAction(shared)

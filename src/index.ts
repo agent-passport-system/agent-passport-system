@@ -2274,6 +2274,9 @@ export { parseAuthorityDelegationJson } from './v2/authority-delegation/parse.js
 export {
   verifyAuthorityDelegationChain,
   verifyAuthorityDelegation,
+  createAuthorityChainVerifier,
+  verifyAuthorityChainForBudget,
+  consumeVerifiedAuthorityChain,
 } from './v2/authority-delegation/verify.js'
 export type {
   AuthorityDelegationV1,
@@ -2283,6 +2286,14 @@ export type {
   AuthorityValidationResult,
   AuthorityValidationState,
   AuthorityChainVerificationOptions,
+  AuthorityChainVerifier,
+  AuthorityVerifierConfig,
+  AuthorityVerificationContext,
+  VerifiedAuthorityChain,
+  VerifiedChainResult,
+  VerifiedAuthorityConsumption,
+  AuthorityBudgetLedgerOptions,
+  DeepReadonly,
   RevocationResolution,
 } from './v2/authority-delegation/types.js'
 // Conforming issuers: mint a section 3.1 root (null parent_delegation_id) or a section
@@ -2306,7 +2317,7 @@ export {
 export { InMemoryAuthorityBudgetLedger } from './v2/authority-delegation/budget.js'
 export type { BudgetReservationState, BudgetOperationResult } from './v2/authority-delegation/types.js'
 // Structural validation behind issueAuthorityDelegation, issueSubAuthorityDelegation,
-// verifyAuthorityDelegationChain and InMemoryAuthorityBudgetLedger.reserve.
+// verifyAuthorityDelegationChain and verifyAuthorityChainForBudget.
 export { isAuthorityDelegationV1, validateAuthorityDelegationShape } from './v2/authority-delegation/schema.js'
 
 // ── Chain selection (v2): draft-03 section 3.3, one chain per action, no union ──

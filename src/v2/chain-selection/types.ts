@@ -22,8 +22,8 @@
 // one `chain_id`, never a set.
 
 import type {
-  AuthorityChainVerificationOptions,
-  AuthorityDelegationV1,
+  AuthorityChainVerifier,
+  VerifiedAuthorityChain,
   AuthorityValidationResult,
   AuthorityValidationState,
   BudgetOperationResult,
@@ -68,11 +68,12 @@ export interface RequiredSpendV1 {
  *
  * Injected rather than constructed here: a selection that minted its own ledger would
  * report `RESERVED` against counters nobody else can see, and a real deployment's ledger
- * is a store, not an object in this process.
+ * is a store, not an object in this process. Custom implementations must call
+ * consumeVerifiedAuthorityChain before record reads, idempotency or mutation.
  */
 export interface AuthorityBudgetReserver {
   reserve(
-    verifiedChain: readonly AuthorityDelegationV1[],
+    verifiedChain: VerifiedAuthorityChain,
     actionRef: string,
     unit: string,
     amountString: string,
@@ -233,8 +234,8 @@ export interface ChainSelectionInput {
   requiredGrants: readonly string[]
   /** Omitted or null means the action reserves nothing and no ledger is needed. */
   requiredSpend?: RequiredSpendV1 | null
-  /** The same options object `verifyAuthorityDelegationChain` takes, unchanged. */
-  options: AuthorityChainVerificationOptions
+  /** Shared configured identity, also supplied to the budget ledger. */
+  verifier: AuthorityChainVerifier
   /** Required when `requiredSpend` is present. Without it the spend half is undecided. */
   reserveBudget?: AuthorityBudgetReserver | null
 }

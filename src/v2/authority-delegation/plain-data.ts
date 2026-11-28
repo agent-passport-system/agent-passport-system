@@ -168,7 +168,7 @@ const isRawJSON: (value: object) => boolean =
  * The entry points that snapshot this way are validateAuthorityDelegationShape (and
  * isAuthorityDelegationV1, which calls it), verifyAuthorityDelegationChain (and
  * verifyAuthorityDelegation, which calls it with a one-record chain),
- * InMemoryAuthorityBudgetLedger.reserve, issueAuthorityDelegation, and
+ * verifyAuthorityChainForBudget, issueAuthorityDelegation, and
  * issueSubAuthorityDelegation. The raw canonical helpers computeAuthorityDelegationId,
  * computeAuthorityDelegationIdForWrite, signAuthorityDelegation,
  * verifyAuthorityDelegationSignature, authorityDelegationBody, and the id and signature
@@ -182,7 +182,7 @@ const isRawJSON: (value: object) => boolean =
  * own.
  *
  * The chain container passed to verifyAuthorityDelegationChain and to
- * InMemoryAuthorityBudgetLedger.reserve is not itself record content, so
+ * verifyAuthorityChainForBudget is not itself record content, so
  * readPlainDataChainContainer() below checks its shape and reads it without copying it
  * through this walk. A Proxy there, including as the container itself, is rejected the
  * same way and at the same point as anywhere else: before any of its properties are
@@ -528,7 +528,7 @@ export function snapshotPlainData(root: unknown): unknown {
 
 /**
  * Checked, descriptor-only read of a chain container: the argument to
- * verifyAuthorityDelegationChain and to InMemoryAuthorityBudgetLedger.reserve. The
+ * verifyAuthorityDelegationChain and to verifyAuthorityChainForBudget. The
  * container itself is not record content, so it is checked for shape and read here
  * without being copied through snapshotPlainData; both of those entry points still
  * snapshot each member this returns, on its own, through snapshotPlainData, before any

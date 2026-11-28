@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "noEmit": true, "skipLibCheck": true },
+  "include": ["verified-chain-types.ts"],
+  "exclude": ["node_modules", "dist"]
+}

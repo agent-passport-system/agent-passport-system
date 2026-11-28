@@ -8,10 +8,10 @@
 // counters, and every reservation's state, unit, amount and charged delegations.
 //
 // Two layers are checked at once. Chain boundary: the model refuses an inadmissible
-// chain (no root, a skipped link, a repeated id). The SDK's chain verifier must refuse
-// it, and reserve given the same records must return CONFLICT and change nothing.
-// Ledger: every admissible chain is verified first, then reserved, and the result and
-// state must match the model.
+// chain (no root, a skipped link, a repeated id), and the SDK's verifier must refuse
+// to produce a verified chain for it, leaving the ledger unchanged. Ledger: for every
+// admissible chain the verified handle goes to reserve, and the result and state must
+// match the model.
 //
 // This is correspondence testing over the listed sequences, not a refinement proof.
 
@@ -27,9 +27,10 @@ import {
   REVERSIBILITY_PROFILE_V1,
   SCOPE_PROFILE_V1,
   VALUES_PROFILE_V1,
+  createAuthorityChainVerifier,
   issueAuthorityDelegation,
   issueSubAuthorityDelegation,
-  verifyAuthorityDelegationChain,
+  verifyAuthorityChainForBudget,
 } from '../../src/v2/authority-delegation/index.js'
 import type { AuthorityDelegationBodyV1, AuthorityDelegationV1 } from '../../src/v2/authority-delegation/index.js'
 
@@ -108,10 +109,10 @@ const leanId = new Map([...records].map(([id, r]) => [r.delegation_id, id]))
 const bounded = corpus.registry.filter((m) => m.spend.mode === 'bounded').map((m) => m.id)
 
 const now = () => instant(30, 0)
-const options = {
-  now: now(), resolveVerificationKey: resolveKey, trustRoot: () => true,
-  resolveRevocation: () => 'active' as const,
-}
+const verifier = createAuthorityChainVerifier({
+  policyId: 'lean-ledger-sequences', revocationSourceId: 'test-active', now,
+  resolveVerificationKey: resolveKey, trustRoot: () => true, resolveRevocation: () => 'active',
+})
 
 function observed(ledger: InMemoryAuthorityBudgetLedger): Expected {
   const counters: Expected['counters'] = {}
@@ -138,23 +139,20 @@ test('the SDK ledger matches the F7 model after every step of every generated se
   let steps = 0
   let refusedChains = 0
   corpus.sequences.forEach((seq, si) => {
-    const ledger = new InMemoryAuthorityBudgetLedger()
+    const ledger = new InMemoryAuthorityBudgetLedger(verifier, { now })
     seq.forEach((step, ti) => {
       const where = `sequence ${si} step ${ti} ${JSON.stringify(step.do)}`
       const o = step.do
       let code: string
       if (o.op === 'reserve') {
-        const chain = o.chain.map((id) => records.get(id)!)
-        const checked = verifyAuthorityDelegationChain(chain, options)
+        const checked = verifyAuthorityChainForBudget(o.chain.map((id) => records.get(id)!), verifier)
         if (step.expect === 'REFUSED') {
-          assert.equal(checked.valid, false, `${where}: the verifier accepted a chain the model refuses`)
-          const r = ledger.reserve(chain, actionRef(o.ref), UNIT[o.unit], String(o.amount))
-          assert.equal(r.code, 'CONFLICT', `${where}: reserve on the refused chain`)
+          assert.equal(checked.ok, false, `${where}: the verifier accepted a chain the model refuses`)
           refusedChains++
           code = 'REFUSED'
         } else {
-          assert.ok(checked.valid, `${where}: the verifier refused an admissible chain: ${JSON.stringify(checked.failures)}`)
-          code = ledger.reserve(chain, actionRef(o.ref), UNIT[o.unit], String(o.amount)).code
+          assert.ok(checked.ok, `${where}: the verifier refused an admissible chain: ${JSON.stringify(checked.result)}`)
+          code = ledger.reserve(checked.chain, actionRef(o.ref), UNIT[o.unit], String(o.amount)).code
         }
       } else if (o.op === 'dispatch') code = ledger.markDispatched(actionRef(o.ref)).code
       else if (o.op === 'commit') code = ledger.commit(actionRef(o.ref)).code
@@ -195,11 +193,12 @@ test('negative control: a corrupted expectation is detected', () => {
   const counters = structuredClone(step.state.counters)
   const touched = Object.keys(counters).find((k) => counters[k][0] > 0)!
   counters[touched][0] += 1
-  const ledger = new InMemoryAuthorityBudgetLedger()
+  const ledger = new InMemoryAuthorityBudgetLedger(verifier, { now })
   for (const t of seq.slice(0, i + 1)) {
     const o = t.do
     if (o.op === 'reserve' && t.expect !== 'REFUSED') {
-      ledger.reserve(o.chain.map((id) => records.get(id)!), actionRef(o.ref), UNIT[o.unit], String(o.amount))
+      const checked = verifyAuthorityChainForBudget(o.chain.map((id) => records.get(id)!), verifier)
+      if (checked.ok) ledger.reserve(checked.chain, actionRef(o.ref), UNIT[o.unit], String(o.amount))
     } else if (o.op === 'dispatch') ledger.markDispatched(actionRef(o.ref))
     else if (o.op === 'commit') ledger.commit(actionRef(o.ref))
     else if (o.op === 'cancel') ledger.cancel(actionRef(o.ref))

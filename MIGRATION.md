@@ -1,3 +1,57 @@
+# Unreleased, proposed 9.0.0
+
+Authority budget reservation now enforces prior verification at runtime. Share one
+configured verifier between verification, selection and the ledger. Replace array
+arguments to `reserve` with the handle returned by successful verification.
+
+```ts
+const verifier = createAuthorityChainVerifier({
+  policyId: 'application-policy-v1',
+  revocationSourceId: 'application-revocations',
+  now: () => new Date().toISOString(),
+  resolveVerificationKey,
+  trustRoot,
+  resolveRevocation,
+})
+const ledger = new InMemoryAuthorityBudgetLedger(verifier)
+const checked = verifyAuthorityChainForBudget(rawChain, verifier)
+if (checked.ok) {
+  const reservation = ledger.reserve(checked.chain, actionRef, unit, amountString)
+}
+```
+
+Use `verifier` in `ChainSelectionInput` in place of `options`. Its identity must match
+the ledger's verifier even when policy/source identifiers have equal text. Create a new
+verifier identity when policy changes. Configured callbacks and the clock are captured
+once, so create a new verifier when replacing them.
+
+Handles expose deeply readonly, frozen `records` and `context`. They are local to the
+producing module instance. After transport or copying, verify the records locally to
+obtain a handle for the consuming ledger. The result-only
+`verifyAuthorityDelegationChain` keeps its existing contract and does not issue handles.
+
+Custom `AuthorityBudgetReserver` implementations must accept `VerifiedAuthorityChain`
+and call `consumeVerifiedAuthorityChain(candidate, verifier, { now })` before reading
+records, returning idempotent success or changing state. On success use only the helper's
+frozen registered records. On failure return its code without changing state.
+
+The reference ledger accepts optional `{ now, maxVerificationAgeMs }` constructor options.
+Its default clock returns Date-based ISO timestamps. It rejects unregistered input with
+`AUTHORITY_UNVERIFIED`, another verifier's handle with `AUTHORITY_CONTEXT_MISMATCH`, and
+an invalid clock, rollback before `verifiedAt`, time outside `[validFrom, validUntil)` or
+an exceeded configured verification age with `AUTHORITY_STALE`. These checks run before
+idempotency, including retries of an existing action. Existing footprint, conflict,
+cancellation, dispatch, commitment and shared-ancestor accounting rules remain in place.
+
+`evaluatedAt` is the verification evaluation time and `verifiedAt` is its completion
+time. `validFrom` and `validUntil` intersect all members' windows. Revocation query
+start/completion times record when the configured source was queried. Source observation
+time and revision remain null because the resolver does not supply them. No freshness
+assurance is inferred. Reverify at dispatch to check current validity and revocation.
+
+The package version is unchanged. This section proposes migration for the next major
+release.
+
 # 8.2.2: timestamps read as real instants
 
 Attribution and settlement timestamps must name a real instant: fields in range, no day
