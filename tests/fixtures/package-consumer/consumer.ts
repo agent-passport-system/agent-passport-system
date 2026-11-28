@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import {
   AUTHORITY_DELEGATION_RECORD_TYPE, AUTHORITY_DELEGATION_VERSION, InMemoryAuthorityBudgetLedger,
   REPUTATION_PROFILE_V1, REVERSIBILITY_PROFILE_V1, SCOPE_PROFILE_V1, VALUES_PROFILE_V1,
+  authorityDelegationIdInputForWrite, computeAuthorityDelegationIdForWrite,
   createAuthorityChainVerifier, generateKeyPair, issueAuthorityDelegation, verifyAuthorityChainForBudget,
 } from 'agent-passport-system'
 import type { AuthorityDelegationBodyV1, VerifiedAuthorityChain } from 'agent-passport-system'
@@ -30,6 +31,10 @@ const body: AuthorityDelegationBodyV1 = {
   },
 }
 const root = issueAuthorityDelegation(body, key.privateKey)
+// The write-boundary id helpers agree with the issued record.
+const writeId: string = computeAuthorityDelegationIdForWrite(body)
+assert.equal(writeId, root.delegation_id)
+assert.equal(typeof authorityDelegationIdInputForWrite(body), 'string')
 const now = () => '2026-07-18T22:10:00.000Z'
 const verifier = createAuthorityChainVerifier({
   policyId: 'consumer', revocationSourceId: 'local', now,
