@@ -928,3 +928,15 @@ for (const entry of legacyCorpus(legacyFixture)) {
     assert.deepEqual(verifyAuthorityDelegationChain(entry.records, { ...legacyFixture.config, now: NOW, ...entry.options }), entry.expected)
   })
 }
+
+test('a custom reserver result whose properties throw leaves selection undecided', () => {
+  const f = fixture()
+  const verifier = createAuthorityChainVerifier(f.config)
+  const result = selectChainForAction({
+    held: [{ chain_id: 'one', chain: f.records }], requiredGrants: ['commerce:checkout'], verifier,
+    requiredSpend: { unit: UNIT, amount: '25', action_ref: REF },
+    reserveBudget: { reserve: () => ({ get ok(): boolean { throw new Error('ok read') }, get code(): string { throw new Error('code read') } }) as never },
+  })
+  assert.equal(result.selected, false)
+  assert.deepEqual(result.evaluations.map(e => e.code), ['spend_ledger_unavailable'])
+})

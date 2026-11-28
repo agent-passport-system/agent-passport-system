@@ -233,14 +233,23 @@ function admitBudget(
   } catch {
     return outcome('spend_ledger_unavailable', 'undecided')
   }
-  if (!reservation || typeof reservation !== 'object' || typeof reservation.code !== 'string') {
+  // Read the result once, inside a guard: a getter on a custom reserver's result is caller
+  // code and must fail closed like the reserve call itself.
+  let code: unknown
+  let ok: unknown
+  try {
+    if (!reservation || typeof reservation !== 'object') return outcome('spend_ledger_unavailable', 'undecided')
+    code = reservation.code
+    ok = reservation.ok
+  } catch {
     return outcome('spend_ledger_unavailable', 'undecided')
   }
-  if (reservation.ok !== true) {
-    return outcome(reservation.code, ['AUTHORITY_UNVERIFIED', 'AUTHORITY_CONTEXT_MISMATCH', 'AUTHORITY_STALE'].includes(reservation.code) ? 'undecided' : 'refuses')
+  if (typeof code !== 'string') return outcome('spend_ledger_unavailable', 'undecided')
+  if (ok !== true) {
+    return outcome(code, ['AUTHORITY_UNVERIFIED', 'AUTHORITY_CONTEXT_MISMATCH', 'AUTHORITY_STALE'].includes(code) ? 'undecided' : 'refuses')
   }
   return {
-    evaluation: { ...scoped.evaluation, outcome: 'authorizes', code: reservation.code },
+    evaluation: { ...scoped.evaluation, outcome: 'authorizes', code },
     result, chain,
   }
 }
