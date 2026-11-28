@@ -5,6 +5,7 @@
 ### Added
 
 - The authority-delegation v1 wire constants are exported from the package root: `AUTHORITY_DELEGATION_RECORD_TYPE`, `AUTHORITY_DELEGATION_VERSION`, `SCOPE_PROFILE_V1`, `REPUTATION_PROFILE_V1`, `VALUES_PROFILE_V1` and `REVERSIBILITY_PROFILE_V1`. Callers that build record bodies no longer copy the strings.
+- `computeAuthorityDelegationIdForWrite` and `authorityDelegationIdInputForWrite` are exported from the package root, beside the revocation and exhaustion write forms that already were. A caller that builds and signs a delegation body itself can derive the id the way the issuer does. Record serialization, identifiers and verification are unchanged.
 - `tests/fixtures/package-consumer` is an outside consumer of the verified-chain API. The packaging acceptance check installs the packed tarball, type checks the consumer with strict settings and runs it.
 
 ### Documentation

@@ -55,6 +55,10 @@ import {
   grantsAreCanonical,
   scopeNarrows,
   InMemoryAuthorityBudgetLedger,
+  computeAuthorityDelegationId,
+  computeAuthorityDelegationIdForWrite,
+  authorityDelegationIdInput,
+  authorityDelegationIdInputForWrite,
   AUTHORITY_DELEGATION_RECORD_TYPE as ROOT_RECORD_TYPE,
   AUTHORITY_DELEGATION_VERSION as ROOT_VERSION,
   SCOPE_PROFILE_V1 as ROOT_SCOPE_PROFILE,
@@ -83,9 +87,8 @@ function ok(name, condition) {
   printed++
 }
 
-// Not part of the confirmed export list (the audit found no doc/d.ts promise of a root
-// export for these), so they are not importable from 'agent-passport-system'. Inlined
-// here as the literal values src/v2/authority-delegation/types.ts defines them to be.
+// The literal wire values src/v2/authority-delegation/types.ts defines, written out here so
+// the assertion below compares the root exports against fixed strings.
 const AUTHORITY_DELEGATION_RECORD_TYPE = 'aps:authority-delegation:v1'
 const AUTHORITY_DELEGATION_VERSION = '1.0'
 const SCOPE_PROFILE_V1 = 'aps-hierarchical-v1'
@@ -124,6 +127,20 @@ const rootBody = {
 // 1. issueAuthorityDelegation: mint the root.
 const root = issueAuthorityDelegation(rootBody, rootKeys.privateKey)
 ok('issueAuthorityDelegation', typeof root.delegation_id === 'string' && typeof root.signature === 'string')
+
+// 1b. The write-boundary id twins give the id the issuer put on the record, and the same
+// input bytes as the unrestricted form. An integer outside the interoperable range is
+// refused by the write form only.
+ok(
+  'computeAuthorityDelegationIdForWrite',
+  computeAuthorityDelegationIdForWrite(rootBody) === root.delegation_id &&
+    computeAuthorityDelegationId(rootBody) === root.delegation_id &&
+    authorityDelegationIdInputForWrite(rootBody) === authorityDelegationIdInput(rootBody) &&
+    (() => {
+      const big = { ...rootBody, authority: { ...rootBody.authority, depth: { remaining: 2 ** 60 } } }
+      try { computeAuthorityDelegationIdForWrite(big); return false } catch { return typeof computeAuthorityDelegationId(big) === 'string' }
+    })(),
+)
 
 const childBody = {
   record_type: AUTHORITY_DELEGATION_RECORD_TYPE,
@@ -301,11 +318,9 @@ ok(
   typeof verifyCyclesReleaseReceipt === 'function' && typeof verifyCyclesDenial === 'function' && typeof mapCyclesDenialToFoundation === 'function',
 )
 
-// 18 = the 11 symbols the earlier root-export fix added, plus verifyAuthorityDelegationChain,
-// which was already exported and is exercised here to verify the issued chain, plus the
-// three chain-selection assertions that 7.2.0 makes part of the stable root surface, plus
-// the three Cycles assertions that 8.0.1 adds.
-assert.equal(printed, 18, 'expected 12 earlier OK lines, 3 chain-selection and 3 Cycles ones')
+// 19 OK lines: 13 authority-delegation checks, including the combined write-helper
+// check, plus three chain-selection checks and three Cycles checks.
+assert.equal(printed, 19, 'expected 13 authority-delegation OK lines, 3 chain-selection and 3 Cycles ones')
 console.log('all confirmed root exports are the working runtime implementation')
 `
 

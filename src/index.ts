@@ -2263,6 +2263,13 @@ export {
   AUTHORITY_DELEGATION_SIGNATURE_DOMAIN,
   authorityDelegationIdInput,
   computeAuthorityDelegationId,
+  // Write-boundary twins for callers building delegation bodies. For stable plain JSON
+  // data accepted by both forms, they return the same preimage or id as the corresponding
+  // unrestricted helper, while rejecting integer-valued numbers outside the interoperable
+  // range. These raw helpers do not validate or snapshot the body. Use the unrestricted
+  // helpers when verifying existing records.
+  authorityDelegationIdInputForWrite,
+  computeAuthorityDelegationIdForWrite,
   authorityDelegationSignatureInput,
   signAuthorityDelegation,
   verifyAuthorityDelegationSignature,
