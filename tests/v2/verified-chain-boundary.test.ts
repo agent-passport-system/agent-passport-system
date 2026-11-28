@@ -929,14 +929,25 @@ for (const entry of legacyCorpus(legacyFixture)) {
   })
 }
 
-test('a custom reserver result whose properties throw leaves selection undecided', () => {
-  const f = fixture()
-  const verifier = createAuthorityChainVerifier(f.config)
-  const result = selectChainForAction({
-    held: [{ chain_id: 'one', chain: f.records }], requiredGrants: ['commerce:checkout'], verifier,
-    requiredSpend: { unit: UNIT, amount: '25', action_ref: REF },
-    reserveBudget: { reserve: () => ({ get ok(): boolean { throw new Error('ok read') }, get code(): string { throw new Error('code read') } }) as never },
+for (const property of ['code', 'ok'] as const) {
+  test(`a custom reserver result whose ${property} getter throws leaves selection undecided`, () => {
+    const f = fixture()
+    const verifier = createAuthorityChainVerifier(f.config)
+    const reads: string[] = []
+    const value = {
+      get code(): string { reads.push('code'); if (property === 'code') throw new Error('code read'); return 'RESERVED' },
+      get ok(): boolean { reads.push('ok'); if (property === 'ok') throw new Error('ok read'); return true },
+    }
+    const result = selectChainForAction({
+      held: [{ chain_id: 'one', chain: f.records }], requiredGrants: ['commerce:checkout'], verifier,
+      requiredSpend: { unit: UNIT, amount: '25', action_ref: REF },
+      reserveBudget: { reserve: () => value as never },
+    })
+    // The getter that throws was reached, so the guard around it is what is tested.
+    assert.ok(reads.includes(property))
+    // Unavailable, not a refusal: the reserver may have changed its own state first.
+    assert.equal(result.selected, false)
+    assert.equal(result.code, 'selection_undecided')
+    assert.deepEqual(result.evaluations.map(e => [e.outcome, e.code]), [['undecided', 'spend_ledger_unavailable']])
   })
-  assert.equal(result.selected, false)
-  assert.deepEqual(result.evaluations.map(e => e.code), ['spend_ledger_unavailable'])
-})
+}

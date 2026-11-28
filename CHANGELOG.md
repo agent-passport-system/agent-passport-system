@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Tests
+
+- The custom reserver tests reach a throwing `code` getter and a throwing `ok` getter separately.
+- The outside consumer fixture type checks and calls `computeAuthorityDelegationIdForWrite` and `authorityDelegationIdInputForWrite` from the packed package.
+
 ## 9.0.4 (2026-11-28)
 
 ### Fixed
