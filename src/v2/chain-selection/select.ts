@@ -4,7 +4,7 @@
 import { isValidScopeGrant, scopeGrantCovers } from '../authority-delegation/scope.js'
 import { readPlainDataChainContainer, snapshotPlainData } from '../authority-delegation/plain-data.js'
 import type { PlainDataChainRejection } from '../authority-delegation/plain-data.js'
-import { verifyAuthorityChainForBudget } from '../authority-delegation/verify.js'
+import { consumeVerifiedAuthorityChain, verifyAuthorityChainForBudget } from '../authority-delegation/verify.js'
 import type {
   VerifiedAuthorityChain,
   AuthorityValidationResult,
@@ -180,6 +180,15 @@ function evaluateHeldChain(
     const code = result.failures[0]?.code ?? result.state
     return result.state === 'invalid' ? refuse(code, result.state) : undecided(code, result.state)
   }
+
+  // Current authority. Verification checks the validity window at its evaluation time, so
+  // a chain can expire before verification completes and still yield a handle that
+  // describes that historical result. Selection decides about using the chain now, so the
+  // handle must still be inside its window at the time verification completed. The
+  // reservation path checks this again at the ledger's own clock.
+  const completedAt = verified.chain.context.verifiedAt
+  const current = consumeVerifiedAuthorityChain(verified.chain, input.verifier, { now: () => completedAt })
+  if (!current.ok) return undecided(current.code, result.state)
 
   // Scope. The leaf's grants are what the chain's own narrowing has already reduced the
   // root's grants to, which verification above established.
