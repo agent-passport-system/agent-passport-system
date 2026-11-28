@@ -110,6 +110,20 @@ because a `v*` tag starts the publication workflow, which refuses an existing
 registry version that lacks the expected provenance. The next release through
 that workflow is intended to restore the normal npm provenance property.
 
+## Maintenance releases
+
+Security fixes for an older major line are released from its maintenance branch,
+`maint/<major>.x`, which starts at that line's last release tag and takes only
+reviewed fixes. The release workflow accepts a tag for an older major only when
+the tagged commit is in that branch's history, and publishes it under the npm
+dist-tag `legacy-<major>` (for example `legacy-8`), so it never changes `latest`.
+A tag for the current major must be in `main`. A tag above the major in `main` is
+refused. To install the newest release of an older line:
+
+```
+npm install agent-passport-system@legacy-8
+```
+
 ## Secrets policy
 
 The project holds no long-lived secrets. npm publishing uses OIDC Trusted
