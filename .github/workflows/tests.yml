@@ -8,7 +8,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, 'maint/**']
   workflow_dispatch: {}
 
 permissions:
