@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.2.5 (2026-11-28)
+
+### Security
+
+- Backport of the 9.0.3 `VolatileBackend` transaction lifecycle fix (GHSA-gqp7-85q7-mr89). In 8.2.4 the outer transaction's own calls ran at once while a nested transaction was open, so they could read its provisional state and a write they made could be undone when it rolled back. Every call inside a transaction now queues on that transaction. A transaction is active while its callback runs, then closing while it finishes the calls it already accepted, then done. It commits, rolls back and releases the lock only after that, and a call that arrives while it is closing or after it is done waits like an outside call. Published under the npm dist-tag `legacy-8`.
+
+Unsupported pattern: a transaction that waits for a call queued behind it waits forever. Examples are a nested transaction that awaits a later call of its outer transaction or a nested transaction started after it, and a transaction that awaits outside work using the same backend. The other limits listed for 8.2.4 still apply, except the one about a failed nested transaction undoing concurrent calls of its outer transaction, which this release removes.
+
 ## 8.2.4 (2026-11-28)
 
 ### Security
