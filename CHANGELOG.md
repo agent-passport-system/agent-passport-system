@@ -1,5 +1,21 @@
 # Changelog
 
+## 8.2.4 (2026-11-28)
+
+### Security
+
+- Backport of the 9.0.2 `VolatileBackend` transaction isolation fix (GHSA-gqp7-85q7-mr89). In 8.2.3 outside writes waited for an open `transaction()`, but outside reads still ran during it and could see state the transaction later rolled back. Every data operation, reads included, now runs alone in the order it was called, and calls from outside a transaction wait until it ends. Calls made inside a transaction belong to it and run at once. Nested transactions inside one transaction run one after the other, so a failed nested transaction cannot erase the writes of another nested transaction. A rollback now restores a receipt tombstoned inside the failed transaction. Records are stored and returned as copies. Checkpoint callbacks run after the lock is released and only once the enclosing transaction has kept the checkpoint. Calls through the prototype take the lock too. Published under the npm dist-tag `legacy-8`.
+
+Behavior change: records are copied with `structuredClone`, so a stored record must be plain data. A function or a Proxy in a record, for example in `StoredAgentRecord.metadata`, is now refused with an error, a `Buffer` comes back as a `Uint8Array`, and class instances come back as plain objects.
+
+Known limits:
+- A transaction that waits for outside work which itself calls the same backend waits forever.
+- A nested transaction that waits for a nested transaction started after it in the same outer transaction waits forever. A transaction commits, rolls back and releases the lock only after the nested transactions it started have ended, awaited or not.
+- Code a transaction starts in its own async context (timers it sets, event listeners it triggers synchronously) belongs to the transaction.
+- A failed nested transaction restores the state from when it began, so a call the outer transaction runs concurrently with it can be undone. Run a nested transaction alone.
+- `createCheckpoint` resolves after the checkpoint callbacks finish, so a callback that never settles holds up the call that created the checkpoint.
+- `VolatileBackend` keeps nothing across restarts and is not a persistent store.
+
 ## 8.2.3 (2026-11-28)
 
 Maintenance release of the 8.x line, published under the npm dist-tag `legacy-8`. It contains only the fix below and none of the 9.0.0 API change.
