@@ -28,6 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.verify.outputs.version }}
+      dist_tag: ${{ steps.verify.outputs.dist_tag }}
     permissions:
       contents: read
       actions: read
@@ -95,13 +96,42 @@ jobs:
           else
             git fetch --no-tags --prune origin +refs/heads/main:refs/remotes/origin/main
           fi
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
-            echo "::error::tagged commit $GITHUB_SHA is not in reviewed origin/main history"
+
+          # The release line. The current major line is released from main and becomes
+          # npm latest. An older major line is released only from its reviewed
+          # maintenance branch maint/<major>.x and goes to the dist-tag legacy-<major>,
+          # so a maintenance release never moves latest. A higher major than main, or
+          # an older major from main, is refused.
+          main_major=$(git show refs/remotes/origin/main:package.json | node --input-type=module -e "
+            let s = ''; for await (const c of process.stdin) s += c;
+            const v = JSON.parse(s).version;
+            if (!/^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/.test(v)) throw new Error('invalid main version');
+            process.stdout.write(v.split('.')[0]);
+          ")
+          tag_major="${pkg_version%%.*}"
+          if ! [[ "$main_major" =~ ^[0-9]+$ && "$tag_major" =~ ^[0-9]+$ ]]; then
+            echo "::error::could not read the major versions"
+            exit 1
+          fi
+          if [ "$tag_major" -eq "$main_major" ]; then
+            release_branch=main
+            dist_tag=latest
+          elif [ "$tag_major" -lt "$main_major" ]; then
+            release_branch="maint/${tag_major}.x"
+            dist_tag="legacy-${tag_major}"
+            git fetch --no-tags --prune origin "+refs/heads/${release_branch}:refs/remotes/origin/${release_branch}"
+          else
+            echo "::error::tag major $tag_major is above main's major $main_major"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" "refs/remotes/origin/${release_branch}"; then
+            echo "::error::tagged commit $GITHUB_SHA is not in reviewed origin/${release_branch} history"
             exit 1
           fi
 
           echo "version=$pkg_version" >> "$GITHUB_OUTPUT"
-          echo "release identity: $GITHUB_REF_NAME -> $GITHUB_SHA, present in origin/main"
+          echo "dist_tag=$dist_tag" >> "$GITHUB_OUTPUT"
+          echo "release identity: $GITHUB_REF_NAME -> $GITHUB_SHA, present in origin/${release_branch}, npm dist-tag $dist_tag"
 
   test:
     needs: authorize
@@ -132,7 +162,7 @@ jobs:
         run: npm audit --audit-level=high
 
       - name: Test release control-flow helpers
-        run: node --test .github/scripts/release-state.test.mjs .github/scripts/release-verify-npm.test.mjs
+        run: node --test .github/scripts/release-state.test.mjs .github/scripts/release-verify-npm.test.mjs .github/scripts/release-line.test.mjs
 
   build:
     needs: authorize
@@ -725,7 +755,14 @@ jobs:
           NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
           NPM_CONFIG_STRICT_SSL: 'true'
           TARBALL: ${{ needs.package.outputs.tarball }}
-        run: npm publish "./$TARBALL" --ignore-scripts --access public --provenance --registry=https://registry.npmjs.org/ --strict-ssl=true
+          DIST_TAG: ${{ needs.authorize.outputs.dist_tag }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$DIST_TAG" =~ ^(latest|legacy-[0-9]+)$ ]]; then
+            echo "::error::unexpected dist-tag $DIST_TAG"
+            exit 1
+          fi
+          npm publish "./$TARBALL" --tag "$DIST_TAG" --ignore-scripts --access public --provenance --registry=https://registry.npmjs.org/ --strict-ssl=true
 
       - name: Verify registry bytes and npm provenance after publication
         working-directory: release-bundle
@@ -735,6 +772,23 @@ jobs:
           REQUIRE_PROVENANCE: 'true'
           TARBALL: ${{ needs.package.outputs.tarball }}
         run: node ../release-source/.github/scripts/release-registry.mjs
+
+      - name: Verify the npm dist-tag points at this version
+        env:
+          PACKAGE_VERSION: ${{ needs.authorize.outputs.version }}
+          DIST_TAG: ${{ needs.authorize.outputs.dist_tag }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 20); do
+            tagged=$(npm view "agent-passport-system@$DIST_TAG" version --registry=https://registry.npmjs.org/ 2>/dev/null || true)
+            if [ "$tagged" = "$PACKAGE_VERSION" ]; then
+              echo "npm dist-tag $DIST_TAG is $PACKAGE_VERSION"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::npm dist-tag $DIST_TAG is '$tagged', expected $PACKAGE_VERSION"
+          exit 1
 
       - name: Verify registry signatures and attestations with npm
         env:
