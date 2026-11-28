@@ -239,4 +239,34 @@ describe('VolatileBackend transaction isolation', () => {
     await assert.rejects(tx, /fail/)
     assert.equal(await seen, null)
   })
+
+  it('a nested transaction the outer one does not await still ends before outside calls run', async () => {
+    const b = new VolatileBackend()
+    let nested!: Promise<unknown>
+    await b.transaction(async (t) => {
+      nested = t.transaction(async (n) => {
+        await new Promise((r) => setTimeout(r, 30))
+        await n.putAgent({ agentId: 'provisional' } as any)
+        await new Promise((r) => setTimeout(r, 30))
+        throw new Error('nested')
+      }).catch(() => undefined)
+    })
+    const seen = b.getAgent('provisional')
+    await b.putAgent({ agentId: 'outside' } as any)
+    await nested
+    assert.equal(await seen, null)
+    assert.notEqual(await b.getAgent('outside'), null)
+  })
+
+  it('an outer rollback also undoes a nested transaction it did not await', async () => {
+    const b = new VolatileBackend()
+    await assert.rejects(b.transaction(async (t) => {
+      void t.transaction(async (n) => {
+        await new Promise((r) => setTimeout(r, 20))
+        await n.putAgent({ agentId: 'nested' } as any)
+      })
+      throw new Error('outer')
+    }), /outer/)
+    assert.equal(await b.getAgent('nested'), null)
+  })
 })

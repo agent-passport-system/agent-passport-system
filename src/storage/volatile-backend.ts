@@ -87,6 +87,17 @@ export class VolatileBackend implements StorageBackend {
     return undefined
   }
 
+  /** Wait until every nested transaction started under hold has finished, including
+   * ones started while waiting. */
+  private async _drain(hold: Hold | undefined): Promise<void> {
+    if (!hold) return
+    let queue: Promise<unknown>
+    do {
+      queue = hold.txQueue
+      await queue
+    } while (queue !== hold.txQueue)
+  }
+
   /** Run op alone: after every call queued before it, and before every call queued
    * after. A top level call waits for any open transaction to end. A call inside a
    * running call runs at once. A nested transaction waits only for the nested
@@ -98,7 +109,14 @@ export class VolatileBackend implements StorageBackend {
     const run = (parent ? parent.txQueue : this._writes).then(async () => {
       const hold: Hold = { backend: this, open: true, parent: holder.getStore(), txQueue: Promise.resolve(), pending: [] }
       try {
-        const result = await holder.run(hold, op)
+        let result: T
+        try {
+          result = await holder.run(hold, op)
+        } finally {
+          // A nested transaction the call started without awaiting still holds this
+          // lock, so the lock is released only after it ends.
+          await this._drain(hold)
+        }
         if (parent && parent.open) {
           parent.pending.push(...hold.pending)
           return { result, pending: [] as Hold['pending'] }
@@ -125,9 +143,15 @@ export class VolatileBackend implements StorageBackend {
     // writes and they never read provisional state.
     const body = async () => {
       const snapshot = this._snapshot()
+      const hold = this._owner()
       try {
-        return await fn(this)
+        const result = await fn(this)
+        // Commit only after nested transactions fn started have ended, so their writes
+        // are part of this transaction.
+        await this._drain(hold)
+        return result
       } catch (e) {
+        await this._drain(hold)
         this._restore(snapshot)
         throw e
       }
