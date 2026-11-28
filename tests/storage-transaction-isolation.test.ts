@@ -154,4 +154,74 @@ describe('VolatileBackend transaction isolation', () => {
     await assert.rejects(second, /fail/)
     assert.equal(await detached, false)
   })
+
+  it('a failed transaction restores a receipt it tombstoned', async () => {
+    const b = new VolatileBackend()
+    await b.appendReceipt({ receiptId: 'r1', agentId: 'a', action: { type: 'pay', target: 'shop', scopeUsed: 'commerce' }, result: { status: 'success', summary: 'paid' } } as any)
+    await assert.rejects(b.transaction(async (t) => { await t.tombstoneReceipt('r1', 'gdpr'); throw new Error('fail') }), /fail/)
+    const r = await b.getReceipt('r1')
+    assert.equal(r!.tombstoned, undefined)
+    assert.equal(r!.result.summary, 'paid')
+  })
+
+  it('records go in and come out as copies', async () => {
+    const b = new VolatileBackend()
+    const input = delegation('d', 10)
+    await b.putDelegation(input)
+    input.spendLimit = 1e9
+    const out = (await b.getDelegation('d'))!
+    out.spendLimit = 1e9
+    assert.equal((await b.getDelegation('d'))!.spendLimit, 10)
+    assert.equal((await b.reserveSpend('d', 1000, 'usd')).success, false)
+  })
+
+  it('a failed nested transaction keeps writes made beside it in the same transaction', async () => {
+    const b = new VolatileBackend()
+    await b.transaction(async (t) => {
+      await Promise.all([
+        t.transaction(async (n) => { await new Promise((r) => setTimeout(r, 10)); await n.appendRevocation({ delegationId: 'inner', revokedBy: 'x' } as any); throw new Error('inner') }).catch(() => undefined),
+        t.appendRevocation({ delegationId: 'sibling', revokedBy: 'x' } as any),
+        t.transaction(async (n) => { await n.appendRevocation({ delegationId: 'other', revokedBy: 'x' } as any) }),
+      ])
+    })
+    assert.equal(await b.isRevoked('inner'), false)
+    assert.equal(await b.isRevoked('sibling'), true)
+    assert.equal(await b.isRevoked('other'), true)
+  })
+
+  it('a checkpoint callback that never settles holds up only the call that created the checkpoint', async () => {
+    const b = new VolatileBackend()
+    b.onCheckpoint(() => new Promise<void>(() => {}))
+    const key = 'a'.repeat(64)
+    void b.createCheckpoint('gw', key).catch(() => undefined)
+    const result = await Promise.race([
+      b.getAgent('x').then(() => 'done'),
+      new Promise((resolve) => setTimeout(() => resolve('timeout'), 1000)),
+    ])
+    assert.equal(result, 'done')
+  })
+
+  it('checkpoint callbacks run after the transaction commits and not after a rollback', async () => {
+    const b = new VolatileBackend()
+    const seen: number[] = []
+    b.onCheckpoint(async (_root, seq) => { seen.push(seq) })
+    const key = 'a'.repeat(64)
+    await assert.rejects(b.transaction(async (t) => { await t.createCheckpoint('gw', key); throw new Error('fail') }), /fail/)
+    assert.deepEqual(seen, [])
+    let duringTx = -1
+    await b.transaction(async (t) => { await t.createCheckpoint('gw', key); duringTx = seen.length })
+    assert.equal(duringTx, 0)
+    assert.deepEqual(seen, [1])
+  })
+
+  it('a data method called through the prototype takes the lock', async () => {
+    const b = new VolatileBackend()
+    const written = gate(); const g = gate()
+    const tx = b.transaction(async (t) => { await t.putAgent({ agentId: 'x' } as any); written.open(); await g.wait; throw new Error('fail') })
+    await written.wait
+    const seen = VolatileBackend.prototype.getAgent.call(b, 'x')
+    g.open()
+    await assert.rejects(tx, /fail/)
+    assert.equal(await seen, null)
+  })
 })
