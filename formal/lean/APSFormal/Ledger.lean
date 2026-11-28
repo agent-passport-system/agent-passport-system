@@ -30,6 +30,21 @@ Proved:
      inside that ancestor's single cumulative limit
   5. reservation identity: under an existing action_ref only the same footprint is
      accepted, before and after cancellation
+  6. accounting (F7b): both counters equal sums over the reservation records, on every
+     reachable ledger, and the ceiling holds on the same ledgers (`ledger_safe`)
+  7. transition results (F7c): each completed reserve, dispatch, commit and cancel writes
+     only its own entry, with the stated preconditions (`commit_correct`), an idempotent
+     retry changes nothing, and the carrier changes exactly when an entry is written
+  8. committed is permanent: no operation moves an entry out of committed, and committed
+     counters never decrease
+  9. unit and per_action limits hold for every recorded entry, not only at reserve time,
+     and recorded ids are duplicate free
+ 10. the ceiling stated over the records themselves (`records_fit`), and accounting,
+     both ceilings and the limit invariant together on one ledger (`ledger_sound`)
+
+Not proved: that the ids passed to reserve are all the bounded ancestors of the chain,
+and any refinement from budget.ts executions to `step`. Both are stated as abstraction
+above and in the README.
 -/
 
 namespace APS.Ledger
@@ -726,6 +741,387 @@ theorem commit_preserves_charged (L : Ledger) (r : Ref) (p : Reservation)
     omega
   · simp [hd]
 
+/-! ### 7. Transition correctness on the reservation map, F7c
+
+The counter theorems above say how each completed operation moves the counters. These
+say what it does to the reservation map: which entry changes, to what, and that every
+other entry is untouched. With `step_fail`, `step_idempotent` and `step_refs_exact` in
+section 11, every component of the ledger (counters, map, historical carrier) has a
+stated result after every operation.
+-/
+
+theorem setRes_same (f : Ref → Option Reservation) (r : Ref) (v : Reservation) :
+    setRes f r v r = some v := by simp [setRes]
+
+theorem setRes_other (f : Ref → Option Reservation) (r x : Ref) (v : Reservation)
+    (hx : x ≠ r) : setRes f r v x = f x := by simp [setRes, hx]
+
+theorem fresh_reserved_res {lim : Id → Limit} {L : Ledger} {r : Ref} {unit : String}
+    {amount : Nat} {ids : List Id} (h : (fresh lim L r unit amount ids).1 = .reserved) :
+    (fresh lim L r unit amount ids).2.res = setRes L.res r ⟨unit, amount, ids, .reserved⟩ := by
+  unfold fresh at *
+  cases hc : limitCheck lim L.counters unit amount ids with
+  | some e => rw [hc] at h; exact absurd h (limitCheck_not_reserved hc)
+  | none => rfl
+
+/-- A reserve that newly reserves writes exactly one entry, at its own ref, in state
+reserved with the requested footprint. -/
+theorem reserve_res (lim : Id → Limit) (L : Ledger) (r : Ref) (unit : String)
+    (amount : Nat) (ids : List Id) (h : (reserve lim L r unit amount ids).1 = .reserved) :
+    (reserve lim L r unit amount ids).2.res = setRes L.res r ⟨unit, amount, ids, .reserved⟩ := by
+  unfold reserve at *
+  split at h; · simp at h
+  rename_i hn
+  simp only [hn, if_false] at *
+  split at h
+  · split at h; · simp at h
+    split at h
+    · simp only [*]; exact fresh_reserved_res h
+    · simp at h
+  · exact fresh_reserved_res h
+
+/-- A completed dispatch changes only the state of its own entry. -/
+theorem dispatch_res (L : Ledger) (r : Ref) (p : Reservation)
+    (hp : L.res r = some p) (h : (dispatch L r).1 = .dispatched) :
+    p.state = .reserved ∧
+      (dispatch L r).2.res = setRes L.res r { p with state := .dispatched } ∧
+      (dispatch L r).2.counters = L.counters := by
+  unfold dispatch at h ⊢
+  simp only [hp] at h ⊢
+  repeat' split
+  all_goals simp_all
+
+/-- A completed commit started from a live entry whose amount was held at every
+ancestor, and changes only the state of its own entry. -/
+theorem commit_res (L : Ledger) (r : Ref) (p : Reservation)
+    (hp : L.res r = some p) (h : (commit L r).1 = .committed) :
+    (p.state = .reserved ∨ p.state = .dispatched) ∧
+      (∀ d ∈ p.ids, p.amount ≤ (L.counters d).reserved) ∧
+      (commit L r).2.res = setRes L.res r { p with state := .committed } := by
+  have hh : holds L.counters p = true := by
+    cases hb : holds L.counters p
+    · unfold commit at h
+      simp only [hp] at h
+      repeat' split at h
+      all_goals simp_all
+    · rfl
+  refine ⟨?_, holds_true hh, ?_⟩
+  · unfold commit at h
+    simp only [hp] at h
+    repeat' split at h
+    all_goals simp_all
+    cases hs : p.state <;> simp_all
+  · unfold commit at h ⊢
+    simp only [hp] at h ⊢
+    repeat' split
+    all_goals simp_all
+
+/-- A completed cancel started from an undispatched entry and changes only the state of
+its own entry. -/
+theorem cancel_res (L : Ledger) (r : Ref) (p : Reservation)
+    (hp : L.res r = some p) (h : (cancel L r).1 = .cancelled) :
+    p.state = .reserved ∧
+      (cancel L r).2.res = setRes L.res r { p with state := .cancelled } := by
+  unfold cancel at h ⊢
+  simp only [hp] at h ⊢
+  repeat' split
+  all_goals simp_all
+
+/-- The complete record of a completed commit: the entry, its preconditions, the
+counter move on its ancestors, every other delegation and every other entry. -/
+theorem commit_correct (L : Ledger) (r : Ref) (p : Reservation)
+    (hp : L.res r = some p) (h : (commit L r).1 = .committed) :
+    (p.state = .reserved ∨ p.state = .dispatched) ∧
+      (∀ d ∈ p.ids, p.amount ≤ (L.counters d).reserved) ∧
+      (commit L r).2.res r = some { p with state := .committed } ∧
+      (∀ x, x ≠ r → (commit L r).2.res x = L.res x) ∧
+      (∀ d ∈ p.ids, ((commit L r).2.counters d).reserved = (L.counters d).reserved - p.amount ∧
+        ((commit L r).2.counters d).committed = (L.counters d).committed + p.amount) ∧
+      (∀ d, d ∉ p.ids → (commit L r).2.counters d = L.counters d) ∧
+      (∀ d, ((commit L r).2.counters d).reserved + ((commit L r).2.counters d).committed
+        = (L.counters d).reserved + (L.counters d).committed) := by
+  obtain ⟨hl, hh, hres⟩ := commit_res L r p hp h
+  have hc := commit_all_or_none L r p hp h
+  refine ⟨hl, hh, ?_, ?_, ?_, ?_, commit_preserves_charged L r p hp h⟩
+  · rw [hres]; exact setRes_same _ _ _
+  · intro x hx; rw [hres]; exact setRes_other _ _ _ _ hx
+  · intro d hd; rw [hc]; simp [moveCommitted, hd]
+  · intro d hd; rw [hc]; simp [moveCommitted, hd]
+
+/-! ### 8. Committed spend is permanent
+
+No operation moves an entry out of committed, and no counter's committed value ever
+decreases. Committed spend cannot be released, cancelled or re-reserved.
+-/
+
+theorem step_keeps_committed (lim : Id → Limit) (L : Ledger) (o : Op) (r : Ref)
+    (p : Reservation) (hp : L.res r = some p) (hs : p.state = .committed) :
+    (step lim L o).2.res r = some p := by
+  cases o with
+  | reserve r' u a ids =>
+    by_cases he : r' = r
+    · subst he
+      simp only [step, reserve, hp, hs]
+      repeat' split
+      all_goals simp_all
+    · simp only [step, reserve, fresh]
+      repeat' split
+      all_goals simp_all [setRes, Ne.symm he]
+  | dispatch r' =>
+    by_cases he : r' = r
+    · subst he; simp [step, dispatch, hp, hs]
+    · simp only [step, dispatch]
+      repeat' split
+      all_goals simp_all [setRes, Ne.symm he]
+  | commit r' =>
+    by_cases he : r' = r
+    · subst he; simp [step, commit, hp, hs]
+    · simp only [step, commit]
+      repeat' split
+      all_goals simp_all [setRes, Ne.symm he]
+  | cancel r' =>
+    by_cases he : r' = r
+    · subst he; simp [step, cancel, hp, hs]
+    · simp only [step, cancel]
+      repeat' split
+      all_goals simp_all [setRes, Ne.symm he]
+
+theorem run_keeps_committed (lim : Id → Limit) : ∀ (L : Ledger) (ops : List Op) (r : Ref)
+    (p : Reservation), L.res r = some p → p.state = .committed →
+      (run lim L ops).res r = some p
+  | _, [], _, _, hp, _ => hp
+  | L, o :: os, r, p, hp, hs =>
+      run_keeps_committed lim _ os r p (step_keeps_committed lim L o r p hp hs) hs
+
+theorem addReserved_committed (c : Id → Counter) (ids : List Id) (a : Nat) (d : Id) :
+    (addReserved c ids a d).committed = (c d).committed := by
+  unfold addReserved; split <;> rfl
+
+theorem release_committed (c : Id → Counter) (ids : List Id) (a : Nat) (d : Id) :
+    (release c ids a d).committed = (c d).committed := by
+  unfold release; split <;> rfl
+
+theorem moveCommitted_committed_ge (c : Id → Counter) (ids : List Id) (a : Nat) (d : Id) :
+    (c d).committed ≤ (moveCommitted c ids a d).committed := by
+  unfold moveCommitted; split <;> simp
+
+theorem step_committed_mono (lim : Id → Limit) (L : Ledger) (o : Op) (d : Id) :
+    (L.counters d).committed ≤ ((step lim L o).2.counters d).committed := by
+  cases o <;> simp only [step, reserve, dispatch, commit, cancel, fresh] <;>
+    (repeat' split) <;> dsimp only <;>
+    first
+    | exact Nat.le_refl _
+    | exact Nat.le_of_eq (addReserved_committed _ _ _ _).symm
+    | exact Nat.le_of_eq (release_committed _ _ _ _).symm
+    | exact moveCommitted_committed_ge _ _ _ _
+
+theorem run_committed_mono (lim : Id → Limit) : ∀ (L : Ledger) (ops : List Op) (d : Id),
+    (L.counters d).committed ≤ ((run lim L ops).counters d).committed
+  | _, [], _ => Nat.le_refl _
+  | L, o :: os, d => Nat.le_trans (step_committed_mono lim L o d) (run_committed_mono lim _ os d)
+
+/-! ### 9. Unit and per-action limits hold for every recorded reservation
+
+`reserve` checks unit and per_action only when it writes an entry. Dispatch, commit and
+cancel keep the entry's unit, amount and ids. A re-reserve after cancellation may store
+the same set of ids in another order, and it is checked again. So every entry in a reachable
+ledger, in any state, satisfies both limits at every one of its recorded ancestors.
+-/
+
+def LimInv (lim : Id → Limit) (L : Ledger) : Prop :=
+  ∀ r p, L.res r = some p → ∀ d ∈ p.ids, (lim d).unit = p.unit ∧ p.amount ≤ (lim d).perAction
+
+theorem limInv_write {lim : Id → Limit} {L : Ledger} (h : LimInv lim L) (r : Ref)
+    (v : Reservation) (hv : ∀ d ∈ v.ids, (lim d).unit = v.unit ∧ v.amount ≤ (lim d).perAction)
+    (c : Id → Counter) (refs : List Ref) : LimInv lim ⟨c, setRes L.res r v, refs⟩ := by
+  intro x q hq
+  by_cases he : x = r
+  · subst he
+    simp only [setRes, if_true, Option.some.injEq] at hq
+    subst hq; exact hv
+  · simp only [setRes, he, if_false] at hq
+    exact h x q hq
+
+theorem limInv_empty (lim : Id → Limit) : LimInv lim empty := by
+  intro r p hp; simp [empty] at hp
+
+theorem fresh_limInv {lim : Id → Limit} {L : Ledger} (h : LimInv lim L) (r : Ref)
+    (u : String) (a : Nat) (ids : List Id) : LimInv lim (fresh lim L r u a ids).2 := by
+  unfold fresh
+  cases hc : limitCheck lim L.counters u a ids with
+  | some e => exact h
+  | none =>
+    apply limInv_write h
+    intro d hd
+    have := limitCheck_none hc d hd
+    exact ⟨this.2.1, this.2.2⟩
+
+theorem step_limInv (lim : Id → Limit) (L : Ledger) (o : Op) (h : LimInv lim L) :
+    LimInv lim (step lim L o).2 := by
+  cases o with
+  | reserve r u a ids =>
+    simp only [step, reserve]
+    repeat' split
+    all_goals first | exact h | exact fresh_limInv h r u a ids
+  | dispatch r =>
+    simp only [step, dispatch]
+    split; · exact h
+    rename_i p hp
+    repeat' split
+    all_goals first | exact h | (dsimp only; apply limInv_write h r; exact fun d hd => h r p hp d hd)
+  | commit r =>
+    simp only [step, commit]
+    split; · exact h
+    rename_i p hp
+    repeat' split
+    all_goals first | exact h | (dsimp only; apply limInv_write h r; exact fun d hd => h r p hp d hd)
+  | cancel r =>
+    simp only [step, cancel]
+    split; · exact h
+    rename_i p hp
+    repeat' split
+    all_goals first | exact h | (dsimp only; apply limInv_write h r; exact fun d hd => h r p hp d hd)
+
+theorem run_limInv (lim : Id → Limit) : ∀ (L : Ledger) (ops : List Op),
+    LimInv lim L → LimInv lim (run lim L ops)
+  | _, [], h => h
+  | L, o :: os, h => run_limInv lim _ os (step_limInv lim L o h)
+
+/-! ### 10. The combined result -/
+
+/-- The reservation records themselves fit the cumulative limit: the live amounts plus
+the settled amounts drawing on any delegation never exceed its cumulative limit. This
+is the ceiling stated over records, not counters, and needs both `ceiling` and
+`conservation` on the same reachable ledger. -/
+theorem records_fit (lim : Id → Limit) (ops : List Op) (d : Id) :
+    let L := run lim empty ops
+    total L.refs L.res (reservedWeight d) + total L.refs L.res (committedWeight d)
+      ≤ (lim d).cumulative := by
+  intro L
+  have ⟨ha, hc⟩ := ledger_safe lim ops
+  rw [← ha.reserved d, ← ha.committed d]
+  exact hc d
+
+/-- Every reachable ledger of the sequential model, from empty under fixed limits and
+the one `step` function, satisfies all of: exact accounting, the cumulative ceiling on
+counters and on records, and unit and per_action limits on every recorded entry. -/
+theorem ledger_sound (lim : Id → Limit) (ops : List Op) :
+    let L := run lim empty ops
+    Accounting L ∧
+      (∀ d, (L.counters d).reserved + (L.counters d).committed ≤ (lim d).cumulative) ∧
+      (∀ d, total L.refs L.res (reservedWeight d) + total L.refs L.res (committedWeight d)
+        ≤ (lim d).cumulative) ∧
+      LimInv lim L :=
+  ⟨(ledger_safe lim ops).1, (ledger_safe lim ops).2, records_fit lim ops,
+    run_limInv lim empty ops (limInv_empty lim)⟩
+
+/-! ### 11. Retries, the historical carrier, and duplicate-free ids -/
+
+/-- An idempotent retry changes nothing at all, counters, map or carrier. -/
+theorem step_idempotent (lim : Id → Limit) (L : Ledger) (o : Op)
+    (h : (step lim L o).1 = .idempotent) : (step lim L o).2 = L := by
+  cases o <;> simp only [step, reserve, dispatch, commit, cancel, fresh] at h ⊢ <;>
+    (repeat' split) <;>
+    first
+    | rfl
+    | simp_all
+
+/-- The ref an operation names. -/
+def Op.ref : Op → Ref
+  | .reserve r _ _ _ => r
+  | .dispatch r => r
+  | .commit r => r
+  | .cancel r => r
+
+/-- The result codes of an operation that writes its entry. -/
+def wrote : Code → Bool
+  | .reserved | .dispatched | .committed | .cancelled => true
+  | _ => false
+
+/-- A failed limit check reports one of the three limit codes. -/
+theorem limitCheck_code {lim : Id → Limit} {c : Id → Counter} {unit : String}
+    {amount : Nat} : ∀ {ids : List Id} {e : Code}, limitCheck lim c unit amount ids = some e →
+      e = .unitMismatch ∨ e = .perActionExceeded ∨ e = .cumulativeExceeded
+  | [], _, h => by simp [limitCheck] at h
+  | x :: xs, e, h => by
+      simp only [limitCheck] at h
+      split at h
+      · cases h; simp
+      · split at h
+        · cases h; simp
+        · split at h
+          · cases h; simp
+          · exact limitCheck_code h
+
+/-- The carrier gains the operation's ref exactly when the operation writes its entry,
+and is otherwise unchanged. -/
+theorem step_refs_exact (lim : Id → Limit) (L : Ledger) (o : Op) :
+    (step lim L o).2.refs =
+      if wrote (step lim L o).1 then remember o.ref L.refs else L.refs := by
+  cases o <;> simp only [step, reserve, dispatch, commit, cancel, fresh, Op.ref] <;>
+    (repeat' split) <;>
+    first
+    | (simp_all [wrote]; done)
+    | (exfalso
+       rcases limitCheck_code ‹limitCheck _ _ _ _ _ = some _› with he | he | he <;>
+         subst he <;> simp_all [wrote])
+
+/-- Every recorded reservation names each bounded ancestor once. -/
+def NodupInv (L : Ledger) : Prop := ∀ r p, L.res r = some p → p.ids.Nodup
+
+theorem nodupInv_write {L : Ledger} (h : NodupInv L) (r : Ref) (v : Reservation)
+    (hv : v.ids.Nodup) (c : Id → Counter) (refs : List Ref) :
+    NodupInv ⟨c, setRes L.res r v, refs⟩ := by
+  intro x q hq
+  by_cases he : x = r
+  · subst he
+    simp only [setRes, if_true, Option.some.injEq] at hq
+    subst hq; exact hv
+  · simp only [setRes, he, if_false] at hq
+    exact h x q hq
+
+theorem step_nodupInv (lim : Id → Limit) (L : Ledger) (o : Op) (h : NodupInv L) :
+    NodupInv (step lim L o).2 := by
+  cases o with
+  | reserve r u a ids =>
+    simp only [step, reserve, fresh]
+    split; · exact h
+    rename_i hn
+    repeat' split
+    all_goals first | exact h | (dsimp only; apply nodupInv_write h r; simpa using hn)
+  | dispatch r =>
+    simp only [step, dispatch]
+    split; · exact h
+    rename_i p hp
+    repeat' split
+    all_goals first | exact h | (dsimp only; apply nodupInv_write h r; exact h r p hp)
+  | commit r =>
+    simp only [step, commit]
+    split; · exact h
+    rename_i p hp
+    repeat' split
+    all_goals first | exact h | (dsimp only; apply nodupInv_write h r; exact h r p hp)
+  | cancel r =>
+    simp only [step, cancel]
+    split; · exact h
+    rename_i p hp
+    repeat' split
+    all_goals first | exact h | (dsimp only; apply nodupInv_write h r; exact h r p hp)
+
+theorem run_nodupInv (lim : Id → Limit) : ∀ (L : Ledger) (ops : List Op),
+    NodupInv L → NodupInv (run lim L ops)
+  | _, [], h => h
+  | L, o :: os, h => run_nodupInv lim _ os (step_nodupInv lim L o h)
+
+/-- In a reachable ledger every recorded reservation has duplicate-free ids. `reserve`
+also refuses duplicate incoming ids before comparing, so `sameFootprint` only ever
+compares two duplicate-free lists as sets. budget.ts compares sorted lists of equal
+length, which answers the same question for duplicate-free lists. The TS side is not
+modeled here, so that last step is an argument, not a theorem. -/
+theorem reachable_ids_nodup (lim : Id → Limit) (ops : List Op) (r : Ref) (p : Reservation)
+    (hp : (run lim empty ops).res r = some p) : p.ids.Nodup :=
+  run_nodupInv lim empty ops (by intro r p hp; simp [empty] at hp) r p hp
+
 end APS.Ledger
 
 #print axioms APS.Ledger.ceiling
@@ -812,3 +1208,41 @@ end APS.Ledger
 #print axioms APS.Ledger.ledger_safe
 
 #print axioms APS.Ledger.commit_preserves_charged
+
+#print axioms APS.Ledger.reserve_res
+
+#print axioms APS.Ledger.dispatch_res
+
+#print axioms APS.Ledger.commit_res
+
+#print axioms APS.Ledger.cancel_res
+
+#print axioms APS.Ledger.commit_correct
+
+#print axioms APS.Ledger.step_keeps_committed
+
+#print axioms APS.Ledger.run_keeps_committed
+
+#print axioms APS.Ledger.step_committed_mono
+
+#print axioms APS.Ledger.run_committed_mono
+
+#print axioms APS.Ledger.step_limInv
+
+#print axioms APS.Ledger.run_limInv
+
+#print axioms APS.Ledger.records_fit
+
+#print axioms APS.Ledger.ledger_sound
+
+#print axioms APS.Ledger.step_idempotent
+
+#print axioms APS.Ledger.step_refs_exact
+
+#print axioms APS.Ledger.step_nodupInv
+
+#print axioms APS.Ledger.run_nodupInv
+
+#print axioms APS.Ledger.reachable_ids_nodup
+
+#print axioms APS.Ledger.limitCheck_code
