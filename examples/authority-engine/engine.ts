@@ -36,15 +36,12 @@ import {
   createReceiptV1,
   recordAuthorityRevocation,
   scopeGrantCovers,
-  createAuthorityChainVerifier,
-  verifyAuthorityChainForBudget,
+  verifyAuthorityDelegationChain,
   verifyReceiptV1,
 } from 'agent-passport-system'
 import type {
   ActionReferenceInputV2,
   AuthorityDelegationV1,
-  AuthorityChainVerifier,
-  VerifiedAuthorityChain,
   CoreDecisionOutputV1,
   ReceiptV1,
 } from 'agent-passport-system'
@@ -140,15 +137,13 @@ interface Authorized<P> {
   sub: Submission<P>
   permit: Outcome
   reserved: boolean
-  authority: VerifiedAuthorityChain
 }
 
 export class AuthorityGateway<P> {
   readonly id: string
   private readonly profile: ActionProfile<P>
   private readonly opts: GatewayOptions
-  private readonly ledger: InMemoryAuthorityBudgetLedger
-  private readonly verifier: AuthorityChainVerifier
+  private readonly ledger = new InMemoryAuthorityBudgetLedger()
   private readonly revocations = new InMemoryAuthorityRevocationStore()
   private readonly resolveRevocation
   private readonly decided = new Map<string, { actionRef: string; outcome: Outcome }>()
@@ -162,12 +157,6 @@ export class AuthorityGateway<P> {
     this.resolveRevocation = createAuthorityRevocationResolver(this.revocations, {
       resolveVerificationKey: opts.resolveVerificationKey,
     })
-    this.verifier = createAuthorityChainVerifier({
-      policyId: `${opts.id}:authority`, revocationSourceId: `${opts.id}:local-revocations`,
-      now: opts.now, resolveVerificationKey: opts.resolveVerificationKey,
-      trustRoot: opts.trustRoot, resolveRevocation: this.resolveRevocation,
-    })
-    this.ledger = new InMemoryAuthorityBudgetLedger(this.verifier, { now: opts.now })
   }
 
   /** Delegations whose revocation status this gateway answers for. Anything not enrolled
@@ -229,9 +218,9 @@ export class AuthorityGateway<P> {
       if (earlier.actionRef === actionRef) return { ...earlier.outcome, replay: true }
       return this.decide(sub, actionRef, now, 'deny', 'nonce_reused')
     }
-    const { outcome, reserved, authority } = this.evaluate(sub, actionRef, now)
+    const { outcome, reserved } = this.evaluate(sub, actionRef, now)
     this.decided.set(nonceKey, { actionRef, outcome })
-    if (outcome.verdict === 'permit' && authority) this.authorized.set(actionRef, { sub, permit: outcome, reserved, authority })
+    if (outcome.verdict === 'permit') this.authorized.set(actionRef, { sub, permit: outcome, reserved })
     return outcome
   }
 
@@ -246,19 +235,20 @@ export class AuthorityGateway<P> {
     return done
   }
 
-  private evaluate(sub: Submission<P>, actionRef: string, now: string): { outcome: Outcome; reserved: boolean; authority?: VerifiedAuthorityChain } {
+  private evaluate(sub: Submission<P>, actionRef: string, now: string): { outcome: Outcome; reserved: boolean } {
     const signedDeny = (reason: string) => ({ outcome: this.decide(sub, actionRef, now, 'deny', reason), reserved: false })
 
     const issued = Date.parse(sub.input.issued_at)
     const at = Date.parse(now)
     if (!(issued >= at - REPLAY_WINDOW_MS && issued <= at + FUTURE_SKEW_MS)) return signedDeny('intent_outside_replay_window')
 
-    if (!Array.isArray(sub.chain) || sub.chain.length === 0) return signedDeny('chain_missing')
-    const authority = this.checkChain(sub.chain)
-    if (typeof authority === 'string') return signedDeny(authority)
-    const leaf = authority.records[authority.records.length - 1]
+    const chain = sub.chain
+    const leaf = Array.isArray(chain) ? chain.at(-1) : undefined
+    if (!leaf) return signedDeny('chain_missing')
     if (leaf.subject !== sub.input.agent_id) return signedDeny('chain_leaf_not_agent')
     if (sub.intent.delegation_ref !== leaf.delegation_id) return signedDeny('intent_delegation_ref_mismatch')
+    const authority = this.checkChain(chain, now)
+    if (authority) return signedDeny(authority)
 
     const invalid = this.profile.validate(sub.payload)
     if (invalid) return signedDeny(invalid)
@@ -280,10 +270,10 @@ export class AuthorityGateway<P> {
       const spend = leaf.authority.spend
       if (spend.mode !== 'bounded') return signedDeny('spend_unbounded_refused')
       if (spend.unit !== charge.unit) return signedDeny(this.profile.unitDenyReason ?? 'unit_not_delegated')
-      const r = this.ledger.reserve(authority, actionRef, charge.unit, charge.amount)
+      const r = this.ledger.reserve(chain, actionRef, charge.unit, charge.amount)
       if (!r.ok || r.code !== 'RESERVED') return signedDeny(`budget_${r.code.toLowerCase()}`)
     }
-    return { outcome: this.decide(sub, actionRef, now, 'permit', 'within_delegated_authority'), reserved: charge !== null, authority }
+    return { outcome: this.decide(sub, actionRef, now, 'permit', 'within_delegated_authority'), reserved: charge !== null }
   }
 
   private bindsTo(sub: Submission<P>, actionRef: string): boolean {
@@ -294,10 +284,15 @@ export class AuthorityGateway<P> {
     }
   }
 
-  private checkChain(chain: readonly unknown[]): VerifiedAuthorityChain | string {
-    const av = verifyAuthorityChainForBudget(chain, this.verifier)
-    if (av.ok) return av.chain
-    return `authority_${av.result.state}:${[...new Set(av.result.failures.map(f => f.code))].join(',')}`
+  private checkChain(chain: AuthorityDelegationV1[], at: string): string | null {
+    const av = verifyAuthorityDelegationChain(chain, {
+      now: at,
+      resolveVerificationKey: this.opts.resolveVerificationKey,
+      trustRoot: this.opts.trustRoot,
+      resolveRevocation: this.resolveRevocation,
+    })
+    if (av.state === 'valid') return null
+    return `authority_${av.state}:${[...new Set(av.failures.map(f => f.code))].join(',')}`
   }
 
   private sign(body: Parameters<typeof createReceiptV1>[0]): ReceiptV1 {
@@ -337,19 +332,15 @@ export class AuthorityGateway<P> {
     return { verdict, reason, action_ref: actionRef, decision, evidence }
   }
 
-  private async admitAndExecute({ sub, permit, reserved, authority }: Authorized<P>): Promise<Outcome> {
+  private async admitAndExecute({ sub, permit, reserved }: Authorized<P>): Promise<Outcome> {
     const actionRef = permit.action_ref!
     const now = this.opts.now()
     const validUntil = Date.parse((permit.decision!.result as { valid_until: string }).valid_until)
-    const admit = (): string | null => {
-      const currentAuthority = this.checkChain(authority.records)
-      return typeof currentAuthority === 'string' ? currentAuthority : this.profile.check?.(sub.payload) ?? null
-    }
     const refusal = !Number.isFinite(validUntil) || Date.parse(now) >= validUntil
       ? 'approval_expired'
       : !this.bindsTo(sub, actionRef)
         ? 'authorized_request_changed'
-        : admit()
+        : this.checkChain(sub.chain, now) ?? this.profile.check?.(sub.payload) ?? null
     if (refusal) {
       if (reserved) this.ledger.cancel(actionRef)
       return { ...permit, dispatched: false, result: this.result(sub, permit, now, 'failed', `admission_refused:${refusal}`) }
