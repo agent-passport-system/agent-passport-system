@@ -50,7 +50,8 @@ def chains : List (List Nat) :=
   [[1, 2, 3], [1, 2, 4], [1, 2, 3, 5], [1, 2], [1, 2, 3, 5], [1, 2, 4], [1, 2, 3],
    [1], [1, 6], [2, 3], [1, 3], [1, 2, 2]]
 
-def amounts : List Nat := [10, 20, 30, 30, 45, 70]
+-- Every per_action limit and the amount one above it, so each boundary is exercised.
+def amounts : List Nat := [10, 11, 20, 30, 31, 40, 41, 45, 60, 61, 70]
 def units : List String := ["usd", "usd", "usd", "usd", "usd", "usd", "usd", "eur"]
 def refs : List Nat := [1, 2, 3, 4, 5]
 
