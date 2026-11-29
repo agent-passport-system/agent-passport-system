@@ -112,6 +112,9 @@ What the ledger proofs do not establish:
 
 ## Authority over time (`Temporal.lean`, F8a)
 
+The F8 design, with its model, theorem statements and milestones, is in
+[`F8-DESIGN.md`](F8-DESIGN.md).
+
 F5 says what one verification at one instant concludes, and F7 says the chain-driven
 ledger keeps its accounting. `Temporal.lean` puts both on one timeline. A trace is a
 list of timed events: tracking and accepting revocation records, verification sessions
@@ -192,6 +195,40 @@ Witnesses:
 
 None of these results says the chain is still unrevoked at the dispatch instant. How a
 dispatch establishes current authority is left to the F8e protocol work.
+
+## Which chain charged (`TemporalComposition.lean`, F8c)
+
+F7 establishes what was charged. F8c establishes which authority chain charged it, from
+the trace itself.
+
+- Association completeness: in every state reached from the initial state, the ledger
+  holds a reservation exactly when the association holds an entry for it, and then the
+  reservation charges the derived ids of the recorded chain, which is admissible
+  (`assoc_complete`).
+- Provenance: every association entry was written by an event of the trace. The event at
+  the recorded position is a reserve of that ref by the recorded verifier, its handle's
+  chain is the recorded chain, F7 answered reserved, and no later event charged the same
+  ref (`assoc_provenance`).
+- Dispatch authority validity (T9): a new transition from reserved to dispatched means the
+  dispatch session's chain and verifier are those of the charging reserve, the chain is
+  admissible, every member was observed active and is inside its window at the evaluation
+  and dispatch instants, and the charged ids are exactly the bounded ancestors of the
+  chain's leaf (`dispatch_authority_validity`). This is authority as observed during the
+  session, not authority at the dispatch instant, and not evidence that a remote effect
+  happened.
+
+Kernel-evaluated witnesses: a handle verified at 10:00 reserves at 10:21 after a 10:20
+revocation, is refused as stale with a 60 s maximum age, and reserves at 10:00:30 under
+that age (T1). A reservation whose dispatch is refused after a revocation, and a control
+whose dispatch is admitted (T6). The association cases: a fresh reserve records chain,
+position and verifier, a same-footprint retry and a different all-unbounded chain with the
+same footprint keep the original entry, cancel then reserve records the latest charging
+reserve, a refused reserve and an F7 conflict leave the entry unchanged, commit after
+revocation follows F7, a refused dispatch leaves the accounting unchanged, and a
+successful dispatch uses the recorded chain and verifier.
+
+`assoc_provenance` and `dispatch_authority_validity` use `Classical.choice` through a case
+split on whether an event charges a ref, as other modules in this library do.
 
 ## Correspondence with the TypeScript code
 
