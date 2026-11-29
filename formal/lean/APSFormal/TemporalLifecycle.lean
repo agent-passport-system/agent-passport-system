@@ -273,7 +273,8 @@ theorem new_dispatch_gate (R : Registry) (cfg : Config) (σ : St) (t : Time) (r 
     (he : emitted R cfg σ ⟨t, .dispatch r s⟩ = some (.dispatch r)) :
     ∃ a ses, σ.assoc r = some a ∧ σ.sess s = some ses ∧ ses.phase = .completed ∧
       ses.outcome = .ok .valid ∧ ses.ids = a.chain ∧ ses.verifier = a.verifier ∧
-      a.pos < ses.beganAt ∧ ses.v ≤ t ∧ validFrom R ses.ids ≤ t ∧ t < validUntil R ses.ids := by
+      a.pos < ses.beganAt ∧ ses.v ≤ t ∧ validFrom R ses.ids ≤ t ∧ t < validUntil R ses.ids ∧
+      ageOk cfg.maxSessionAge t ses.v = true := by
   simp only [emitted, hp, hst, if_true] at he
   cases ha : σ.assoc r with
   | none => simp [ha] at he
@@ -296,8 +297,8 @@ theorem new_dispatch_gate (R : Registry) (cfg : Config) (σ : St) (t : Time) (r 
             split at hchk
             · rename_i htime
               simp only [not_or, Decidable.not_not] at hn
-              obtain ⟨h1, h2, h3, _⟩ := htime
-              exact ⟨a, ses, rfl, rfl, hn.1, hn.2, hid, Decidable.not_not.mp hw, hpos, h1, h2, h3⟩
+              obtain ⟨h1, h2, h3, h4⟩ := htime
+              exact ⟨a, ses, rfl, rfl, hn.1, hn.2, hid, Decidable.not_not.mp hw, hpos, h1, h2, h3, h4⟩
             · simp at hchk
       · simp at he
 
@@ -384,7 +385,7 @@ theorem new_dispatch_observed_authority (R : Registry) (cfg : Config) (xs : List
       (∀ st ∈ ses.obs, st = .active) ∧ ses.obs.length = ses.ids.length ∧
       (∀ d ∈ ses.ids, (R.record d).authority.time.not_before ≤ t ∧
         t < (R.record d).authority.time.not_after) := by
-  obtain ⟨a, ses, ha, hs, hc, hv, hid, hw, hpos, _, h1, h2⟩ :=
+  obtain ⟨a, ses, ha, hs, hc, hv, hid, hw, hpos, _, h1, h2, _⟩ :=
     new_dispatch_gate R cfg _ t r s p hp hst he
   have hf := outcomeInv_reachable R cfg xs s ses hs hc
   rw [hv] at hf
@@ -448,10 +449,16 @@ example : (step wide sessionAge60s
     (run wide sessionAge60s St.init (reservedAt10 ++ sessionAt 2 36060000 ++ [revokeRoot 37200000]))
     ⟨37260000, .dispatch 10 2⟩).1 = .refused .authority := by decide
 
-/-- T3: a fresh session after the revocation observes it, completes not valid, and the
-dispatch is refused. -/
+/-- T3: a fresh session after the revocation observes the root revoked and stops there,
+as the verifier does. It completes with REVOKED at index 0, and the dispatch is refused. -/
+def stopsAtRoot : List TEv :=
+  [⟨37260000, .begin 2 0 [1, 2]⟩, ⟨37260000, .observe 2 0⟩, ⟨37260000, .complete 2⟩]
+
+example : ((run wide noLimits St.init (reservedAt10 ++ [revokeRoot 37200000] ++ stopsAtRoot)).sess
+    2).map (·.outcome) = some (.ok (.invalid .revoked 0)) := by decide
+
 example : (step wide noLimits
-    (run wide noLimits St.init (reservedAt10 ++ [revokeRoot 37200000] ++ sessionAt 2 37260000))
+    (run wide noLimits St.init (reservedAt10 ++ [revokeRoot 37200000] ++ stopsAtRoot))
     ⟨37260000, .dispatch 10 2⟩).1 = .refused .authority := by decide
 
 /-- A retry on an already dispatched reservation answers idempotent through F7, with no

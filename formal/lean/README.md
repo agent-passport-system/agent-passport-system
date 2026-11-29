@@ -168,7 +168,7 @@ kernel-evaluated witnesses what they do not do.
   store state it reads at completion (`atomic_valid_all_active`).
 - A reservation in state reserved moves to dispatched only through a completed valid
   session over the chain, verifier and position recorded for its charging reserve, used
-  inside its window (`new_dispatch_gate`). A session that observed a revoked or unknown
+  inside its window and within the configured session age (`new_dispatch_gate`). A session that observed a revoked or unknown
   member admits no new dispatch (`revoke_blocks_new_dispatch`).
 - An admitted new dispatch has an admissible chain, every member observed active, and
   every member inside its window at the evaluation instant and at the dispatch instant
@@ -183,7 +183,7 @@ Witnesses:
   was observed.
 - A session at 10:01, the root revoked at 10:20, dispatch at 10:21: admitted with no
   session age, refused with a session age of 60 s. A fresh session after the revocation
-  is refused.
+  stops at the root with REVOKED at index 0, and the dispatch is refused.
 - A retry on a reservation already dispatched answers idempotent through F7 after the
   revocation. It admits nothing new.
 - After a record that does not verify makes the root unknown, the handle from 10:00 still
