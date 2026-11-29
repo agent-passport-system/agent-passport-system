@@ -150,8 +150,10 @@ closes the gap between an observation and dispatch), dispatch authority validity
 the correspondence with the SDKs. Those are F8b to F8d. The model assumes an
 authenticated registry, so signatures, record id hashing, root trust and historical key
 authority are not modeled, and whether a stored revocation record verifies is fixed for
-the whole trace. The SDK stores keep the caller's record object and verify it again on
-every query, so this is an assumption about the SDK, not something it enforces. Dispatch admission is a rule for the caller. The SDK does not enforce it. The maximum
+the whole trace. The SDK stores keep their own copy of each accepted record (since
+agent-passport-system #333 and agent-passport-python #41) but verify it again on every
+query, so a stable verdict is an assumption about the key resolver, not something the SDK
+enforces. Dispatch admission is a rule for the caller. The SDK does not enforce it. The maximum
 handle age and session age are part of the enforcing configuration, not of any event, so
 in the model a requester cannot disable or raise them. Dispatch authority validity (F8c)
 will establish authority as observed during the dispatch session, not authority at the
@@ -229,6 +231,64 @@ successful dispatch uses the recorded chain and verifier.
 
 `assoc_provenance` and `dispatch_authority_validity` use `Classical.choice` through a case
 split on whether an event charges a ref, as other modules in this library do.
+
+## Executable correspondence over time (`TemporalVectors.lean`, F8d)
+
+`TemporalVectors.lean` generates `tests/v2/fixtures/lean-temporal-sequences.json` from the
+F8 model: 14 boundary traces and 120 generated traces, each event with the model's result
+and its full state afterwards (revocation status of every member, every completed session
+outcome, the reservation association, every bounded counter and every reservation).
+`tests/v2/lean-temporal-sequences.test.ts` replays every trace against signed SDK records
+and compares the full state after every event. Events inside a verification session are
+compared from inside the SDK's own revocation queries: the state after each store event
+that lands between two observations, and the state at each observation. Charged
+delegations are compared in chain order, and every clock read must be one of the trace's
+times.
+
+    lake env lean --run TemporalVectors.lean > ../../tests/v2/fixtures/lean-temporal-sequences.json
+
+Two layers are compared, and the test labels each assertion with its layer:
+
+- SDK behaviour: chain verification with its revocation queries, the revocation store and
+  resolver, the handle gate (`consumeVerifiedAuthorityChain` through `reserve`), reserve,
+  `markDispatched` on a reservation that is not reserved, commit and cancel.
+- Harness rules: the reservation association and the dispatch admission rule. The SDK does
+  not implement either. A match here is correspondence with the rule as written in the
+  model, not evidence that the SDK enforces it.
+
+Boundary traces cover the zero-session-age witness, the 10:01 / 10:20 / 10:21 gap with and
+without a session age, a revocation accepted at the same instant before and after a
+member's observation, exact expiry, exact and zero maximum age, cancel then reserve,
+idempotent dispatch and commit after revocation, a handle from another verifier, an
+unknown root, a member not yet valid and inadmissible chains. Separate traces make each
+dispatch check fail alone: the verifier, the chain, the charging position and the window
+end. Three checks cannot fail alone in a time-ordered trace, and the replay asserts the order:
+the window start (a valid session was evaluated at or after every member's start, and a
+dispatch is no earlier than its completion), completion no later than the dispatch, and
+the session being complete (only store events interleave with a session).
+Generated traces also reach admitted dispatches.
+
+Model abstractions the replay respects:
+
+- Verifier identity: the SDK ledger is built with one verifier. Every reserve in the
+  corpus names that verifier, and sessions run by a second verifier produce handles the
+  ledger refuses as a context mismatch.
+- Structural outcomes: the model reports every inadmissible chain as one structural
+  failure at index 0. The replay checks only that the SDK result is invalid, never its
+  specific code or member.
+- Observation times: a session keeps its statuses, evaluation time and completion time,
+  not a time per observation. The replay checks the order of the SDK's revocation queries
+  and the clock reads around each query against the trace.
+- Revocation records always name the delegation they are stored under. A record that does
+  not verify is a record with a broken signature.
+
+Mutation evidence: in the SDK, dropping the handle gate's maximum age check, dropping its
+window end, letting the verifier continue past a revoked member, and letting a second
+revocation insert replace the first each fail the replay. In the harness, dropping the
+dispatch rule's verifier, chain or window end check fails it. Corrupting the expected
+status, counters or completed sessions at an event inside a session, or moving a
+revocation to after a later observation, fails it. This is correspondence over the listed
+traces, not a refinement proof.
 
 ## Correspondence with the TypeScript code
 
