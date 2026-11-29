@@ -766,7 +766,13 @@ test('store ownership rejects a record that is not plain data before writing any
   const store = new InMemoryAuthorityRevocationStore()
   const revocation = revokeByIssuer(delegation)
   const exotic = Object.assign(Object.create({ inherited: true }), revocation) as AuthorityRevocationV1
-  assert.throws(() => store.insertVerifiedRevocation(exotic))
+  assert.throws(() => store.insertVerifiedRevocation(exotic), TypeError)
+  assert.equal(store.get(delegation.delegation_id), undefined)
+  assert.equal(store.tracks(delegation.delegation_id), false)
+
+  // A value that is not plain data anywhere inside the record is refused the same way.
+  const nested = { ...revocation, extra: new Date(0) } as unknown as AuthorityRevocationV1
+  assert.throws(() => store.insertVerifiedRevocation(nested), TypeError)
   assert.equal(store.get(delegation.delegation_id), undefined)
   assert.equal(store.tracks(delegation.delegation_id), false)
 })

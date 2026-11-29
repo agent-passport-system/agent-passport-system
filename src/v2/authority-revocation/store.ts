@@ -47,6 +47,21 @@ import type {
  * the way out, so a record that reached this store by some other route still cannot
  * produce a 'revoked' answer.
  */
+/** True when a snapshot from snapshotPlainData() holds a value that was not plain data
+ *  anywhere inside it. Plain JSON data contains no symbol, so any symbol found is the
+ *  snapshot's marker for such a value. Iterative, like the snapshot itself. */
+function holdsNonPlainMarker(snapshot: object): boolean {
+  const pending: unknown[] = [snapshot]
+  while (pending.length) {
+    const value = pending.pop()
+    if (typeof value === 'symbol') return true
+    if (value !== null && typeof value === 'object') {
+      for (const member of Array.isArray(value) ? value : Object.values(value)) pending.push(member)
+    }
+  }
+  return false
+}
+
 export class InMemoryAuthorityRevocationStore implements AuthorityRevocationStore {
   private readonly tracked = new Set<string>()
   private readonly records = new Map<string, AuthorityRevocationV1>()
@@ -80,7 +95,7 @@ export class InMemoryAuthorityRevocationStore implements AuthorityRevocationStor
     const existing = this.records.get(revocation.delegation_id)
     if (existing) return { inserted: false, stored: existing }
     const snapshot = snapshotPlainData(revocation)
-    if (snapshot === null || typeof snapshot !== 'object' || Array.isArray(snapshot)) {
+    if (snapshot === null || typeof snapshot !== 'object' || Array.isArray(snapshot) || holdsNonPlainMarker(snapshot)) {
       throw new TypeError('insertVerifiedRevocation: the record is not plain JSON data')
     }
     const owned = freezeOwned(snapshot as AuthorityRevocationV1)
