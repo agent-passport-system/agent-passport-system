@@ -42,3 +42,7 @@ jobs:
         run: |
           lake env lean --run LedgerVectors.lean > /tmp/lean-ledger-sequences.json
           cmp ../../tests/v2/fixtures/lean-ledger-sequences.json /tmp/lean-ledger-sequences.json
+      - name: Temporal sequence corpus is up to date
+        run: |
+          lake env lean --run TemporalVectors.lean > /tmp/lean-temporal-sequences.json
+          cmp ../../tests/v2/fixtures/lean-temporal-sequences.json /tmp/lean-temporal-sequences.json

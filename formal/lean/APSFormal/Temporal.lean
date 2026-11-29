@@ -1,7 +1,7 @@
 /-
 APS formal model, F8a: authority over time, temporal foundation.
 
-Design: F8 revision 4 (project doc claude/f8-authority-over-time-design.md).
+Design: formal/lean/F8-DESIGN.md (revision 4.1).
 
 F5 says what one verification at one instant concludes. F7 says the chain-driven ledger
 keeps its accounting invariants. This module puts both on one timeline. A trace is a
