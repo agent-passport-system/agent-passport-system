@@ -246,6 +246,8 @@ function replay(trace: Trace, name: string): Set<string> {
     if (op.kind === 'begin') {
       assert.equal(pending, undefined, `${where} [harness] overlapping sessions`)
       pending = { begin: op, at: step.at, pos: index, buffered: [] }
+      // The state after Begin is compared here, since the session is open from now on.
+      compareState(step.state, where)
     } else if (op.kind === 'observe') {
       assert.ok(pending, `${where} [harness] observation without begin`)
       assert.equal(op.session, pending.begin.session, `${where} [harness] observation session`)
@@ -295,8 +297,11 @@ function replay(trace: Trace, name: string): Set<string> {
       compareOutcome(outcome, step.state.sessions[op.session], where)
       if (outcome.state !== 'valid') coverage.add(outcome.code)
       assert.equal(pastQueue, 0, `${where} [sdk] clock read beyond the trace times`)
+      // The SDK reads the evaluation time, the start and end of each revocation query, and
+      // the completion time only when every phase passed, so a failed verification reads
+      // exactly one time fewer than was queued.
+      assert.equal(reads.length, checked.ok ? queued : queued - 1, `${where} [sdk] clock reads`)
       if (checked.ok) {
-        assert.equal(reads.length, queued, `${where} [sdk] clock reads of a valid verification`)
         assert.equal(checked.chain.context.evaluatedAt, instant(session.at), `${where} [sdk] evaluatedAt`)
         assert.equal(checked.chain.context.verifiedAt, current, `${where} [sdk] verifiedAt`)
       }
@@ -409,4 +414,25 @@ test('negative controls reject corrupted counters, codes, session outcomes and a
   assert.ok(reserved.do.kind === 'reserve')
   reserved.state.assoc[reserved.do.ref]!.pos++
   assert.throws(() => replay(badAssoc, `negative association trace ${index}`), /\[harness\] association/)
+
+  // The state after a Begin event.
+  const badBegin = structuredClone(original)
+  const begin = badBegin.events.find(step => step.do.kind === 'begin')!
+  begin.state.status['1'] = begin.state.status['1'] === 'active' ? 'unknown' : 'active'
+  assert.throws(() => replay(badBegin, `negative begin trace ${index}`), /\[sdk\] revocation status/)
+
+  // Inside a session that legitimately ends REVOCATION_UNKNOWN: a failure raised inside
+  // the SDK's revocation callback must still fail the replay, not turn into the unknown
+  // verdict the session expects anyway.
+  const ui = corpus.boundary.findIndex(trace => trace.events.some(step => step.do.kind === 'complete' &&
+    (step.state.sessions[step.do.session] as { code?: string }).code === 'REVOCATION_UNKNOWN'))
+  const badUnknown = structuredClone(corpus.boundary[ui])
+  const done = badUnknown.events.findIndex(step => step.do.kind === 'complete' &&
+    (step.state.sessions[step.do.session] as { code?: string }).code === 'REVOCATION_UNKNOWN')
+  let at = done - 1
+  while (badUnknown.events[at].do.kind !== 'observe') at--
+  const counters = badUnknown.events[at].state.counters
+  const key = Object.keys(counters)[0]
+  counters[key][1]++
+  assert.throws(() => replay(badUnknown, `negative unknown session trace ${ui}`), /inside session.*\[sdk\] counters/)
 })
