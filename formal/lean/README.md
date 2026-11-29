@@ -262,8 +262,10 @@ member's observation, exact expiry, exact and zero maximum age, cancel then rese
 idempotent dispatch and commit after revocation, a handle from another verifier, an
 unknown root, a member not yet valid and inadmissible chains. Separate traces make each
 dispatch check fail alone: the verifier, the chain, the charging position and the window
-end. The window start check cannot fail alone, because a valid session was evaluated at
-or after every member's start and a dispatch is no earlier than the session's completion.
+end. Three checks cannot fail alone in a time-ordered trace, and the replay asserts the order:
+the window start (a valid session was evaluated at or after every member's start, and a
+dispatch is no earlier than its completion), completion no later than the dispatch, and
+the session being complete (only store events interleave with a session).
 Generated traces also reach admitted dispatches.
 
 Model abstractions the replay respects:

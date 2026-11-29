@@ -236,6 +236,8 @@ function replay(trace: Trace, name: string): Set<string> {
 
   trace.events.forEach((step, index) => {
     const where = `${name} event ${index} ${JSON.stringify(step.do)}`
+    // Several harness checks are implied only for time-ordered traces, so the order is asserted.
+    assert.ok(index === 0 || trace.events[index - 1].at <= step.at, `${where} [harness] trace times go down`)
     current = instant(step.at)
     queue = []
     const op = step.do
