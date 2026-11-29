@@ -110,6 +110,40 @@ What the ledger proofs do not establish:
 - Anything beyond one sequential ledger: distributed linearizability, persistence, crash
   recovery, approval consumption or exactly-once execution of the external effect.
 
+## Authority over time (`Temporal.lean`, F8a)
+
+F5 says what one verification at one instant concludes, and F7 says the chain-driven
+ledger keeps its accounting. `Temporal.lean` puts both on one timeline. A trace is a
+list of timed events: tracking and accepting revocation records, verification sessions
+(begin, one observation per member, complete), reserve, dispatch, commit and cancel.
+Revocation records go into a first-wins store, and a revocation counts from the moment
+the store holds it. A verification is a session of events, so a revocation can be
+accepted between two of its observations. A completed valid session is a handle, and
+reserve checks it the way `consumeVerifiedAuthorityChain` does, without reading the
+store. Dispatch checks the F7 state first and passes retries through to F7, and admits
+a new transition from reserved to dispatched only through a fresh session over the
+chain, verifier and position recorded for the reserve that charged the budget.
+
+- Store and session events leave the ledger and the reservation association equal
+  (`store_and_session_events_preserve_accounting`).
+- Commit and cancel return exactly F7's result on the current ledger, whatever the store,
+  the sessions and the association hold (`settlement_independent_of_authority`). This
+  says the outcome does not depend on authority, not that settlement always succeeds.
+- The ledger after any trace equals the F7 chain run of the operations that trace passed
+  to F7 (`ledger_refinement`), so the accounting invariant, the cumulative ceilings and
+  `ChainInv` hold after every prefix of every trace (`temporal_ledger_sound`).
+- A completed session never changes again (`run_completed_terminal`), and the store only
+  grows (`store_grows`).
+
+What F8a does not establish: the lifecycle results (an observed revocation or unknown
+status refuses verification and a new dispatch), the witnesses (a handle verified
+before a revocation still reserves after it, and neither handle age nor zero session age
+closes the gap between an observation and dispatch), dispatch authority validity, and
+the correspondence with the SDKs. Those are F8b to F8d. The model assumes an
+authenticated registry, so signatures, record id hashing, root trust and historical key
+authority are not modeled, and whether a stored revocation record verifies is fixed for
+the whole trace. Dispatch admission is a rule for the caller. The SDK does not enforce it.
+
 ## Correspondence with the TypeScript code
 
 `Vectors.lean` uses executable deciders, each shown in Lean to equal its declarative
