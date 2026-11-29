@@ -235,11 +235,15 @@ split on whether an event charges a ref, as other modules in this library do.
 ## Executable correspondence over time (`TemporalVectors.lean`, F8d)
 
 `TemporalVectors.lean` generates `tests/v2/fixtures/lean-temporal-sequences.json` from the
-F8 model: 12 boundary traces and 120 generated traces, each event with the model's result
+F8 model: 14 boundary traces and 120 generated traces, each event with the model's result
 and its full state afterwards (revocation status of every member, every completed session
 outcome, the reservation association, every bounded counter and every reservation).
 `tests/v2/lean-temporal-sequences.test.ts` replays every trace against signed SDK records
-and compares after every event it can observe, and after each session completes.
+and compares the full state after every event. Events inside a verification session are
+compared from inside the SDK's own revocation queries: the state after each store event
+that lands between two observations, and the state at each observation. Charged
+delegations are compared in chain order, and every clock read must be one of the trace's
+times.
 
     lake env lean --run TemporalVectors.lean > ../../tests/v2/fixtures/lean-temporal-sequences.json
 
@@ -256,7 +260,11 @@ Boundary traces cover the zero-session-age witness, the 10:01 / 10:20 / 10:21 ga
 without a session age, a revocation accepted at the same instant before and after a
 member's observation, exact expiry, exact and zero maximum age, cancel then reserve,
 idempotent dispatch and commit after revocation, a handle from another verifier, an
-unknown root, a member not yet valid and inadmissible chains.
+unknown root, a member not yet valid and inadmissible chains. Separate traces make each
+dispatch check fail alone: the verifier, the chain, the charging position and the window
+end. The window start check cannot fail alone, because a valid session was evaluated at
+or after every member's start and a dispatch is no earlier than the session's completion.
+Generated traces also reach admitted dispatches.
 
 Model abstractions the replay respects:
 
@@ -272,9 +280,12 @@ Model abstractions the replay respects:
 - Revocation records always name the delegation they are stored under. A record that does
   not verify is a record with a broken signature.
 
-Mutation evidence: dropping the handle gate's maximum age check, dropping its window end,
-letting the verifier continue past a revoked member, and letting a second revocation
-insert replace the first each fail the replay. This is correspondence over the listed
+Mutation evidence: in the SDK, dropping the handle gate's maximum age check, dropping its
+window end, letting the verifier continue past a revoked member, and letting a second
+revocation insert replace the first each fail the replay. In the harness, dropping the
+dispatch rule's verifier, chain or window end check fails it. Corrupting the expected
+status, counters or completed sessions at an event inside a session, or moving a
+revocation to after a later observation, fails it. This is correspondence over the listed
 traces, not a refinement proof.
 
 ## Correspondence with the TypeScript code

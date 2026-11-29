@@ -78,7 +78,7 @@ interface Pending {
   begin: Begin
   at: number
   pos: number
-  buffered: { at: number; op: StoreOp | Observe }[]
+  buffered: { at: number; op: StoreOp | Observe; state: Expected; index: number }[]
 }
 interface Session {
   outcome: Outcome
@@ -176,8 +176,11 @@ function replay(trace: Trace, name: string): Set<string> {
   let current = instant(0)
   let queue: string[] = []
   let reads: string[] = []
+  let pastQueue = 0
   const now = () => {
-    const value = queue.shift() ?? current
+    const next = queue.shift()
+    if (next === undefined) pastQueue++
+    const value = next ?? current
     reads.push(value)
     return value
   }
@@ -211,10 +214,14 @@ function replay(trace: Trace, name: string): Set<string> {
         try {
           assert.equal(member, item.op.member,
             `${name} session ${pending.begin.session} [sdk] next observed member`)
+          compareState(item.state, `${name} event ${item.index} inside session ${pending.begin.session}`)
         } catch (error) { callbackFailure = error; throw error }
         return plain()(delegation)
       }
       applyStore(item.op)
+      try {
+        compareState(item.state, `${name} event ${item.index} inside session ${pending.begin.session}`)
+      } catch (error) { callbackFailure = error; throw error }
     }
     return 'unknown' as const
   }
@@ -240,18 +247,20 @@ function replay(trace: Trace, name: string): Set<string> {
     } else if (op.kind === 'observe') {
       assert.ok(pending, `${where} [harness] observation without begin`)
       assert.equal(op.session, pending.begin.session, `${where} [harness] observation session`)
-      pending.buffered.push({ at: step.at, op })
+      pending.buffered.push({ at: step.at, op, state: step.state, index })
     } else if (op.kind === 'track' || op.kind === 'accept') {
-      if (pending) pending.buffered.push({ at: step.at, op })
+      if (pending) pending.buffered.push({ at: step.at, op, state: step.state, index })
       else applyStore(op)
     } else if (op.kind === 'complete') {
       assert.ok(pending, `${where} [harness] completion without begin`)
       assert.equal(op.session, pending.begin.session, `${where} [harness] completion session`)
       const session = pending
       const observations = session.buffered.filter(
-        (item): item is { at: number; op: Observe } => item.op.kind === 'observe',
+        (item): item is { at: number; op: Observe; state: Expected; index: number } => item.op.kind === 'observe',
       )
       queue = [instant(session.at), ...observations.flatMap(item => [instant(item.at), instant(item.at)]), current]
+      const queued = queue.length
+      pastQueue = 0
       reads = []
       queryCalls = []
       callbackFailure = undefined
@@ -271,7 +280,10 @@ function replay(trace: Trace, name: string): Set<string> {
       while (cursor < session.buffered.length) {
         const item = session.buffered[cursor++]
         assert.notEqual(item.op.kind, 'observe', `${where} [sdk] unconsumed observation`)
-        if (item.op.kind !== 'observe') applyStore(item.op)
+        if (item.op.kind !== 'observe') {
+          applyStore(item.op)
+          compareState(item.state, `${name} event ${item.index} inside session ${session.begin.session}`)
+        }
       }
       const failure = checked.result.failures[0]
       const outcome: Outcome = checked.result.state === 'valid' ? { state: 'valid' } : {
@@ -280,7 +292,9 @@ function replay(trace: Trace, name: string): Set<string> {
       }
       compareOutcome(outcome, step.state.sessions[op.session], where)
       if (outcome.state !== 'valid') coverage.add(outcome.code)
+      assert.equal(pastQueue, 0, `${where} [sdk] clock read beyond the trace times`)
       if (checked.ok) {
+        assert.equal(reads.length, queued, `${where} [sdk] clock reads of a valid verification`)
         assert.equal(checked.chain.context.evaluatedAt, instant(session.at), `${where} [sdk] evaluatedAt`)
         assert.equal(checked.chain.context.verifiedAt, current, `${where} [sdk] verifiedAt`)
       }
@@ -320,7 +334,13 @@ function replay(trace: Trace, name: string): Set<string> {
     assert.equal(code, step.expect, `${where} ${layer} result code`)
     coverage.add(code)
     if (pending) return
+    compareState(step.state, where)
+  })
+  assert.equal(pending, undefined, `${name} [harness] unfinished session`)
+  return coverage
 
+  function compareState(expectedState: Expected, where: string): void {
+    const step = { state: expectedState }
     const status = Object.fromEntries(corpus.registry.map(m => [m.id, plain()(records.get(m.id)!)]))
     assert.deepEqual(status, step.state.status, `${where} [sdk] revocation status`)
     assert.deepEqual([...sessions.keys()].map(String).sort(), Object.keys(step.state.sessions).sort(),
@@ -341,24 +361,21 @@ function replay(trace: Trace, name: string): Set<string> {
       const actual = got.reservations[ref]
       if (expected === null) { assert.equal(actual, null, `${where} [sdk] reservation ${ref}`); continue }
       assert.ok(actual, `${where} [sdk] missing reservation ${ref}`)
-      assert.deepEqual({ ...actual, ids: [...actual.ids].sort((a, b) => a - b) },
-        { ...expected, ids: [...expected.ids].sort((a, b) => a - b) }, `${where} [sdk] reservation ${ref}`)
+      assert.deepEqual(actual, expected, `${where} [sdk] reservation ${ref} (ids in chain order)`)
     }
-  })
-  assert.equal(pending, undefined, `${name} [harness] unfinished session`)
-  return coverage
+  }
 }
 
 let disagreement = false
-const coverage = new Set<string>()
 for (const part of ['boundary', 'generated'] as const) {
+  const coverage = new Set<string>()
   test(`the SDK and harness match every F8 ${part} trace`, t => {
     if (disagreement) { t.skip('stopped after the first disagreement'); return }
     try {
       corpus[part].forEach((trace, index) => {
         for (const code of replay(trace, `${part} trace ${index}`)) coverage.add(code)
       })
-      if (part === 'generated') {
+      {
         for (const code of ['REVOKED', 'REVOCATION_UNKNOWN', 'AUTHORITY_STALE',
           'AUTHORITY_CONTEXT_MISMATCH', 'DISPATCHED', 'DISPATCH_REFUSED']) {
           assert.ok(coverage.has(code), `[harness] replay coverage missing ${code}`)

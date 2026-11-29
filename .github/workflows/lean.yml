@@ -3,7 +3,7 @@ name: Lean model
 on:
   push:
     branches: [main]
-    paths: ['formal/lean/**', 'src/v2/authority-delegation/**', 'tests/v2/authority-lean-correspondence.test.ts', 'tests/v2/fixtures/lean-correspondence.json', '.github/workflows/lean.yml']
+    paths: ['formal/lean/**', 'src/v2/authority-delegation/**', 'tests/v2/authority-lean-correspondence.test.ts', 'tests/v2/fixtures/lean-correspondence.json', 'tests/v2/lean-temporal-sequences.test.ts', 'tests/v2/fixtures/lean-temporal-sequences.json', 'src/v2/authority-revocation/**', '.github/workflows/lean.yml']
   # Every pull request, so the required lean check always reports. A path filter
   # here would leave the check pending forever on unrelated pull requests.
   pull_request:

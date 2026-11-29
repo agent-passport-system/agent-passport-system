@@ -7,7 +7,8 @@ One fixed registry, two verifiers and a deterministic set of timed traces. For e
 event the corpus records the event and what the model's `step` returns and leaves
 behind: the result, the revocation status of every member, the outcome of every
 completed session, the reservation association, every bounded counter and every
-reservation. Replays in the TypeScript and Python SDKs compare after every event they
+reservation. The TypeScript replay in this repository and the Python replay in
+agent-passport-python (tests/cross_impl) compare after every event they
 can observe.
 
 Layers. Verification, the revocation store, the handle gate, reserve, commit and
@@ -187,9 +188,11 @@ def boundary : List Build :=
      let (b, _) := session b 0 [1, 2] [(1, .accept 1 (recordFor 1 true t10))] 0
      b),
     -- Exact expiry of member 4 at 37260000: a session one millisecond before is valid,
-    -- reserve at exactly the expiry is stale, a session at expiry fails EXPIRED.
+    -- reserve one millisecond before expiry passes, reserve at exactly the expiry is
+    -- stale, a session at expiry fails EXPIRED.
     (let b := base noLim
      let (b, h) := session (b.at 37259999) 0 [1, 2, 4] [] 0
+     let b := b.push (.reserve h 0 2 "usd" 10)
      let b := (b.at 37260000).push (.reserve h 0 1 "usd" 10)
      let (b, _) := session b 0 [1, 2, 4] [] 0
      b),
@@ -211,7 +214,32 @@ def boundary : List Build :=
      let b := b.push (.reserve h 0 1 "usd" 20)
      let b := b.push (.cancel 1)
      let (b, h2) := session (b.at (t10 + 1000)) 0 [1, 2, 3] [] 0
-     b.push (.reserve h2 0 1 "usd" 20)),
+     let b := b.push (.reserve h2 0 1 "usd" 20)
+     -- h2 began before the reserve that now charges ref 1: refused. A fresh session
+     -- after it is admitted.
+     let b := b.push (.dispatch 1 h2)
+     let (b, s3) := session b 0 [1, 2, 3] [] 0
+     b.push (.dispatch 1 s3)),
+    -- Each dispatch check alone. A valid session by verifier 1 over the same chain is
+    -- refused on the verifier only. A valid session by verifier 0 over another chain is
+    -- refused on the chain only. A session that completes at 37259999 over a chain whose
+    -- window ends at 37260000 is refused at 37260000 on the window end only. The window
+    -- start check is implied by the others: a valid session was evaluated at or after
+    -- every member's start, and dispatch is no earlier than its completion.
+    (let b := base noLim
+     let (b, h) := session b 0 [1, 2, 3] [] 0
+     let b := b.push (.reserve h 0 1 "usd" 20)
+     let (b, s1) := session b 1 [1, 2, 3] [] 0
+     let b := b.push (.dispatch 1 s1)
+     let (b, s2) := session b 0 [1, 2] [] 0
+     let b := b.push (.dispatch 1 s2)
+     let (b, s3) := session b 0 [1, 2, 3] [] 0
+     b.push (.dispatch 1 s3)),
+    (let b := base noLim
+     let (b, h) := session (b.at 37259999) 0 [1, 2, 4] [] 0
+     let b := b.push (.reserve h 0 1 "usd" 10)
+     let (b, s) := session b 0 [1, 2, 4] [] 0
+     (b.at 37260000).push (.dispatch 1 s)),
     -- Idempotent dispatch after revocation, then commit after revocation.
     (let b := base noLim
      let (b, h) := session b 0 [1, 2, 3] [] 0
@@ -274,7 +302,16 @@ def genAction (b : Build) (good bad : List Sid) (s : Nat) : Build × List Sid ×
     if ok = true then (b, sid :: good, bad, s4) else (b, good, sid :: bad, s4)
   else if k < 7 then
     (b.push (.reserve h 0 r "usd" (pick amounts (s4 / 47) 10)), good, bad, s4)
-  else if k < 9 then (b.push (.dispatch r h), good, bad, s4)
+  else if k < 9 then
+    -- Mostly a fresh session over the chain recorded for the ref, by its verifier, so
+    -- generated traces also reach admitted dispatches.
+    match b.σ.assoc r with
+    | some a =>
+      if (s4 / 67) % 4 != 0 then
+        let (b, sid) := session b a.verifier a.chain [] 0
+        (b.push (.dispatch r sid), good, bad, s4)
+      else (b.push (.dispatch r h), good, bad, s4)
+    | none => (b.push (.dispatch r h), good, bad, s4)
   else if k < 10 then (b.push (.commit r), good, bad, s4)
   else if k < 11 then (b.push (.cancel r), good, bad, s4)
   else
