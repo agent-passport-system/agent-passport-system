@@ -480,6 +480,18 @@ theorem store_grows (R : Registry) (cfg : Config) (σ : St) (x : TEv) (d : Id) :
   | _ => exact ⟨fun h => by simpa [step, newStore] using h,
                 fun rc h => by simpa [step, newStore] using h⟩
 
+/-- The store only grows across any trace: a tracked delegation stays tracked and a
+stored record never changes, whatever tracking and repeated insertion follow. -/
+theorem run_store_grows (R : Registry) (cfg : Config) :
+    ∀ (σ : St) (xs : List TEv) (d : Id),
+      (σ.store.tracked d = true → (run R cfg σ xs).store.tracked d = true) ∧
+      (∀ rc, σ.store.record d = some rc → (run R cfg σ xs).store.record d = some rc)
+  | _, [], _ => ⟨id, fun _ h => h⟩
+  | σ, x :: xs, d =>
+      have h1 := store_grows R cfg σ x d
+      have h2 := run_store_grows R cfg (step R cfg σ x).2 xs d
+      ⟨fun h => h2.1 (h1.1 h), fun rc h => h2.2 rc (h1.2 rc h)⟩
+
 end APS.Temporal
 
 #print axioms APS.Temporal.store_and_session_events_preserve_accounting
@@ -492,4 +504,4 @@ end APS.Temporal
 
 #print axioms APS.Temporal.run_completed_terminal
 
-#print axioms APS.Temporal.store_grows
+#print axioms APS.Temporal.run_store_grows

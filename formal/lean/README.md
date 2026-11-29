@@ -132,8 +132,9 @@ chain, verifier and position recorded for the reserve that charged the budget.
 - The ledger after any trace equals the F7 chain run of the operations that trace passed
   to F7 (`ledger_refinement`), so the accounting invariant, the cumulative ceilings and
   `ChainInv` hold after every prefix of every trace (`temporal_ledger_sound`).
-- A completed session never changes again (`run_completed_terminal`), and the store only
-  grows (`store_grows`).
+- A completed session never changes again (`run_completed_terminal`): its chain,
+  verifier, completion time and outcome, and so the handle it registered, stay fixed.
+  The store only grows across any trace (`run_store_grows`).
 
 What F8a does not establish: the lifecycle results (an observed revocation or unknown
 status refuses verification and a new dispatch), the witnesses (a handle verified
@@ -142,7 +143,11 @@ closes the gap between an observation and dispatch), dispatch authority validity
 the correspondence with the SDKs. Those are F8b to F8d. The model assumes an
 authenticated registry, so signatures, record id hashing, root trust and historical key
 authority are not modeled, and whether a stored revocation record verifies is fixed for
-the whole trace. Dispatch admission is a rule for the caller. The SDK does not enforce it.
+the whole trace. Dispatch admission is a rule for the caller. The SDK does not enforce it. The maximum
+handle age and session age are part of the enforcing configuration, not of any event, so
+in the model a requester cannot disable or raise them. Dispatch authority validity (F8c)
+will establish authority as observed during the dispatch session, not authority at the
+instant of dispatch.
 
 ## Correspondence with the TypeScript code
 
