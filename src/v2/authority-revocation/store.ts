@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Tymofii Pidlisnyi
 // SPDX-License-Identifier: Apache-2.0
 
+import { freezeOwned, snapshotPlainData } from '../authority-delegation/plain-data.js'
 import type {
   AuthorityRevocationInsertion,
   AuthorityRevocationStore,
@@ -27,6 +28,13 @@ import type {
  *    discarded. A repeated request is therefore idempotent in what the store reports, not
  *    in the bytes the caller minted: two calls with different nonces mint two different
  *    valid records, and the store keeps the first.
+ *  - The store owns what it accepts. insertVerifiedRevocation() keeps a deep-frozen plain
+ *    data snapshot of the record, never the caller's object, and get() and the insertion
+ *    result return that frozen snapshot. Accepted evidence cannot be changed through a
+ *    reference the caller passed in or received back. A record that is not a plain JSON
+ *    object throws TypeError before anything is written. This fixes the stored bytes,
+ *    not the verdict: the resolver still verifies on every read, so a key resolver that
+ *    changes can still change the answer.
  *  - insertVerifiedRevocation() brings its target into the tracked view. Recording a
  *    revocation for a delegation is a statement that this store has an opinion about that
  *    delegation.
@@ -39,6 +47,21 @@ import type {
  * the way out, so a record that reached this store by some other route still cannot
  * produce a 'revoked' answer.
  */
+/** True when a snapshot from snapshotPlainData() holds a value that was not plain data
+ *  anywhere inside it. Plain JSON data contains no symbol, so any symbol found is the
+ *  snapshot's marker for such a value. Iterative, like the snapshot itself. */
+function holdsNonPlainMarker(snapshot: object): boolean {
+  const pending: unknown[] = [snapshot]
+  while (pending.length) {
+    const value = pending.pop()
+    if (typeof value === 'symbol') return true
+    if (value !== null && typeof value === 'object') {
+      for (const member of Array.isArray(value) ? value : Object.values(value)) pending.push(member)
+    }
+  }
+  return false
+}
+
 export class InMemoryAuthorityRevocationStore implements AuthorityRevocationStore {
   private readonly tracked = new Set<string>()
   private readonly records = new Map<string, AuthorityRevocationV1>()
@@ -71,8 +94,13 @@ export class InMemoryAuthorityRevocationStore implements AuthorityRevocationStor
   insertVerifiedRevocation(revocation: AuthorityRevocationV1): AuthorityRevocationInsertion {
     const existing = this.records.get(revocation.delegation_id)
     if (existing) return { inserted: false, stored: existing }
-    this.records.set(revocation.delegation_id, revocation)
-    this.tracked.add(revocation.delegation_id)
-    return { inserted: true, stored: revocation }
+    const snapshot = snapshotPlainData(revocation)
+    if (snapshot === null || typeof snapshot !== 'object' || Array.isArray(snapshot) || holdsNonPlainMarker(snapshot)) {
+      throw new TypeError('insertVerifiedRevocation: the record is not plain JSON data')
+    }
+    const owned = freezeOwned(snapshot as AuthorityRevocationV1)
+    this.records.set(owned.delegation_id, owned)
+    this.tracked.add(owned.delegation_id)
+    return { inserted: true, stored: owned }
   }
 }

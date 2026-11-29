@@ -118,7 +118,14 @@ export interface AuthorityRevocationStore {
    *  delegation cannot say the delegation is unrevoked; it can only say it does not know.
    *  A store whose view covers the delegation and holds no revocation for it can. */
   tracks(delegationId: string): boolean
-  /** The revocation recorded for `delegationId`, or undefined when none is recorded. */
+  /** The revocation recorded for `delegationId`, or undefined when none is recorded.
+   *
+   *  A store owns the records it accepts. Neither the object passed to
+   *  insertVerifiedRevocation() nor any value returned by get() or in `stored` may be a
+   *  way to change the record held: keep an independent copy, and return it frozen or as
+   *  a fresh copy. This fixes the stored evidence, not the verdict. The resolver verifies
+   *  the record on every read, and a key resolver whose answers change can still change
+   *  what it reports. */
   get(delegationId: string): AuthorityRevocationV1 | undefined
   /** Persistence primitive. Writes `revocation` only when this store holds no record for
    *  `revocation.delegation_id`, and reports what it holds for that target now.
