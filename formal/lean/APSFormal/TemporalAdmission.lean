@@ -1,8 +1,7 @@
 /-
 APS formal model, F8e.1: atomic admission at dispatch.
 
-Design: formal/lean/F8-DESIGN.md and the F8e research note (revision 2 with the four
-review corrections).
+Design: formal/lean/F8-DESIGN.md and the README section for this module.
 
 F8a to F8c admit a new dispatch through a completed valid session begun after the
 reservation. T3-zero and T3-gap show that this can admit a chain whose root was revoked
@@ -43,11 +42,20 @@ Proved here:
   E6     the ledger after any extended trace is the F7 chain run of the operations the
          trace passed to it, so F7's reachable state results hold after every prefix
   E7     legacy traces in the legacy profile give exactly the F8 results and states
+  composition  F8c's association completeness and provenance, and F8a's store growth,
+         hold on extended traces with positions that count every extended event. So
+         the chain an admission checks is the chain of the latest reserve that charged
+         the reference, and a record stored at any earlier state refuses the admission
 
 Modeling assumptions, in addition to F8a's. The store and the admission step share one
-ordering domain, the trace order. The revocation history only grows, which is F8a's
-store growth result. The request is authenticated and its sender is entitled to admit.
-The admission point does not establish that the external action ran.
+ordering domain, the trace order. The request is authenticated and its sender is
+entitled to admit the current reservation under the reference. The admission instant is
+an input that stands for one reading of a trusted clock. The model does not check it.
+An action reference is an abstract identifier. That it names one intended action, and
+that the action released for execution is that action, are requirements on an
+implementation and are not proved here. F7 lets a cancelled reference be reserved again,
+and an admission then checks the latest association. The admission point does not
+establish that the external action ran.
 -/
 import APSFormal.TemporalComposition
 
@@ -468,6 +476,258 @@ theorem no_second_admission (R : Registry) (cfg : Config) (prof : Profile) (σ :
   rw [hq] at hq'; cases hq'
   rcases hqs' with h | h <;> rw [h] <;> decide
 
+/-! ### Composition: association, provenance and store growth on extended traces
+
+F8c's results are about `Temporal.run`. An extended trace also holds `admit` events and
+blocked dispatches, and each of them advances the trace position. The results are lifted
+here by induction on the extended trace itself, so recorded positions index the extended
+trace. -/
+
+/-- Every extended event advances the trace position by one. -/
+theorem stepX_pos (R : Registry) (cfg : Config) (prof : Profile) (σ : St) (e : XEv) :
+    (stepX R cfg prof σ e).2.pos = σ.pos + 1 := by
+  cases e with
+  | base x =>
+      by_cases hb : blocked prof σ x = true
+      · simp [stepX, hb]
+      · have hb' : blocked prof σ x = false := by simpa using hb
+        simp [stepX, hb', Temporal.step]
+  | admit t r =>
+      cases h : admitOp R σ t r <;> simp [stepX, h]
+
+/-- An admission changes only the ledger and the position. -/
+theorem stepX_admit_frame (R : Registry) (cfg : Config) (prof : Profile) (σ : St) (t : Time)
+    (r : Ref) :
+    (stepX R cfg prof σ (.admit t r)).2.assoc = σ.assoc ∧
+    (stepX R cfg prof σ (.admit t r)).2.store = σ.store ∧
+    (stepX R cfg prof σ (.admit t r)).2.sess = σ.sess := by
+  cases h : admitOp R σ t r <;> simp [stepX, h]
+
+theorem assocInvX_step (R : Registry) (cfg : Config) (prof : Profile) (σ : St) (e : XEv)
+    (h : AssocInv R σ) : AssocInv R (stepX R cfg prof σ e).2 := by
+  cases e with
+  | base x =>
+      by_cases hb : blocked prof σ x = true
+      · apply assocInv_of_settle h <;> simp [stepX, hb]
+      · have hb' : blocked prof σ x = false := by simpa using hb
+        have hs : stepX R cfg prof σ (.base x) = Temporal.step R cfg σ x := by
+          simp [stepX, hb']
+        rw [hs]; exact assocInv_step R cfg σ x h
+  | admit t r =>
+      apply assocInv_of_settle h (stepX_admit_frame R cfg prof σ t r).1
+      intro x
+      cases ho : admitOp R σ t r with
+      | none => simp [stepX, ho]
+      | some o =>
+          have hd := admitOp_dispatch R σ t r o ho
+          subst hd
+          simp only [stepX, ho]
+          exact cstep_settle_ids R σ.L (.dispatch r) (by intros; simp) x
+
+theorem assocInvX_run (R : Registry) (cfg : Config) (prof : Profile) :
+    ∀ (σ : St) (es : List XEv), AssocInv R σ → AssocInv R (runX R cfg prof σ es)
+  | _, [], h => h
+  | σ, e :: es, h => assocInvX_run R cfg prof _ es (assocInvX_step R cfg prof σ e h)
+
+/-- Association completeness on extended traces. In every state reached from the initial
+state, in either profile, the ledger holds a reservation exactly when the association
+holds an entry for it, and then the reservation charges the derived ids of the recorded
+chain, which is admissible. -/
+theorem assoc_completeX (R : Registry) (cfg : Config) (prof : Profile) (es : List XEv) :
+    AssocInv R (runX R cfg prof St.init es) :=
+  assocInvX_run R cfg prof St.init es (assocInv_init R)
+
+/-! #### Store growth -/
+
+theorem stepX_store_grows (R : Registry) (cfg : Config) (prof : Profile) (σ : St) (e : XEv)
+    (d : Id) :
+    (σ.store.tracked d = true → (stepX R cfg prof σ e).2.store.tracked d = true) ∧
+    (∀ rc, σ.store.record d = some rc →
+      (stepX R cfg prof σ e).2.store.record d = some rc) := by
+  cases e with
+  | base x =>
+      by_cases hb : blocked prof σ x = true
+      · simp [stepX, hb]
+      · have hb' : blocked prof σ x = false := by simpa using hb
+        have hs : stepX R cfg prof σ (.base x) = Temporal.step R cfg σ x := by
+          simp [stepX, hb']
+        rw [hs]; exact store_grows R cfg σ x d
+  | admit t r =>
+      rw [(stepX_admit_frame R cfg prof σ t r).2.1]; exact ⟨id, fun _ h => h⟩
+
+/-- The store only grows across any extended trace: a tracked delegation stays tracked
+and a stored record never changes or disappears. -/
+theorem runX_store_grows (R : Registry) (cfg : Config) (prof : Profile) :
+    ∀ (σ : St) (es : List XEv) (d : Id),
+      (σ.store.tracked d = true → (runX R cfg prof σ es).store.tracked d = true) ∧
+      (∀ rc, σ.store.record d = some rc → (runX R cfg prof σ es).store.record d = some rc)
+  | _, [], _ => ⟨id, fun _ h => h⟩
+  | σ, e :: es, d =>
+      have h1 := stepX_store_grows R cfg prof σ e d
+      have h2 := runX_store_grows R cfg prof (stepX R cfg prof σ e).2 es d
+      ⟨fun h => h2.1 (h1.1 h), fun rc h => h2.2 rc (h1.2 rc h)⟩
+
+/-- E1 over history. A record stored for delegation `d` at any earlier state, verifying
+or not, refuses every later admission of a reserved reservation whose recorded chain
+holds `d`, after any extended trace. -/
+theorem stored_record_blocks_admission (R : Registry) (cfg : Config) (prof : Profile)
+    (σ : St) (es : List XEv) (d : Id) (rc : RevRecord) (hrec : σ.store.record d = some rc)
+    (t : Time) (r : Ref) (p : Reservation)
+    (hp : (runX R cfg prof σ es).L.res r = some p) (hst : p.state = .reserved)
+    (a : Assoc) (ha : (runX R cfg prof σ es).assoc r = some a) (hd : d ∈ a.chain) :
+    admitOp R (runX R cfg prof σ es) t r = none := by
+  cases he : admitOp R (runX R cfg prof σ es) t r with
+  | none => rfl
+  | some o =>
+    obtain ⟨a', ha', _, _, hnone, _⟩ := new_admission_current_authority R _ t r p hp hst o he
+    rw [ha] at ha'; cases ha'
+    have hkeep := (runX_store_grows R cfg prof σ es d).2 rc hrec
+    rw [hnone d hd] at hkeep; cases hkeep
+
+/-! #### Provenance -/
+
+/-- Extended event `e` charges ref `r` from state `σ`: it is a legacy reserve of `r` that
+F7 answered reserved. An `admit` never charges. -/
+def ChargesX (R : Registry) (cfg : Config) (σ : St) (e : XEv) (r : Ref) : Prop :=
+  ∃ x, e = .base x ∧ Charges R cfg σ x r
+
+theorem charges_not_blocked (R : Registry) (cfg : Config) (prof : Profile) (σ : St) (x : TEv)
+    (r : Ref) (hc : Charges R cfg σ x r) : blocked prof σ x = false := by
+  obtain ⟨hh, w, u, am, hx, _⟩ := hc
+  simp [blocked, legacyNewDispatch, hx]
+
+theorem assoc_unchangedX (R : Registry) (cfg : Config) (prof : Profile) (σ : St) (e : XEv)
+    (r : Ref) (hn : ¬ ChargesX R cfg σ e r) :
+    (stepX R cfg prof σ e).2.assoc r = σ.assoc r := by
+  cases e with
+  | base x =>
+      by_cases hb : blocked prof σ x = true
+      · simp [stepX, hb]
+      · have hb' : blocked prof σ x = false := by simpa using hb
+        have hs : stepX R cfg prof σ (.base x) = Temporal.step R cfg σ x := by
+          simp [stepX, hb']
+        rw [hs]
+        exact assoc_unchanged R cfg σ x r (fun hc => hn ⟨x, rfl, hc⟩)
+  | admit t r' => rw [(stepX_admit_frame R cfg prof σ t r').1]
+
+theorem assoc_provenance_genX (R : Registry) (cfg : Config) (prof : Profile) (r : Ref)
+    (a : Assoc) :
+    ∀ (es : List XEv) (σ : St), (runX R cfg prof σ es).assoc r = some a →
+      (σ.assoc r = some a ∧
+        ∀ k y, es[k]? = some y → ¬ ChargesX R cfg (runX R cfg prof σ (es.take k)) y r) ∨
+      (∃ k x hh u am ses, es[k]? = some (.base x) ∧ a.pos = σ.pos + k ∧
+        x.ev = .reserve hh a.verifier r u am ∧
+        (runX R cfg prof σ (es.take k)).sess hh = some ses ∧ ses.ids = a.chain ∧
+        ses.verifier = a.verifier ∧ Charges R cfg (runX R cfg prof σ (es.take k)) x r ∧
+        ∀ j y, k < j → es[j]? = some y →
+          ¬ ChargesX R cfg (runX R cfg prof σ (es.take j)) y r)
+  | [], σ, h => Or.inl ⟨h, fun k y hy => by simp at hy⟩
+  | e :: es, σ, h => by
+      have ih := assoc_provenance_genX R cfg prof r a es (stepX R cfg prof σ e).2 h
+      rcases ih with ⟨h1, hlater⟩ | ⟨k, y, hh, u, am, ses, hy, hpos, hev, hses, hids, hver, hch, hl⟩
+      · by_cases hc : ChargesX R cfg σ e r
+        · obtain ⟨x, hxe, hc'⟩ := hc
+          subst hxe
+          obtain ⟨hh, u, am, ses, hx, hs, hA⟩ := charges_spec R cfg σ x r hc'
+          have hb := charges_not_blocked R cfg prof σ x r hc'
+          have hA' : (stepX R cfg prof σ (.base x)).2.assoc r =
+              some ⟨ses.ids, σ.pos, ses.verifier⟩ := by
+            simpa [stepX, hb] using hA
+          rw [hA', Option.some.injEq] at h1
+          subst h1
+          refine Or.inr ⟨0, x, hh, u, am, ses, by simp, by simp, hx, hs, rfl, rfl, hc', ?_⟩
+          intro j z hj hz
+          cases j with
+          | zero => omega
+          | succ j' => exact hlater j' z (by simpa using hz)
+        · refine Or.inl ⟨by rw [← assoc_unchangedX R cfg prof σ e r hc]; exact h1, ?_⟩
+          intro k z hz
+          cases k with
+          | zero =>
+            simp only [List.getElem?_cons_zero, Option.some.injEq] at hz
+            subst hz; exact hc
+          | succ k' => exact hlater k' z (by simpa using hz)
+      · refine Or.inr ⟨k + 1, y, hh, u, am, ses, by simpa using hy, ?_, hev, hses, hids, hver,
+          hch, ?_⟩
+        · rw [hpos, stepX_pos]; omega
+        · intro j z hj hz
+          cases j with
+          | zero => omega
+          | succ j' => exact hl j' z (by omega) (by simpa using hz)
+
+/-- Provenance on extended traces. Every association entry in a state reached from the
+initial state, in either profile, was written by an event of the extended trace: the
+event at the recorded position is a legacy reserve of the same ref by the recorded
+verifier, its handle's chain is the recorded chain, F7 answered reserved, and no later
+event charged the same ref. Positions index the extended trace, admissions included. -/
+theorem assoc_provenanceX (R : Registry) (cfg : Config) (prof : Profile) (es : List XEv)
+    (r : Ref) (a : Assoc) (h : (runX R cfg prof St.init es).assoc r = some a) :
+    ∃ x hh u am ses, es[a.pos]? = some (.base x) ∧ x.ev = .reserve hh a.verifier r u am ∧
+      (runX R cfg prof St.init (es.take a.pos)).sess hh = some ses ∧ ses.ids = a.chain ∧
+      ses.verifier = a.verifier ∧
+      Charges R cfg (runX R cfg prof St.init (es.take a.pos)) x r ∧
+      ∀ j y, a.pos < j → es[j]? = some y →
+        ¬ ChargesX R cfg (runX R cfg prof St.init (es.take j)) y r := by
+  rcases assoc_provenance_genX R cfg prof r a es St.init h with
+    ⟨h1, _⟩ | ⟨k, x, hh, u, am, ses, hx, hpos, hev, hs, hid, hv, hc, hl⟩
+  · simp [St.init] at h1
+  · have hk : a.pos = k := by simpa [St.init] using hpos
+    rw [hk]
+    exact ⟨x, hh, u, am, ses, hx, hev, hs, hid, hv, hc, hl⟩
+
+/-- Admission authority validity. A new admission of `r` in a state reached from the
+initial state means: the chain checked is the chain of the latest reserve that charged
+`r`, and that reserve is an event of the extended trace whose handle had the same chain.
+The chain is admissible, the charged ids are its derived ids, every member is active in
+the store at the admission step, and every member is inside its window at the supplied
+admission instant. -/
+theorem admission_authority_validity (R : Registry) (cfg : Config) (prof : Profile)
+    (es : List XEv) (t : Time) (r : Ref) (p : Reservation)
+    (hp : (runX R cfg prof St.init es).L.res r = some p) (hst : p.state = .reserved)
+    (o : COp) (he : admitOp R (runX R cfg prof St.init es) t r = some o) :
+    ∃ a, (runX R cfg prof St.init es).assoc r = some a ∧
+      (∃ x hh u am hses, es[a.pos]? = some (.base x) ∧ x.ev = .reserve hh a.verifier r u am ∧
+        (runX R cfg prof St.init (es.take a.pos)).sess hh = some hses ∧ hses.ids = a.chain) ∧
+      Admissible R a.chain ∧ p.ids = derivedIds R a.chain ∧
+      (∀ d ∈ a.chain, (runX R cfg prof St.init es).store.status d = .active) ∧
+      (∀ d ∈ a.chain, (R.record d).authority.time.not_before ≤ t ∧
+        t < (R.record d).authority.time.not_after) := by
+  obtain ⟨a, ha, _, hall, _, hwin⟩ := new_admission_current_authority R _ t r p hp hst o he
+  obtain ⟨hids, hadm⟩ := (assoc_completeX R cfg prof es).2 r p a hp ha
+  obtain ⟨x, hh, u, am, hses, hx, hev, hs0, hc0, _, _, _⟩ :=
+    assoc_provenanceX R cfg prof es r a ha
+  exact ⟨a, ha, ⟨x, hh, u, am, hses, hx, hev, hs0, hc0⟩, hadm, hids, hall, hwin⟩
+
+/-! ### Time
+
+The admission instant `t` is an input of the model. It stands for one reading of a
+trusted clock by the enforcing component. The model does not implement or check a
+clock, and no theorem above needs the trace to be ordered in time. E2 says the members
+are inside their windows at the supplied `t`. An implementation takes `t` from the
+enforcing component, never from the requester. `OrderedX` is the condition a recorded
+trace meets when its times come from one nondecreasing clock, for use in the executable
+correspondence. -/
+
+def timeOf : XEv → Time
+  | .base x => x.time
+  | .admit t _ => t
+
+/-- Nondecreasing times. Events with equal times are ordered by position. -/
+def OrderedX : List XEv → Prop
+  | [] => True
+  | [_] => True
+  | a :: b :: rest => timeOf a ≤ timeOf b ∧ OrderedX (b :: rest)
+
+/-- On legacy traces `OrderedX` is F8a's `Ordered`. -/
+theorem orderedX_base : ∀ (xs : List TEv), OrderedX (xs.map .base) ↔ Ordered xs
+  | [] => Iff.rfl
+  | [_] => Iff.rfl
+  | a :: b :: rest => by
+      have ih := orderedX_base (b :: rest)
+      show (a.time ≤ b.time ∧ OrderedX ((b :: rest).map .base)) ↔
+        (a.time ≤ b.time ∧ Ordered (b :: rest))
+      rw [ih]
+
 /-! ### Witnesses -/
 
 /-- The T3-gap trace from F8b as legacy events: reserved at 10:00, a session at 10:01,
@@ -526,6 +786,42 @@ example : (stepX wide noLimits .admission
       (reservedAt10.map .base ++ [.admit 36060000 10, .base (revokeRoot 37200000)]))
     (.base ⟨37260000, .commit 10⟩)).1 = .ledger (.ledger .committed) := by decide
 
+/-- F7's answers to an admission of a reservation that is not reserved differ by state.
+Committed and cancelled answer invalid state, a missing reference answers not found.
+Only an already dispatched reservation answers idempotent. -/
+example : (stepX wide noLimits .admission
+    (runX wide noLimits .admission St.init (reservedAt10.map .base ++ [.base ⟨36000000, .commit 10⟩]))
+    (.admit 36060000 10)).1 = .ledger (.ledger .invalidState) := by decide
+
+example : (stepX wide noLimits .admission
+    (runX wide noLimits .admission St.init (reservedAt10.map .base ++ [.base ⟨36000000, .cancel 10⟩]))
+    (.admit 36060000 10)).1 = .ledger (.ledger .invalidState) := by decide
+
+example : (stepX wide noLimits .admission
+    (runX wide noLimits .admission St.init (reservedAt10.map .base))
+    (.admit 36060000 99)).1 = .ledger (.ledger .notFound) := by decide
+
+/-- Cancel, then reserve the same action reference again through `[1, 5]`. An admission
+checks the latest association: revoking 4, a member of the first chain only, does not
+refuse it. -/
+def reReserved : List XEv :=
+  ((leavesReserved ++ [⟨0, .cancel 10⟩, ⟨0, .reserve 2 0 10 "usd" 5⟩] : List TEv)).map .base
+
+example : (stepX twoLeaves noLimits .admission
+    (runX twoLeaves noLimits .admission St.init (reReserved ++ [.base ⟨0, .accept 4 ⟨4, 0, true⟩⟩]))
+    (.admit 0 10)).1 = .ledger (.ledger .dispatched) := by decide
+
+/-- Revoking 5, a member of the latest chain, refuses it. -/
+example : (stepX twoLeaves noLimits .admission
+    (runX twoLeaves noLimits .admission St.init (reReserved ++ [.base ⟨0, .accept 5 ⟨5, 0, true⟩⟩]))
+    (.admit 0 10)).1 = .refused .authority := by decide
+
+/-- Positions index the extended trace: after an admission of another reference, a
+reserve records the position that counts the admission. -/
+example : (runX wide noLimits .admission St.init
+    (reservedAt10.map .base ++ [.admit 36060000 10, .base ⟨36060000, .reserve 1 0 11 "usd" 20⟩])).assoc 11 =
+      some ⟨[1, 2], 8, 0⟩ := by decide
+
 end APS.TemporalAdmission
 
 #print axioms APS.TemporalAdmission.runX_legacy
@@ -543,3 +839,13 @@ end APS.TemporalAdmission
 #print axioms APS.TemporalAdmission.admit_retry
 
 #print axioms APS.TemporalAdmission.no_second_admission
+
+#print axioms APS.TemporalAdmission.assoc_completeX
+
+#print axioms APS.TemporalAdmission.assoc_provenanceX
+
+#print axioms APS.TemporalAdmission.runX_store_grows
+
+#print axioms APS.TemporalAdmission.stored_record_blocks_admission
+
+#print axioms APS.TemporalAdmission.admission_authority_validity

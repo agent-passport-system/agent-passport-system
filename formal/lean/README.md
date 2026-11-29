@@ -333,6 +333,44 @@ entitled to admit.
   so settlement independence (T5) applies unchanged.
 - E7. A legacy trace run in the legacy profile reaches exactly the F8 state and passes
   exactly the F8 operations to the ledger (`runX_legacy`, `ledgerOpsX_legacy`).
+- Composition with F8c and F8a, proved by induction on the extended trace so that
+  recorded positions count every extended event, admissions included. Association
+  completeness (`assoc_completeX`). Provenance: every association entry was written by
+  the legacy reserve at its recorded position, with the recorded chain and verifier, and
+  no later event charged the same reference (`assoc_provenanceX`). The store only grows
+  (`runX_store_grows`), so a record stored for a chain member at any earlier state
+  refuses every later admission over that chain (`stored_record_blocks_admission`).
+  Together: a new admission checks the chain of the latest reserve that charged the
+  reference, that chain is admissible, its derived ids are the charged ids, every member
+  is active at the admission step and inside its window at the admission instant
+  (`admission_authority_validity`).
+
+Answers to an `admit`, by the state of the reservation:
+
+| Reservation | Answer |
+|---|---|
+| Reserved, check passes | dispatched, a new admission |
+| Reserved, check fails | refused |
+| Dispatched | idempotent, from F7 |
+| Committed or cancelled | invalid state, from F7 |
+| Missing | not found, from F7 |
+
+Commit directly from reserved stays allowed, as in F7. It is settlement and admits
+nothing.
+
+Time. The admission instant is an input that stands for one reading of a trusted clock
+by the enforcing component. The model does not implement or check a clock, and no
+theorem needs the trace to be ordered in time. E2 is about the supplied instant. An
+implementation takes it from the enforcing component, never from the requester.
+`OrderedX` states nondecreasing times for a recorded trace and agrees with F8a's
+`Ordered` on legacy traces (`orderedX_base`).
+
+Action reference. `Ref` is an abstract identifier. Proved: at most one new admission
+per reference. Assumed: the reference names the intended action without ambiguity.
+Left to an implementation: the action released for execution is the one the reference
+names. F7 lets a cancelled reference be reserved again, and an admission then checks the
+latest association. A witness shows it: revoking a member of the first chain only does
+not refuse, revoking a member of the latest chain does.
 
 Witnesses, all kernel evaluated: the T3-gap legacy dispatch is still admitted in the
 legacy profile and refused in the admission profile, and `admit` at 10:21 is refused in
@@ -344,8 +382,10 @@ admission and a later revocation, a retry answers idempotent and commit settles.
 Not established here: that the external action ran, that a provider observed a later
 revocation, or anything about a revocation that the store has not accepted. A store
 restored to an earlier state is outside the model, which assumes the revocation history
-only grows. Mutation checks: making the atomic check always pass, never blocking legacy
-dispatch, and refusing a retry instead of passing it to F7 each break the build.
+only grows. Mutation checks, each of which breaks the build: the atomic check always
+passes, a legacy dispatch is never blocked, a retry is refused instead of passed to F7,
+an admission erases the association, a blocked dispatch resets the store, and a refused
+admission does not advance the position.
 
 ## Correspondence with the TypeScript code
 
