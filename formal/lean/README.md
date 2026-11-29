@@ -154,6 +154,45 @@ in the model a requester cannot disable or raise them. Dispatch authority validi
 will establish authority as observed during the dispatch session, not authority at the
 instant of dispatch.
 
+## Authority lifecycle over time (`TemporalLifecycle.lean`, F8b)
+
+F8b proves what revocation and unknown status do to the F8a model, and shows by
+kernel-evaluated witnesses what they do not do.
+
+- A session that completes valid, in any reachable state, observed every member of its
+  chain in order, and every observation was active
+  (`observed_revocation_blocks_verify`). Each observation is the store's status at that
+  event (`observe_records_status`). So a member observed revoked, or unknown, makes the
+  session not valid (`revoked_observation_not_valid`, `unknown_observation_not_valid`).
+- The idealized atomic verifier is valid only when every member is active in the one
+  store state it reads at completion (`atomic_valid_all_active`).
+- A reservation in state reserved moves to dispatched only through a completed valid
+  session over the chain, verifier and position recorded for its charging reserve, used
+  inside its window and within the configured session age (`new_dispatch_gate`). A session that observed a revoked or unknown
+  member admits no new dispatch (`revoke_blocks_new_dispatch`).
+- An admitted new dispatch has an admissible chain, every member observed active, and
+  every member inside its window at the evaluation instant and at the dispatch instant
+  (`new_dispatch_observed_authority`). This is authority as observed during the session.
+
+Witnesses:
+
+- The root is observed active, its revocation is accepted, the child is observed active.
+  The sequential session completes valid, and the atomic verifier says revoked.
+- The same gap with dispatch at completion and a maximum session age of 0: admitted. A
+  session age bounds how long ago verification completed, not how long ago each member
+  was observed.
+- A session at 10:01, the root revoked at 10:20, dispatch at 10:21: admitted with no
+  session age, refused with a session age of 60 s. A fresh session after the revocation
+  stops at the root with REVOKED at index 0, and the dispatch is refused.
+- A retry on a reservation already dispatched answers idempotent through F7 after the
+  revocation. It admits nothing new.
+- After a record that does not verify makes the root unknown, the handle from 10:00 still
+  reserves, because the handle gate does not read the store, and a fresh session comes out
+  unknown.
+
+None of these results says the chain is still unrevoked at the dispatch instant. How a
+dispatch establishes current authority is left to the F8e protocol work.
+
 ## Correspondence with the TypeScript code
 
 `Vectors.lean` uses executable deciders, each shown in Lean to equal its declarative
