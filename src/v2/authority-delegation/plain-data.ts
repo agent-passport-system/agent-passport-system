@@ -583,3 +583,28 @@ export function readPlainDataChainContainer(
     return null
   }
 }
+
+/** Deep-freezes `value` in place and returns it. Iterative to retain the plain-data
+ *  boundary's support for deeply nested inputs. Used on snapshots this module produced. */
+export function freezeOwned<T>(value: T): T {
+  const frames: { value: object; keys: string[] | null; index: number }[] = []
+  const seen = new WeakSet<object>()
+  const enter = (current: unknown): void => {
+    if (current === null || typeof current !== 'object' || seen.has(current)) return
+    seen.add(current)
+    Object.freeze(current)
+    frames.push({ value: current, keys: Array.isArray(current) ? null : Object.keys(current), index: 0 })
+  }
+  enter(value)
+  while (frames.length) {
+    const frame = frames[frames.length - 1]
+    if (Array.isArray(frame.value)) {
+      if (frame.index >= frame.value.length) { frames.pop(); continue }
+      enter(frame.value[frame.index++])
+    } else {
+      if (frame.index >= frame.keys!.length) { frames.pop(); continue }
+      enter((frame.value as Record<string, unknown>)[frame.keys![frame.index++]])
+    }
+  }
+  return value
+}

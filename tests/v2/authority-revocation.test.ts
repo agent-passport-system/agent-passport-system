@@ -714,3 +714,59 @@ test('revoked_at refuses second 60, including 23:59:60 at month end', async () =
   }
   assert.deepEqual(validateAuthorityRevocationShape({ ...revocation, revoked_at: '2016-12-31T23:59:59.999Z' }), [])
 })
+
+test('store owns accepted evidence: caller and returned references cannot change it', () => {
+  const delegation = root()
+  const store = new InMemoryAuthorityRevocationStore()
+  const resolve = createAuthorityRevocationResolver(store, verifyOptions)
+  const original = revokeByIssuer(delegation)
+  const bytes = canonicalizeJCS(original)
+  const caller: { -readonly [K in keyof AuthorityRevocationV1]: AuthorityRevocationV1[K] } = { ...original }
+
+  const inserted = store.insertVerifiedRevocation(caller)
+  assert.equal(inserted.inserted, true)
+  assert.notEqual(inserted.stored, caller)
+  assert.equal(Object.isFrozen(inserted.stored), true)
+  assert.equal(resolve(delegation), 'revoked')
+
+  // The caller's own object stays the caller's: changing it does not reach the store.
+  caller.signature = '0'.repeat(128)
+  caller.reason_code = 'tampered'
+  assert.equal(canonicalizeJCS(store.get(delegation.delegation_id)), bytes)
+  assert.equal(resolve(delegation), 'revoked')
+
+  // References handed back are frozen: writes throw and change nothing.
+  const got = store.get(delegation.delegation_id)!
+  assert.equal(got, inserted.stored)
+  assert.throws(() => { (got as { signature: string }).signature = '0'.repeat(128) }, TypeError)
+  assert.throws(() => { Object.assign(inserted.stored as object, { revoked_at: '2026-07-18T22:50:00.000Z' }) }, TypeError)
+  assert.throws(() => { delete (got as { reason_code?: string }).reason_code }, TypeError)
+  assert.equal(canonicalizeJCS(store.get(delegation.delegation_id)), bytes)
+  assert.equal(resolve(delegation), 'revoked')
+})
+
+test('store ownership keeps first wins: a repeated insert returns the frozen original', () => {
+  const delegation = root()
+  const store = new InMemoryAuthorityRevocationStore()
+  const first = revokeByIssuer(delegation)
+  const second = revokeByIssuer(delegation, {
+    revoked_at: '2026-07-18T22:40:00.000Z',
+    nonce: 'd0d1d2d3d4d5d6d7d8d9dadbdcdddedf',
+  })
+  const accepted = store.insertVerifiedRevocation(first)
+  const repeated = store.insertVerifiedRevocation(second)
+  assert.equal(repeated.inserted, false)
+  assert.equal(repeated.stored, accepted.stored)
+  assert.equal(canonicalizeJCS(repeated.stored), canonicalizeJCS(first))
+  assert.equal(Object.isFrozen(repeated.stored), true)
+})
+
+test('store ownership rejects a record that is not plain data before writing anything', () => {
+  const delegation = root()
+  const store = new InMemoryAuthorityRevocationStore()
+  const revocation = revokeByIssuer(delegation)
+  const exotic = Object.assign(Object.create({ inherited: true }), revocation) as AuthorityRevocationV1
+  assert.throws(() => store.insertVerifiedRevocation(exotic))
+  assert.equal(store.get(delegation.delegation_id), undefined)
+  assert.equal(store.tracks(delegation.delegation_id), false)
+})
