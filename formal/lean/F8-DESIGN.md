@@ -1,6 +1,6 @@
 # F8 design: authority over time (revision 4.1)
 
-Status: revision 4.1, accepted. F8a (`Temporal.lean`, PR #329) and F8b (`TemporalLifecycle.lean`, PR #330) are merged. F8c is `TemporalComposition.lean`. F8d and F8e follow. F5 and F7 are unchanged. Each stage was reviewed independently before merge.
+Status: revision 4.1, accepted. F8a (`Temporal.lean`, PR #329) and F8b (`TemporalLifecycle.lean`, PR #330) are merged. F8c is `TemporalComposition.lean`. F8d follows. F8e.1, atomic admission, is `TemporalAdmission.lean` (see README). F5 and F7 are unchanged. Each stage was reviewed independently before merge.
 Author: Tymofii Pidlisnyi (Agent Passport System), 2026-11-28.
 
 ## Why

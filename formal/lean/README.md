@@ -290,6 +290,105 @@ status, counters or completed sessions at an event inside a session, or moving a
 revocation to after a later observation, fails it. This is correspondence over the listed
 traces, not a refinement proof.
 
+## Atomic admission (`TemporalAdmission.lean`, F8e.1)
+
+F8b shows that a dispatch session can admit a chain whose root was revoked after it was
+observed (T3-zero, T3-gap). F8e.1 adds one event, `admit`, that reads every member's
+status from the store in the same step that moves the reservation from reserved to
+dispatched. The store and the admission share one ordering domain, the trace order.
+
+Two execution profiles. In the legacy profile every F8a to F8d event behaves exactly as
+before. In the admission profile a legacy dispatch that would start a new transition
+from reserved is refused, so `admit` is the only way to make that move. `admit` is
+available in both.
+
+Decisions. The admission key is the reservation's action reference, the F7 `Ref` that
+the reservation is keyed by, so the action is bound at reservation. The chain checked
+at admission comes from the association the reserve recorded, never from the request,
+so a request cannot rebind an admission. The recorded verifier is kept through
+provenance and no verifier is consulted at admission. The admission instant in the
+event is supplied by the enforcing component, not by the requester. `admit` takes no
+verification session. In the admission profile, the atomic read replaces the
+requirement of a session begun after the reservation, which rests on the fixed registry
+and stable key resolution assumptions. A new admission is a step that finds the
+reservation reserved and leaves it dispatched. The request is assumed authenticated and
+entitled to admit.
+
+- E1 and E2. When `admit` moves a reservation on from reserved, then at that step the
+  recorded chain is admissible, every member is active in the store, no revocation
+  record of any kind is stored for any member, and every member is inside its window at
+  the admission instant (`new_admission_current_authority`, `admit_new_admission`).
+- No bypass. In the admission profile, every step that moves a reservation from reserved
+  to dispatched is an `admit` of that reservation whose recorded chain passed the atomic
+  check at that step (`no_bypass`). It rests on an F7 fact proved here: only a dispatch
+  of a reservation moves it from reserved to dispatched (`cstep_moves_to_dispatched`).
+- E4. An `admit` of a reservation that is not reserved returns F7's dispatch answer and
+  changes the ledger exactly as the legacy dispatch retry does (`admit_retry`). It admits
+  nothing.
+- E5. A reservation that is dispatched or committed stays so over any trace
+  (`settled_stays`), so an action reference has at most one new admission
+  (`no_second_admission`). A cancelled reservation can be reserved again with the same
+  footprint, as in F7, and that new charge records a new association.
+- E6. The ledger after any extended trace is the F7 chain run of the operations the
+  trace passed to it, and F7's accounting and ceiling results hold after every prefix
+  (`ledger_refinementX`, `admission_ledger_sound`). Commit and cancel are never blocked,
+  so settlement independence (T5) applies unchanged.
+- E7. A legacy trace run in the legacy profile reaches exactly the F8 state and passes
+  exactly the F8 operations to the ledger (`runX_legacy`, `ledgerOpsX_legacy`).
+- Composition with F8c and F8a, proved by induction on the extended trace so that
+  recorded positions count every extended event, admissions included. Association
+  completeness (`assoc_completeX`). Provenance: every association entry was written by
+  the legacy reserve at its recorded position, with the recorded chain and verifier, and
+  no later event charged the same reference (`assoc_provenanceX`). The store only grows
+  (`runX_store_grows`), so a record stored for a chain member at any earlier state
+  refuses every later admission over that chain (`stored_record_blocks_admission`).
+  Together: a new admission checks the chain of the latest reserve that charged the
+  reference, that chain is admissible, its derived ids are the charged ids, every member
+  is active at the admission step and inside its window at the admission instant
+  (`admission_authority_validity`).
+
+Answers to an `admit`, by the state of the reservation:
+
+| Reservation | Answer |
+|---|---|
+| Reserved, check passes | dispatched, a new admission |
+| Reserved, check fails | refused |
+| Dispatched | idempotent, from F7 |
+| Committed or cancelled | invalid state, from F7 |
+| Missing | not found, from F7 |
+
+Commit directly from reserved stays allowed, as in F7. It is settlement and admits
+nothing.
+
+Time. The admission instant is an input that stands for one reading of a trusted clock
+by the enforcing component. The model does not implement or check a clock, and no
+theorem needs the trace to be ordered in time. E2 is about the supplied instant. An
+implementation takes it from the enforcing component, never from the requester.
+`OrderedX` states nondecreasing times for a recorded trace and agrees with F8a's
+`Ordered` on legacy traces (`orderedX_base`).
+
+Action reference. `Ref` is an abstract identifier. Proved: at most one new admission
+per reference. Assumed: the reference names the intended action without ambiguity.
+Left to an implementation: the action released for execution is the one the reference
+names. F7 lets a cancelled reference be reserved again, and an admission then checks the
+latest association. A witness shows it: revoking a member of the first chain only does
+not refuse, revoking a member of the latest chain does.
+
+Witnesses, all kernel evaluated: the T3-gap legacy dispatch is still admitted in the
+legacy profile and refused in the admission profile, and `admit` at 10:21 is refused in
+both. `admit` with nothing revoked admits with no session after the reservation. The
+T3-zero revocation inside a session is seen by `admit` at the same instant. A root
+record that does not verify, and a window that has closed, both refuse. After a new
+admission and a later revocation, a retry answers idempotent and commit settles.
+
+Not established here: that the external action ran, that a provider observed a later
+revocation, or anything about a revocation that the store has not accepted. A store
+restored to an earlier state is outside the model, which assumes the revocation history
+only grows. Mutation checks, each of which breaks the build: the atomic check always
+passes, a legacy dispatch is never blocked, a retry is refused instead of passed to F7,
+an admission erases the association, a blocked dispatch resets the store, and a refused
+admission does not advance the position.
+
 ## Correspondence with the TypeScript code
 
 `Vectors.lean` uses executable deciders, each shown in Lean to equal its declarative
