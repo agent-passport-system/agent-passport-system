@@ -303,9 +303,11 @@ from reserved is refused, so `admit` is the only way to make that move. `admit` 
 available in both.
 
 Decisions. The admission key is the reservation's action reference, the F7 `Ref` that
-the reservation is keyed by, so the action is bound at reservation. The chain and the
-verifier checked at admission come from the association the reserve recorded, never
-from the request, so a request cannot rebind an admission. `admit` takes no
+the reservation is keyed by, so the action is bound at reservation. The chain checked
+at admission comes from the association the reserve recorded, never from the request,
+so a request cannot rebind an admission. The recorded verifier is kept through
+provenance and no verifier is consulted at admission. The admission instant in the
+event is supplied by the enforcing component, not by the requester. `admit` takes no
 verification session. In the admission profile, the atomic read replaces the
 requirement of a session begun after the reservation, which rests on the fixed registry
 and stable key resolution assumptions. A new admission is a step that finds the

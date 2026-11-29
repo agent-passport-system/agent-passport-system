@@ -15,9 +15,10 @@ Profiles:
              refused. Every other legacy event behaves exactly as before
 
 Decisions recorded here:
-  The admission key is the reservation's action reference (F7 `Ref`). The chain and the
-  verifier that are checked come from the association the reserve recorded, never from
-  the request, so a request cannot rebind an admission and there is no conflict case.
+  The admission key is the reservation's action reference (F7 `Ref`). The chain that is
+  checked comes from the association the reserve recorded, never from the request, so a
+  request cannot rebind an admission and there is no conflict case. The recorded
+  verifier is kept through provenance. No verifier is consulted at admission.
   The action is bound at reservation, because F7 keys the reservation by its action
   reference.
   `admit` takes no verification session. In the admission profile, the atomic read at
