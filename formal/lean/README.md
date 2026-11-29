@@ -132,6 +132,10 @@ chain, verifier and position recorded for the reserve that charged the budget.
 - The ledger after any trace equals the F7 chain run of the operations that trace passed
   to F7 (`ledger_refinement`), so the accounting invariant, the cumulative ceilings and
   `ChainInv` hold after every prefix of every trace (`temporal_ledger_sound`).
+- Gate refusals report the SDK's reasons in its order: unverified, context mismatch,
+  stale. An observation or completion for a session that never began yields a session
+  that can never complete valid. The idealized atomic verifier, which reads every status
+  at completion, is recorded beside the sequential one for the F8b comparison.
 - A completed session never changes again (`run_completed_terminal`): its chain,
   verifier, completion time and outcome, and so the handle it registered, stay fixed.
   The store only grows across any trace (`run_store_grows`).
@@ -143,7 +147,8 @@ closes the gap between an observation and dispatch), dispatch authority validity
 the correspondence with the SDKs. Those are F8b to F8d. The model assumes an
 authenticated registry, so signatures, record id hashing, root trust and historical key
 authority are not modeled, and whether a stored revocation record verifies is fixed for
-the whole trace. Dispatch admission is a rule for the caller. The SDK does not enforce it. The maximum
+the whole trace. The SDK stores keep the caller's record object and verify it again on
+every query, so this is an assumption about the SDK, not something it enforces. Dispatch admission is a rule for the caller. The SDK does not enforce it. The maximum
 handle age and session age are part of the enforcing configuration, not of any event, so
 in the model a requester cannot disable or raise them. Dispatch authority validity (F8c)
 will establish authority as observed during the dispatch session, not authority at the
