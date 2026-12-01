@@ -203,8 +203,16 @@ bytes and rejects duplicate keys and a non-object top level.
 # Migration from v1.x to v2.0
 
 v2.0 separates the Agent Passport protocol (public SDK) from the reference
-gateway implementation (private product). This enables Linux Foundation
-stewardship of the protocol while preserving commercial gateway work.
+gateway implementation.
+
+> **Correction (December 2026).** Earlier versions of this guide said that
+> moved code lives in an `@aeoess/gateway` package. That package is not
+> available through the public npm registry. The moved code is source in the
+> gateway repository (github.com/agent-passport-system/agent-passport-gateway), which is not
+> published to npm. The gateway repository, the hosted gateway service and
+> this SDK are separate things, and the SDK is the supported package. Where this
+> guide shows an "After" import, it points at that source, not at a package
+> you can install.
 
 ## TL;DR for most consumers
 
@@ -216,7 +224,7 @@ Upgrade to v2.0 and keep using the same API.
 
 What moved is the stateful, product-side half of the system: long-running
 registries, analytics, workflow state machines, and compliance automation.
-Those live in `@aeoess/gateway` now.
+Those live in the gateway repository now (source only, not published to npm).
 
 ## What stayed in the SDK (preserved signatures)
 
@@ -229,7 +237,7 @@ Those live in `@aeoess/gateway` now.
 Note: `verifyDelegation` is now a pure signature + expiry + notBefore check.
 Revocation status is drawn exclusively from `opts.cachedRevocationState`.
 Without a cached state, `revoked=false`. Cascade semantics require a
-`DelegationStore` from `@aeoess/gateway`.
+`DelegationStore` from the gateway repository (source only, not published to npm).
 
 ### Crypto & identity
 - All Ed25519 / did:key / did:web / SPIFFE primitives
@@ -436,7 +444,7 @@ own signature alone. Branch on those rather than string-matching the warning.
 The relying-party gate and `verifySocialContract` both do, and neither will
 admit on that basis without an explicit posture from its own caller.
 
-## What moved to @aeoess/gateway
+## What moved out of the SDK
 
 ### Data lifecycle (commit 4b710c4)
 
@@ -452,7 +460,8 @@ Reason: stateful per-agent context binding; product intelligence.
 import { createAgentContext, AgentContext } from 'agent-passport-system'
 
 // After (v2.0)
-import { createAgentContext, AgentContext } from '@aeoess/gateway'
+// No npm package. { createAgentContext, AgentContext } is source in the gateway
+// repository (github.com/agent-passport-system/agent-passport-gateway), not published to npm.
 ```
 
 #### `DataEnforcementGate`
@@ -464,7 +473,8 @@ Reason: stateful receipt/access ledger; gateway enforcement surface.
 import { DataEnforcementGate } from 'agent-passport-system'
 
 // After
-import { DataEnforcementGate } from '@aeoess/gateway'
+// No npm package. { DataEnforcementGate } is source in the gateway
+// repository (github.com/agent-passport-system/agent-passport-gateway), not published to npm.
 ```
 
 SDK retains `DataAccessRequest`, `DataAccessDecision`,
@@ -480,7 +490,8 @@ Reason: terms-of-access state machine + acceptance ledger.
 import { DataGateway } from 'agent-passport-system'
 
 // After
-import { DataGateway } from '@aeoess/gateway'
+// No npm package. { DataGateway } is source in the gateway
+// repository (github.com/agent-passport-system/agent-passport-gateway), not published to npm.
 ```
 
 #### `ContributionLedger` / `createContributionLedger` / `recordContribution` / `queryContributions` / `getSourceMetrics` / `getAgentDataFootprint`
@@ -494,7 +505,8 @@ ledger and analytics move.
 import { createContributionLedger, recordContribution } from 'agent-passport-system'
 
 // After
-import { createContributionLedger, recordContribution } from '@aeoess/gateway'
+// No npm package. { createContributionLedger, recordContribution } is source in the gateway
+// repository (github.com/agent-passport-system/agent-passport-gateway), not published to npm.
 ```
 
 #### `SettlementGenerator` / `generateSettlement` / `verifySettlement` / `generateDataComplianceReport`
@@ -506,7 +518,8 @@ Reason: settlement computation and compliance reports are product intelligence.
 import { generateSettlement } from 'agent-passport-system'
 
 // After
-import { generateSettlement } from '@aeoess/gateway'
+// No npm package. { generateSettlement } is source in the gateway
+// repository (github.com/agent-passport-system/agent-passport-gateway), not published to npm.
 ```
 
 #### `IntentNetwork` / `createIntentNetwork` / `createIntentCard` / `verifyIntentCard` / `publishCard` / `removeCard` / `computeRelevance` / `searchMatches` / `requestIntro` / `respondToIntro` / `getDigest`
@@ -518,7 +531,8 @@ Reason: cross-tenant discovery and matching is commercial surface.
 import { createIntentNetwork, searchMatches } from 'agent-passport-system'
 
 // After
-import { createIntentNetwork, searchMatches } from '@aeoess/gateway'
+// No npm package. { createIntentNetwork, searchMatches } is source in the gateway
+// repository (github.com/agent-passport-system/agent-passport-gateway), not published to npm.
 ```
 
 #### EU AI Act mapping: `classifyRisk`, `mapArticles`, `generateTransparencyDisclosure`, `generateComplianceProfile`, `identifyGaps`, `generateComplianceReport`
@@ -530,7 +544,8 @@ Reason: compliance automation is gateway product, not protocol.
 import { classifyRisk, generateComplianceReport } from 'agent-passport-system'
 
 // After
-import { classifyRisk, generateComplianceReport } from '@aeoess/gateway'
+// No npm package. { classifyRisk, generateComplianceReport } is source in the gateway
+// repository (github.com/agent-passport-system/agent-passport-gateway), not published to npm.
 ```
 
 #### Training attribution — `createTrainingAttribution`, `createTrainingLedger`, `recordTrainingAttribution`, `getModelDataSources`, `createDerivation`, `createDerivationStore`, `recordDerivation`, `resolveAttributionChain`
@@ -540,7 +555,8 @@ import { classifyRisk, generateComplianceReport } from '@aeoess/gateway'
 import { recordTrainingAttribution } from 'agent-passport-system'
 
 // After
-import { recordTrainingAttribution } from '@aeoess/gateway'
+// No npm package. { recordTrainingAttribution } is source in the gateway
+// repository (github.com/agent-passport-system/agent-passport-gateway), not published to npm.
 ```
 
 #### Integration bridges — `commerceWithIntent`, `commerceReceiptToActionReceipt`, `validateCommerceDelegation`, `coordinationToAgora`, `postTaskCreated`, `postReviewCompleted`, `postTaskCompleted`
@@ -552,21 +568,28 @@ Reason: cross-module product orchestration.
 import { commerceWithIntent } from 'agent-passport-system'
 
 // After
-import { commerceWithIntent } from '@aeoess/gateway'
+// No npm package. { commerceWithIntent } is source in the gateway
+// repository (github.com/agent-passport-system/agent-passport-gateway), not published to npm.
 ```
 
 ### ProxyGateway (commit af6c02d)
 
-The 105 KB runtime `ProxyGateway` implementation moved to
-`@aeoess/gateway`. SDK keeps the interface contract in
+The 105 KB runtime `ProxyGateway` implementation left the SDK in 2.0.0. No
+npm package replaces it. Its source is in the gateway repository, which is
+not published to npm. The SDK keeps the interface contract in
 `src/types/gateway.ts`.
+
+Do not rely on the legacy `ProxyGateway` escrow methods (`createGatewayEscrow`,
+`fulfillEscrow`, `expireEscrow`) to enforce cumulative spend limits. See
+[GHSA-6c8h-r3q3-c4vp](https://github.com/agent-passport-system/agent-passport-system/security/advisories/GHSA-6c8h-r3q3-c4vp).
 
 ```ts
 // Before
 import { ProxyGateway, createProxyGateway } from 'agent-passport-system'
 
 // After
-import { ProxyGateway, createProxyGateway } from '@aeoess/gateway'
+// No npm package. { ProxyGateway, createProxyGateway } is source in the gateway
+// repository (github.com/agent-passport-system/agent-passport-gateway), not published to npm.
 ```
 
 ### Governance hook + gateway reporter (commit a731f34)
@@ -580,7 +603,8 @@ existing `onReceipt`/`onDenied` callbacks.
 import { GovernanceHook, reportReceipt } from 'agent-passport-system'
 
 // After
-import { GovernanceHook, reportReceipt } from '@aeoess/gateway'
+// No npm package. { GovernanceHook, reportReceipt } is source in the gateway
+// repository (github.com/agent-passport-system/agent-passport-gateway), not published to npm.
 ```
 
 ### 18 v2 behavioral analytics modules (commit e0c009a)
@@ -597,7 +621,7 @@ Moved: `approval-fatigue`, `emergence`, `governance-drift`,
 import { trackApprovalFatigue } from 'agent-passport-system'
 
 // After
-import { trackApprovalFatigue } from '@aeoess/gateway'
+// Removed from the SDK. A replacement implementation has not been verified.
 ```
 
 ### Reputation analytics (commit 16ff1e1)
@@ -616,7 +640,8 @@ Merkle primitives stayed. Moved: `computeAttribution`,
 import { computeAttribution } from 'agent-passport-system'
 
 // After
-import { computeAttribution } from '@aeoess/gateway'
+// No npm package. { computeAttribution } is source in the gateway
+// repository (github.com/agent-passport-system/agent-passport-gateway), not published to npm.
 ```
 
 ### Delegation store (commit d6d2ab7)
@@ -632,7 +657,8 @@ import { revokeDelegation, getReceipts, getDescendants } from 'agent-passport-sy
 // revocation registry was module-scope
 
 // After
-import { DelegationStore } from '@aeoess/gateway'
+// No npm package. { DelegationStore } is source in the gateway
+// repository (github.com/agent-passport-system/agent-passport-gateway), not published to npm.
 const store = new DelegationStore()
 store.revokeDelegation(...)
 store.getReceipts(...)
@@ -696,7 +722,8 @@ Per-file: primitives stay, stateful parts move.
 ## Deprecation stubs
 
 The SDK still exports the names of moved functions and classes. They throw
-at runtime with a clear message pointing at `@aeoess/gateway`. This gives
+at runtime with a message that names `@aeoess/gateway`. That package is not
+available through the public npm registry. Read it as the gateway repository. This gives
 you compile-time visibility (imports still type-check) and a loud,
 unmistakable error at the call site if you try to invoke one without
 migrating.
@@ -707,6 +734,7 @@ Example:
 import { ProxyGateway } from 'agent-passport-system'
 const g = new ProxyGateway({})
 // throws: "ProxyGateway class moved to @aeoess/gateway. See MIGRATION.md"
+// (the message names a package that is not on the public npm registry)
 ```
 
 Plan to migrate your imports before v2.1, when the stubs are removed.
@@ -717,10 +745,12 @@ Plan to migrate your imports before v2.1, when the stubs are removed.
 - **48–72h partner test window**: AgentID, MolTrust, Microsoft AGT, Google
   ADK adapter path, InsumerAPI, Kanoniv.
 - **v2.0.0 final**: Promoted to `latest` tag if the window stays clean.
-- **v1.46.x**: Remains on `legacy-v1` tag for 6 months. Pin there if you
-  cannot migrate yet.
-- **v2.1**: Deprecation stubs removed. Import from `@aeoess/gateway` before
-  this release.
+- **v1.46.x**: Was kept on the `legacy-v1` tag. Versions 1.27.0 through
+  1.46.0 are affected by published security advisories, including
+  [GHSA-6c8h-r3q3-c4vp](https://github.com/agent-passport-system/agent-passport-system/security/advisories/GHSA-6c8h-r3q3-c4vp), and are deprecated. The `legacy-v1` tag will be removed
+  on December 31, 2026. Do not pin to it. Upgrade to a supported release.
+- **v2.1**: Deprecation stubs removed. Move off the removed APIs before this
+  release.
 
 ## Appendix: Full stub manifest
 
@@ -733,7 +763,7 @@ Stubs are grouped by file. Root-reachable stubs are re-exported from
 type-checks but throws at call time. Subpath-only stubs require
 `import { X } from 'agent-passport-system/<subpath>'`; importing them via
 the root fails at compile time, which is the intended signal that your
-integration needs to move to `@aeoess/gateway`.
+integration needs to move off the removed API.
 
 ### Adapters (src/adapters/)
 
@@ -745,8 +775,8 @@ integration needs to move to `@aeoess/gateway`.
 
 Note: the factory functions `createCrewAIGovernance`,
 `createADKGovernancePlugin`, `createLangChainGovernanceHandler`, and
-`createA2AGovernance` are **removed entirely** (no stub). Import them
-from `@aeoess/gateway` or rebuild using the primitive mappers in
+`createA2AGovernance` are **removed entirely** (no stub). A replacement
+implementation has not been verified. Rebuild using the primitive mappers in
 `src/adapters/{crewai,adk,langchain,a2a}.ts` plus `onReceipt`/`onDenied`
 callbacks.
 
