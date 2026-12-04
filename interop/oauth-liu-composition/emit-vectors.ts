@@ -9,6 +9,12 @@
 // permit and denial, SignedRevocationObservation for the observation. Keys are
 // fixed test keys derived from published seeds; DIDs and agent ids are
 // synthetic throughout.
+//
+// Historical. This is the program that produced the frozen records in vectors/,
+// kept as their provenance. The current SDK refuses its four-member decision
+// output (valid_until has been required since 4.3.0), so running it now stops at
+// v1-permit before writing anything. test.ts does not run it. See README.md
+// "Verify through the SDK".
 
 import { createHash, createPrivateKey, createPublicKey } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
