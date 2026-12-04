@@ -1,0 +1,3 @@
+# The frozen Liu composition vectors are pinned by SHA-256 in
+# interop/oauth-liu-composition/test.ts. Never convert their line endings.
+interop/oauth-liu-composition/vectors/** -text

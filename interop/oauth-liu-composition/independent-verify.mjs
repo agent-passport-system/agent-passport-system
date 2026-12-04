@@ -24,10 +24,14 @@
 import { createHash, verify as cryptoVerify, createPublicKey } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const load = (...p) => JSON.parse(readFileSync(join(HERE, ...p), 'utf8'))
+// Optional first argument: a directory holding a vectors/ tree in the same
+// layout. Defaults to this directory, so `node independent-verify.mjs` checks the
+// committed vectors. test.ts passes a temporary copy to run the tamper cases.
+const ROOT = process.argv[2] ? resolve(process.argv[2]) : HERE
+const load = (...p) => JSON.parse(readFileSync(join(ROOT, ...p), 'utf8'))
 
 // Minimal RFC 8785 JCS: sorted keys by UTF-16 code units, JSON.stringify
 // number/string semantics. Rejects non-finite numbers and undefined.

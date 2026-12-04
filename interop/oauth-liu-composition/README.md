@@ -93,23 +93,37 @@ their `liu-chain:` delegation reference form.
 From the repo root:
 
     npm ci
-    npx tsx interop/oauth-liu-composition/verify-vectors.ts
     npx tsx --test interop/oauth-liu-composition/test.ts
 
-The suite re-emits the vectors and checks byte stability, then runs tamper
-cases on in-memory copies.
+The suite is part of `npm test`. It checks that `vectors/` holds exactly
+the committed files and pins each one by SHA-256, runs
+`independent-verify.mjs` over them, and runs tamper cases through
+`independent-verify.mjs` and through the SDK verify path for the
+observation. It does not run `emit-vectors.ts`. The suite does not modify
+the committed vectors. Tamper cases run on temporary copies that are removed
+after verification, or on in-memory clones. `.gitattributes` marks the
+vector files `-text`, so no checkout converts their line endings.
 
-Fixture compatibility, 2026-10-23: both commands fail on the current main,
-because these frozen vectors predate two requirements the validators now
-enforce. `verify-vectors.ts` rejects v1-permit and v2-denial with
-`ReceiptV1: delegation_ref`: the `sha256:<64 hex>` form has been required
-since e78aaa3 (2026-09-19) and these vectors carry `liu-chain:sha256:…`.
-`emit-vectors.ts` stops with `CoreDecisionOutputV1: missing field valid_until`
-for the reason given above. Passing the checks in `independent-verify.mjs`
-establishes the historical digests and signatures, not validity under the
-current receipt profile. The committed vectors are unchanged, and a revision
-that satisfies the current validators will be a new set of files with new
-digests, beside these.
+These vectors predate two requirements the current validators enforce.
+`valid_until` has been required in `CoreDecisionOutputV1` since 4.3.0, and
+`delegation_ref` has been required in the `sha256:<64 hex>` form since 7.0.0
+(e78aaa3, 2026-09-19), while these records carry `liu-chain:sha256:…`. The
+suite asserts both refusals. `verifyReceiptV1` rejects v1-permit and
+v2-denial with `ReceiptV1: delegation_ref`, and the four-member decision
+output is rejected with `CoreDecisionOutputV1: missing field valid_until`.
+A validator change that starts accepting the historical form fails the
+suite. Run directly, `verify-vectors.ts` reports the delegation_ref refusal
+for v1-permit and v2-denial and exits 1, and `emit-vectors.ts` stops at the
+valid_until refusal before writing any file.
+
+`independent-verify.mjs` recomputes the historical digests and signatures
+without importing APS SDK code. Passing it establishes consistency with the
+historical construction and the fixture keys. It does not establish validity
+under the current receipt profile or the trustworthiness of the original
+authorization decision, and because the verifier was written in this project,
+its result is not an external reproduction. The v3 observation still
+verifies through the SDK. A revision that satisfies the current validators
+will be a new set of files with new digests, beside these.
 
 ## Boundaries
 

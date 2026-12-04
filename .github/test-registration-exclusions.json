@@ -33,11 +33,5 @@
     "reason": "package tests are not yet in CI. Needs the native binding build.",
     "owner": "aeoess",
     "task": "https://github.com/agent-passport-system/agent-passport-system/issues/300"
-  },
-  "interop/oauth-liu-composition/test.ts": {
-    "kind": "temporary",
-    "reason": "FAILS at current main (committed vectors no longer verify, ReceiptV1: delegation_ref, and the emit step in before() fails). Was never run by CI. Regenerate the vectors, then add it to npm test.",
-    "owner": "aeoess",
-    "task": "https://github.com/agent-passport-system/agent-passport-system/issues/301"
   }
 }
