@@ -238,7 +238,17 @@ export class NanoPaymentRail implements PaymentRail {
       }
     }
 
-    const verified = confirmed && amountMatches
+    // block_info answers for any block on the ledger, so a confirmed send
+    // of the right amount to another account would otherwise verify.
+    // Only a block whose destination is this rail's receiving address
+    // pays this rail. A receive, change or epoch block carries no such
+    // destination and fails here too.
+    const receiver = info.contents?.link_as_account
+    const receiverMatches =
+      receiver !== undefined &&
+      _accountKey(receiver) === _accountKey(this.config.receivingAddress)
+
+    const verified = confirmed && amountMatches && receiverMatches
 
     let timestamp: string | undefined
     if (info.local_timestamp !== undefined) {
@@ -252,8 +262,11 @@ export class NanoPaymentRail implements PaymentRail {
       verified,
       amount_base_units: amountRaw,
       sender: info.block_account,
-      receiver: info.contents?.link_as_account,
+      receiver,
       timestamp,
+      ...(receiverMatches
+        ? {}
+        : { error: 'block does not pay the receiving address' }),
     }
   }
 
@@ -265,6 +278,12 @@ export class NanoPaymentRail implements PaymentRail {
   isWalletRevoked(walletId: string): boolean {
     return this.revokedWallets.has(walletId)
   }
+}
+
+/** An account with its xrb_ / nano_ prefix removed, so both spellings
+ *  of the same account compare equal. */
+function _accountKey(address: string): string {
+  return address.replace(/^(?:nano|xrb)_/, '')
 }
 
 function _stripExpected(c: CachedInvoice): PaymentInvoice {

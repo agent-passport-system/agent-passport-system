@@ -172,7 +172,7 @@ describe('NanoPaymentRail — verifyTransaction', () => {
       confirmed: 'true',
       amount: '1000000000000000000000000000',
       block_account: 'nano_3sender',
-      contents: { link_as_account: 'nano_3receiver' },
+      contents: { link_as_account: ADDR },
       local_timestamp: '1745000000',
     })
     const rail = createNanoRail({
@@ -186,8 +186,66 @@ describe('NanoPaymentRail — verifyTransaction', () => {
     )
     assert.equal(result.verified, true)
     assert.equal(result.sender, 'nano_3sender')
-    assert.equal(result.receiver, 'nano_3receiver')
+    assert.equal(result.receiver, ADDR)
     assert.ok(result.timestamp !== undefined)
+  })
+
+  it('returns verified=false when the block pays a different account', async () => {
+    // A confirmed send of the right amount to another account (the
+    // payer's own, say) is not a payment to this rail.
+    const fetchBlockInfo: FetchBlockInfo = async () => ({
+      confirmed: 'true',
+      amount: '1000000000000000000000000000',
+      block_account: 'nano_3sender',
+      contents: { link_as_account: 'nano_3receiver' },
+    })
+    const rail = createNanoRail({
+      receivingAddress: ADDR,
+      fetchHistory: noopHistory,
+      fetchBlockInfo,
+    })
+    const result = await rail.verifyTransaction(
+      'block-hash-abc',
+      '1000000000000000000000000000',
+    )
+    assert.equal(result.verified, false)
+    assert.equal(result.receiver, 'nano_3receiver')
+    assert.match(result.error ?? '', /receiving address/)
+  })
+
+  it('returns verified=false when block_info carries no destination', async () => {
+    const fetchBlockInfo: FetchBlockInfo = async () => ({
+      confirmed: 'true',
+      amount: '1000000000000000000000000000',
+    })
+    const rail = createNanoRail({
+      receivingAddress: ADDR,
+      fetchHistory: noopHistory,
+      fetchBlockInfo,
+    })
+    const result = await rail.verifyTransaction(
+      'block-hash',
+      '1000000000000000000000000000',
+    )
+    assert.equal(result.verified, false)
+  })
+
+  it('accepts the xrb_ spelling of the receiving address', async () => {
+    const fetchBlockInfo: FetchBlockInfo = async () => ({
+      confirmed: 'true',
+      amount: '1000000000000000000000000000',
+      contents: { link_as_account: ADDR.replace(/^nano_/, 'xrb_') },
+    })
+    const rail = createNanoRail({
+      receivingAddress: ADDR,
+      fetchHistory: noopHistory,
+      fetchBlockInfo,
+    })
+    const result = await rail.verifyTransaction(
+      'block-hash',
+      '1000000000000000000000000000',
+    )
+    assert.equal(result.verified, true)
   })
 
   it('returns verified=false when block is unconfirmed', async () => {
