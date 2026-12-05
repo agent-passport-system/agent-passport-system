@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- The Nano reference rail's `verifyTransaction` now requires the block's destination (`contents.link_as_account`) to be the configured receiving address, comparing the `nano_` and `xrb_` spellings as one account. Before, a confirmed send of the expected amount to any other account verified, as did a block that names no destination. Such a block now returns `verified: false` with an error; `receiver` still reports what the block names.
+- The Nano reference rail's `verifyTransaction` now requires the block's destination (`contents.link_as_account`) to be the configured receiving address, comparing the `nano_` and `xrb_` spellings as one account. Before, a confirmed send of the expected amount to any other account verified, as did a block that names no destination. The block must also be a send (`subtype: 'send'`), and a destination that is missing, not a string or not shaped as a `nano_`/`xrb_` address fails without throwing. Such a block now returns `verified: false` with an error; `receiver` still reports what the block names when it is a string.
 
 ### Tests
 

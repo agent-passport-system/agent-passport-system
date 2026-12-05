@@ -88,6 +88,9 @@ export interface NanoBlockInfo {
   /** Raw amount as string. */
   amount?: string
   block_account?: string
+  /** State block subtype from `block_info` with `json_block`:
+   *  'send' | 'receive' | 'open' | 'change' | 'epoch'. */
+  subtype?: string
   contents?: { link_as_account?: string }
   local_timestamp?: string
 }
@@ -240,15 +243,28 @@ export class NanoPaymentRail implements PaymentRail {
 
     // block_info answers for any block on the ledger, so a confirmed send
     // of the right amount to another account would otherwise verify.
-    // Only a block whose destination is this rail's receiving address
-    // pays this rail. A receive, change or epoch block carries no such
-    // destination and fails here too.
-    const receiver = info.contents?.link_as_account
+    // Only a send block whose destination is this rail's receiving
+    // address pays this rail. A receive, open, change or epoch block
+    // fails, as does a destination that is not a Nano address.
+    const isSend = info.subtype === 'send'
+    const link = info.contents?.link_as_account
+    const receiver = typeof link === 'string' ? link : undefined
+    const receiverWellFormed =
+      receiver !== undefined && _isNanoAddress(receiver)
     const receiverMatches =
-      receiver !== undefined &&
+      receiverWellFormed &&
       _accountKey(receiver) === _accountKey(this.config.receivingAddress)
 
-    const verified = confirmed && amountMatches && receiverMatches
+    let error: string | undefined
+    if (!isSend) {
+      error = `block is not a send (subtype: ${String(info.subtype ?? 'none')})`
+    } else if (!receiverWellFormed) {
+      error = 'block destination is not a valid Nano address'
+    } else if (!receiverMatches) {
+      error = 'block does not pay the receiving address'
+    }
+
+    const verified = confirmed && amountMatches && error === undefined
 
     let timestamp: string | undefined
     if (info.local_timestamp !== undefined) {
@@ -264,9 +280,7 @@ export class NanoPaymentRail implements PaymentRail {
       sender: info.block_account,
       receiver,
       timestamp,
-      ...(receiverMatches
-        ? {}
-        : { error: 'block does not pay the receiving address' }),
+      ...(error === undefined ? {} : { error }),
     }
   }
 
@@ -284,6 +298,13 @@ export class NanoPaymentRail implements PaymentRail {
  *  of the same account compare equal. */
 function _accountKey(address: string): string {
   return address.replace(/^(?:nano|xrb)_/, '')
+}
+
+/** Shape check: nano_ or xrb_ followed by 60 characters of Nano's
+ *  base32 alphabet (52 for the public key, 8 for the checksum). The
+ *  checksum itself is not verified. */
+function _isNanoAddress(address: string): boolean {
+  return /^(?:nano|xrb)_[13][13456789abcdefghijkmnopqrstuwxyz]{59}$/.test(address)
 }
 
 function _stripExpected(c: CachedInvoice): PaymentInvoice {
