@@ -9,8 +9,20 @@ Lean 4.14.0, no Mathlib. Build from this directory:
 
     lake build
 
-Every theorem ends with `#print axioms`. CI fails on `sorry` or on any axiom other
-than `propext`, `Quot.sound` and `Classical.choice`.
+Most theorems end with `#print axioms`, but those commands are not the CI inventory. The
+`lean` workflow runs `audit/check.sh`, which builds from scratch, lists every declaration
+of every `APSFormal` module from the compiled environment, reports the axioms each one
+depends on, and fails on an unfinished proof, a declared axiom, `unsafe`, `partial`,
+`implemented_by` or `extern` constructs, `native_decide`, any dependency outside `propext`,
+`Quot.sound` and `Classical.choice`, a module the root file does not import, or an
+expected theorem or witness in `audit/expected-inventory.txt` that is missing or could not
+be checked. See `audit/README.md` for what it does not check.
+
+Before the checker in `audit/` (revisions up to and including d182475) the workflow did
+not enforce all of this: its first two checks were written `! grep` and could not fail the
+step, so only the final axiom whitelist over the `#print axioms` lines in the build log
+could fail it, and a theorem with no `#print axioms` line was not inspected at all. Do not
+read that earlier workflow as having enforced the list above.
 
 ## What is modelled
 
