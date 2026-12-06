@@ -12,8 +12,12 @@ run_case() { # name expected_exit expected_regex mutation_function
   mkdir -p "$d"; (cd "$SRC" && tar --exclude=.lake --exclude='audit/audit-report.txt' -cf - .) | (cd "$d" && tar -xf -)
   (cd "$d" && "$mut")
   (cd "$d" && bash audit/check.sh "$d/report.txt" > "$d/stdout.txt" 2>&1); local rc=$?
-  local line; line="$(cat "$d/report.txt" "$d/stdout.txt" | grep -E "$want_re" | head -1 | cut -c1-200)"
-  if [ "$rc" -eq "$want_rc" ] && [ -n "$line" ]; then pass=$((pass+1)); echo "NEG $name PASS exit=$rc expected=$want_rc line=[$line]"
+  local line="" ok_all=1 pat one
+  while IFS= read -r pat; do   # patterns separated by ' ;; ': every one must match
+    one="$(cat "$d/report.txt" "$d/stdout.txt" | grep -E -- "$pat" | head -1 | cut -c1-160)"
+    [ -z "$one" ] && ok_all=0; line="$line$one | "
+  done < <(printf '%s\n' "$want_re" | sed 's/ ;; /\n/g')
+  if [ "$rc" -eq "$want_rc" ] && [ "$ok_all" -eq 1 ]; then pass=$((pass+1)); echo "NEG $name PASS exit=$rc expected=$want_rc line=[$line]"
   else fail=$((fail+1)); echo "NEG $name FAIL exit=$rc expected=$want_rc matched=[$line]"; fi
 }
 m_sorry()       { printf '\ntheorem neg_sorry : 1 = 2 := sorry\n' >> APSFormal/Spend.lean; }
@@ -47,6 +51,36 @@ p='APSFormal/TemporalAdmission.lean'; s=open(p,encoding='utf-8').read()
 old='(.admit 36060003 10)).1 = .refused .authority := by decide'
 assert old in s
 open(p,'w',encoding='utf-8').write(s.replace(old,'(.admit 36060003 10)).1 = .ledger (.ledger .dispatched) := by decide',1))"; }
+m_root_native() { printf '\nexample : 2 + 2 = 4 := by native_decide\n' >> APSFormal.lean; }
+m_root_axiom()  { printf '\naxiom neg_root_ax : True\n' >> APSFormal.lean; }
+m_nested_sorry(){ mkdir -p APSFormal/Sub; printf 'import APSFormal.Spend\nexample : 1 = 2 := by sorry\n' > APSFormal/Sub/Nested.lean
+                  printf 'import APSFormal.Sub.Nested\n' >> APSFormal.lean; }
+m_nested_orphan(){ mkdir -p APSFormal/Sub; printf 'import APSFormal.Spend\ntheorem neg_nested_orphan : 1 = 1 := rfl\n' > APSFormal/Sub/Orphan.lean; }
+# Omission combined with duplication: validStep_depth gets no record, validStep_le gets two, so
+# the number of success lines still equals the expected count (26).
+m_omit_dup()    { python3 -I -c "
+p='audit/Audit.lean'; s=open(p,encoding='utf-8').read()
+old='for n in expected do'
+assert s.count(old)==1
+new='for n in (expected.filter (fun x => x != \`APS.Authority.validStep_depth)) ++ [\`APS.Authority.validStep_le] do'
+open(p,'w',encoding='utf-8').write(s.replace(old,new))"; }
+# A real theorem that is not in the inventory is reported as well: unexpected identifier.
+m_unexpected()  { python3 -I -c "
+p='audit/Audit.lean'; s=open(p,encoding='utf-8').read()
+old='for n in expected do'
+new='for n in expected ++ [\`APS.Authority.chain_depth] do'
+assert s.count(old)==1
+open(p,'w',encoding='utf-8').write(s.replace(old,new))"; }
+m_bad_summary() { python3 -I -c "
+p='audit/Audit.lean'; s=open(p,encoding='utf-8').read()
+old='theorems_ok={ok} '
+assert s.count(old)==1
+open(p,'w',encoding='utf-8').write(s.replace(old,'theorems_ok={ok+1} '))"; }
+m_wit_omit_dup(){ python3 -I -c "
+p='audit/witnesses.py'; s=open(p,encoding='utf-8').read()
+old='    ok = failed = unchecked = 0\n'
+assert s.count(old)==1
+open(p,'w',encoding='utf-8').write(s.replace(old,'    wits = wits[1:] + wits[1:2]\n'+old))"; }
 
 run_case sorry_theorem        1 'FAIL build: unfinished proof'        m_sorry
 run_case sorry_in_example     1 'FAIL build: unfinished proof'        m_sorry_example
@@ -56,13 +90,21 @@ run_case forbidden_dependency 1 'FORBIDDEN-DEPENDENCY .*neg_native'   m_forbidde
 run_case native_decide_example 1 'SOURCE-FORBIDDEN .*native_decide'   m_native_example
 run_case partial_def          1 'FORBIDDEN-CONSTRUCT (opaque|partial|implemented_by)' m_partial
 run_case unsafe_def           1 'FORBIDDEN-CONSTRUCT unsafe .*neg_unsafe' m_unsafe
-run_case unimported_module    1 'SOURCE-UNIMPORTED Orphan.lean'       m_orphan
+run_case unimported_module    1 'SOURCE-UNIMPORTED APSFormal/Orphan.lean'       m_orphan
 run_case missing_theorem      2 'THEOREM APS.Authority.neg_missing UNCHECKED' m_missing_thm
 run_case dropped_inventory    2 'FAIL inventory: sha256'              m_drop_inventory
-run_case omitted_output       2 'FAIL env: 26 theorems expected, 25'  m_omit_output
+run_case omitted_output       2 'VALIDATE-FAIL env: no result for expected theorem APS.Authority.validStep_le'  m_omit_output
 run_case audit_crash          2 'FAIL env: no AUDIT-END'              m_crash_audit
 run_case witness_removed      2 'WITNESS W1-.* UNCHECKED 0 blocks'    m_witness_gone
 run_case witness_false        2 'FAIL build: lake build exited'       m_witness_false
+run_case root_native_example  1 'SOURCE-FORBIDDEN APSFormal.lean:[0-9]+: native_decide' m_root_native
+run_case root_axiom           1 'SOURCE-FORBIDDEN APSFormal.lean:[0-9]+: axiom' m_root_axiom
+run_case nested_module_sorry  1 'SOURCE-FORBIDDEN APSFormal/Sub/Nested.lean:[0-9]+: sorry' m_nested_sorry
+run_case nested_unimported    1 'SOURCE-UNIMPORTED APSFormal/Sub/Orphan.lean' m_nested_orphan
+run_case omit_and_duplicate   2 'VALIDATE-FAIL env: duplicate results for APS.Authority.validStep_le ;; VALIDATE-FAIL env: no result for expected theorem APS.Authority.validStep_depth' m_omit_dup
+run_case unexpected_result    2 'VALIDATE-FAIL env: unexpected theorem result for APS.Authority.chain_depth' m_unexpected
+run_case malformed_summary    2 'VALIDATE-FAIL env: AUDIT-END theorems_ok=' m_bad_summary
+run_case witness_omit_and_duplicate 2 'VALIDATE-FAIL witness: duplicate results for W2-T3-zero-admit-refused ;; VALIDATE-FAIL witness: no result for expected witness W1-T3-zero-legacy-dispatch' m_wit_omit_dup
 echo "NEG-SUMMARY pass=$pass fail=$fail"
 rm -rf "$TMP"
 [ "$fail" -eq 0 ]

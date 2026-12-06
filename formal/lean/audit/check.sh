@@ -3,10 +3,12 @@
 #   bash audit/check.sh [report-file]
 # Stages (all run, none short-circuits the others):
 #   1 build    fresh `lake build`; nonzero exit, `declaration uses 'sorry'`, or `sorryAx` in the log fails
-#   2 source   audit/source_scan.py: forbidden tokens outside comments, modules not imported by the root
+#   2 source   audit/source_scan.py: forbidden tokens outside comments in the root file and every model file
+#              (nested directories included), modules not reachable from the root
 #   3 env      audit/Audit.lean: every declaration listed from the compiled environment, axiom
 #              inspection for ALL of them, explicit result for each expected theorem
 #   4 witness  audit/witnesses.py: each expected `example` evaluated apart from the axiom audit
+#   5 validate audit/validate_output.py: exactly one success per expected id; no missing, duplicate, unexpected
 # Exit code: 0 only if every stage printed its end marker and reported success.
 # 1 = at least one stage CHECKED something forbidden. 2 = at least one expected item could not
 # be checked, or a stage produced no end marker. 3 = both. The report separates the two.
@@ -64,11 +66,6 @@ if ! grep -q '^AUDIT-END ' "$WORK/env.out"; then say "FAIL env: no AUDIT-END mar
 else
   [ $((env_rc & 1)) -ne 0 ] && { say "FAIL env: forbidden construct or dependency"; hit_forbidden=1; }
   [ $((env_rc & 2)) -ne 0 ] && { say "FAIL env: expected theorem could not be checked"; hit_unchecked=1; }
-  want=$(grep -cE '^theorem ' "$INV"); got=$(grep -cE '^THEOREM .* OK ' "$WORK/env.out")
-  if [ "$want" -ne "$got" ]; then say "FAIL env: $want theorems expected, $got reported OK"; hit_unchecked=1; fi
-  # Any line the checker does not recognize is a failure.
-  if grep -vE '^(INVENTORY|MODULES|DECLARATIONS|COMPILER-AUX-SKIPPED|FORBIDDEN-CONSTRUCT|FORBIDDEN-DEPENDENCY|UNCHECKED|THEOREM|AUDIT-END|AUDIT-ERROR) ' "$WORK/env.out" | grep -q .; then
-    say "FAIL env: unrecognized output"; hit_unchecked=1; fi
 fi
 
 # 4 witnesses -------------------------------------------------------------------------
@@ -79,9 +76,17 @@ if ! grep -q '^WITNESS-END ' "$WORK/wit.out"; then say "FAIL witness: no end mar
 else
   [ $((wit_rc & 1)) -ne 0 ] && { say "FAIL witness: an expected witness failed"; hit_forbidden=1; }
   [ $((wit_rc & 2)) -ne 0 ] && { say "FAIL witness: an expected witness could not be checked"; hit_unchecked=1; }
-  want=$(grep -cE '^witness ' "$INV"); got=$(grep -cE '^WITNESS .* OK ' "$WORK/wit.out")
-  if [ "$want" -ne "$got" ]; then say "FAIL witness: $want expected, $got OK"; hit_unchecked=1; fi
 fi
+
+# 5 strict validation of the env and witness output against the inventory ------------------
+# Exactly one success record per expected theorem and witness; missing, duplicated and
+# unexpected identifiers, unrecognized lines and summary fields that disagree with the counted
+# records all fail (exit bit 2: could not be checked).
+python3 -I audit/validate_output.py "$INV" "$WORK/env.out" "$WORK/wit.out" > "$WORK/val.out" 2>&1; val_rc=$?
+tee -a "$REPORT" < "$WORK/val.out" >/dev/null
+say "STAGE validate exit=$val_rc"
+if ! grep -q '^VALIDATE-END ' "$WORK/val.out"; then say "FAIL validate: no end marker"; hit_unchecked=1
+elif [ "$val_rc" -ne 0 ]; then say "FAIL validate: $(grep -c '^VALIDATE-FAIL ' "$WORK/val.out") problem(s) in env or witness output"; hit_unchecked=1; fi
 
 rc=$(( hit_forbidden | (hit_unchecked << 1) ))
 if [ "$rc" -eq 0 ]; then say "CHECK-RESULT PASS exit=0"; else

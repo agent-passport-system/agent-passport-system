@@ -14,9 +14,11 @@ Most theorems end with `#print axioms`, but those commands are not the CI invent
 of every `APSFormal` module from the compiled environment, reports the axioms each one
 depends on, and fails on an unfinished proof, a declared axiom, `unsafe`, `partial`,
 `implemented_by` or `extern` constructs, `native_decide`, any dependency outside `propext`,
-`Quot.sound` and `Classical.choice`, a module the root file does not import, or an
-expected theorem or witness in `audit/expected-inventory.txt` that is missing or could not
-be checked. See `audit/README.md` for what it does not check.
+`Quot.sound` and `Classical.choice`, a module the root file does not import (directly or
+transitively), a forbidden token in the root file `APSFormal.lean` or in any model file
+including nested directories (this covers anonymous `example`s, which the environment does
+not keep), or an expected theorem or witness in `audit/expected-inventory.txt` that has no
+result, has a duplicate result, has an unexpected extra result, or could not be checked. See `audit/README.md` for what it does not check.
 
 Before the checker in `audit/` (revisions up to and including d182475) the workflow did
 not enforce all of this: its first two checks were written `! grep` and could not fail the
