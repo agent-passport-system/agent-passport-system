@@ -1,0 +1,66 @@
+{
+  "schema": "aps-j01-fixture-manifest/0.1-draft",
+  "fixture_status": "FINAL candidate. Validity window as supplied on the command line.",
+  "test_fixture_notice": "OFFLINE TEST FIXTURE. Keys are test keys derived from the stated seed. Anyone with the seed can sign as these test identities. No live payment system.",
+  "contract_revision": "review-2026-10-23",
+  "case": "J01",
+  "run_label": "admission-2026-12-15",
+  "sdk": {
+    "package": "agent-passport-system",
+    "tag": "v8.0.1",
+    "commit": "56e7b293c6cce232eff0b2891ddf7af85bfe01e3"
+  },
+  "producer_command": "node_modules/.bin/tsx examples/interop/refund-j01/producer.ts --out <out-dir> --run-label admission-2026-12-15 --fixture-status final --issued-at 2026-12-07T23:00:00.000Z --valid-until 2026-12-18T00:00:00.000Z --key-valid-until 2026-12-21T00:00:00.000Z --seed j01-193-admission-20261215-PUBLIC-TEST-ONLY --decision-id mdec_J01_20261215",
+  "test_key_derivation": {
+    "method": "sha256(\"APS-J01-193-TEST-KEY-V1\" || 0x00 || seed || 0x00 || role), Ed25519 private seed",
+    "seed": "j01-193-admission-20261215-PUBLIC-TEST-ONLY",
+    "boundary_key_id": "j01-test-boundary-k1",
+    "worker_key_id": "j01-test-worker-k1"
+  },
+  "approval_ref": "58e5a21b8f232bc98d339f934ac71e4e81f1b010a0968adebc0dcb1dfd939423",
+  "intent_receipt_id": "fe42f512109cf0d121ec2004428c525dc4cdee9193da20bb519d692a1ddd7837",
+  "merchant_decision_id": "mdec_J01_20261215",
+  "merchant_decision_id_path": "policy_input.merchant_decision.decision_id",
+  "validity": {
+    "issued_at": "2026-12-07T23:00:00.000Z",
+    "valid_until": "2026-12-18T00:00:00.000Z",
+    "intent_issued_at": "2026-12-07T23:00:00.000Z"
+  },
+  "native_refs_informational": {
+    "action_ref": "7218161ef868ed9f7ebca51da5dfd27eaa77bb16101c1f8cbccb2677ec4ad3a6",
+    "payload_ref": "f83093ac7e7e83a2e6d4612dbbb909e9220c596a66db0d01fda83b574ec3daf7",
+    "decision_ref": "bae670a3c760c4f0d0f6db3144be455836e5fabc3c6b9a764f7f2f39b17704ba"
+  },
+  "files": [
+    {
+      "path": "inputs/aps-intent.json",
+      "sha256": "sha256:82e1b6519b86a1fc832bed5a96011c976db552c1988a2e84043c3e2328a36c11",
+      "bytes": 766
+    },
+    {
+      "path": "inputs/aps-approval.json",
+      "sha256": "sha256:e5e1e7876cb18deda78748389dd786bcb24b7a1b58033f3f894796ef3e450f08",
+      "bytes": 1098
+    },
+    {
+      "path": "inputs/aps-action.json",
+      "sha256": "sha256:aaabb37220340cee5082792770dabb5bf3accd8acfd4ca3cc214a00453b28ec3",
+      "bytes": 364
+    },
+    {
+      "path": "inputs/aps-payload.json",
+      "sha256": "sha256:4c2bc5b19b97bb0afd168b0a0f53524c9fd0a92e6d95a9c4607a9afe3e48c016",
+      "bytes": 59
+    },
+    {
+      "path": "inputs/decision-evidence.json",
+      "sha256": "sha256:91528989da274c00573377ddde484ce160f93582e09cbe0e60dd4865c11b19a8",
+      "bytes": 810
+    },
+    {
+      "path": "trust/aps-consumption.json",
+      "sha256": "sha256:2734c6c0137b59f58e5ea3815ebedecabd47cad5623640d7670f8bfcdb94dcfb",
+      "bytes": 653
+    }
+  ]
+}
