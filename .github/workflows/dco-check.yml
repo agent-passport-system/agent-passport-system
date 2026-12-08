@@ -18,32 +18,12 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          # A commit passes when it carries a Signed-off-by trailer, as before. A commit without one also passes when another
-          # commit in the same pull request, by the same author email and itself signed off by that author, carries the
-          # standard DCO remediation line naming it by full hash:
-          #   I, Name <email>, hereby add my Signed-off-by to this commit: <full sha>
-          commits=$(git rev-list --no-merges "$BASE..$HEAD")
-          bad=""
-          for c in $commits; do
-            if [ -n "$(git log -1 --format='%(trailers:key=Signed-off-by,valueonly)' "$c")" ]; then continue; fi
-            email=$(git log -1 --format='%ae' "$c")
-            ident="$(git log -1 --format='%an <%ae>' "$c")"
-            ok=""
-            for r in $commits; do
-              [ "$r" = "$c" ] && continue
-              [ "$(git log -1 --format='%ae' "$r")" = "$email" ] || continue
-              git log -1 --format='%(trailers:key=Signed-off-by,valueonly)' "$r" | grep -Fqx -- "$ident" || continue
-              if git log -1 --format='%B' "$r" | grep -Fqx -- "I, $ident, hereby add my Signed-off-by to this commit: $c"; then
-                echo "$c signed off by remediation in $r"; ok=1; break
-              fi
-            done
-            [ -n "$ok" ] || bad="$bad $c"
-          done
-          if [ -n "$bad" ]; then
-            echo "Commits missing Signed-off-by:"; for c in $bad; do echo "$c"; done
-            echo "Fix: git rebase --signoff and push again, or add a DCO remediation commit."
-            exit 1
-          fi
-          echo "All commits signed off."
+        run: bash .github/scripts/dco-check.sh
+
+  dco-selftest:
+    name: dco self-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Regression tests for the DCO check
+        run: bash .github/scripts/dco-check.test.sh
