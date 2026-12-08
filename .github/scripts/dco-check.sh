@@ -6,6 +6,8 @@
 # itself signed off by that author, carries this exact line, on a line of its own, naming it by full hash:
 #   I, Name <email>, hereby add my Signed-off-by to this commit: <full sha>
 # This is the individual remediation form of the DCO bot. Each commit needs its own line.
+# A remediation commit records a contributor's DCO attestation for an earlier commit. It does not modify that
+# commit or retroactively add a cryptographic signature to it.
 set -euo pipefail
 : "${BASE:?BASE is required}" "${HEAD:?HEAD is required}"
 commits=$(git rev-list --no-merges "$BASE..$HEAD")
