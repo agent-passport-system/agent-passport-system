@@ -657,13 +657,23 @@ describe('verifyActivation: the threshold counts distinct attestations (draft-pi
     assert.equal(result.state.reason_code, 'ACTIVATION_THRESHOLD_NOT_MET')
   })
 
-  test('a record type and a preimage cannot run together into another pair', () => {
+  test('records with different signed bytes count separately whatever their record types', () => {
     const first = signedForeign(FOREIGN, 'extra\u0000body')
     const second = signedForeign(`${FOREIGN}\u0000extra`, 'body')
     const result = runForeign([first, second], [FOREIGN, `${FOREIGN}\u0000extra`], signedBytesOf)
     assert.equal(result.rejections.length, 0)
     assert.equal(result.state.verdict, 'valid')
     assert.equal(result.state.reason_code, 'ACTIVATION_ESTABLISHED')
+  })
+
+  test('relabelling the record type of one signed record does not count it twice', () => {
+    // The caller's preimage leaves the record type out, so the type is not signed content.
+    const record = signedForeign(FOREIGN, 'one statement, signed once')
+    const relabelled = { ...record, record_type: `${FOREIGN}-relabelled` } as ActivationAttestationV0
+    const result = runForeign([record, relabelled], [FOREIGN, `${FOREIGN}-relabelled`], signedBytesOf)
+    assert.equal(result.rejections.length, 0)
+    assert.equal(result.findings.length, 2)
+    assert.equal(result.state.reason_code, 'ACTIVATION_THRESHOLD_NOT_MET')
   })
 
   test('two strings that encode to the same signed bytes are one attestation', () => {

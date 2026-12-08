@@ -194,23 +194,21 @@ type Classification =
   | { readonly ok: true; readonly finding: ActivationFindingKind; readonly identity: string }
   | { readonly ok: false; readonly reason: ActivationReasonCode }
 
-/** What makes two presented records the same attestation: the same record type and the same
- *  signed bytes. Ed25519 is deterministic, so the same signer signing the same bytes yields the
- *  same record. Counting this identity rather than each presentation is what stops one signed
- *  attestation, presented twice, from meeting a threshold of two (draft-pidlisnyi-aps-05,
- *  Section 8.3.1). The attestor is deliberately NOT part of it: two distinct attestations from
- *  one attestor are two attestations, and a model needing distinct attestors says so itself.
+/** What makes two presented records the same attestation: the same signed bytes.
+ *  draft-pidlisnyi-aps-05, Section 8.3.1: "a record with the same signed content as one already
+ *  counted is the same attestation". Counting this identity rather than each presentation is
+ *  what stops one signed attestation, presented twice, from meeting a threshold of two.
+ *
+ *  Only signed bytes enter it. A member the signature does not cover, such as the record type
+ *  under a caller's preimage that leaves it out, cannot make one signed record count twice by
+ *  being relabelled. The default preimage covers every member except attestation_id and
+ *  signature, so there the record type and the attestor are already part of these bytes.
  *
  *  `preimage` is the one the signature was just verified over, never a second call to a
- *  caller's preimage function. The preimage enters as the UTF-8 bytes the signature covers,
- *  because two strings that encode to the same bytes carry the same signed content. The pair
- *  is encoded as a JSON array, so no record type and preimage can run together into another
- *  pair's key. */
-function attestationIdentity(attestation: ActivationAttestationV0, preimage: string): string {
-  return JSON.stringify([
-    String(attestation.record_type),
-    Buffer.from(preimage, 'utf8').toString('base64'),
-  ])
+ *  caller's preimage function, and it enters as the UTF-8 bytes the signature covers, because
+ *  two strings that encode to the same bytes carry the same signed content. */
+function attestationIdentity(preimage: string): string {
+  return Buffer.from(preimage, 'utf8').toString('base64')
 }
 
 function classify(
@@ -328,7 +326,7 @@ function classify(
     return {
       ok: true,
       finding: parsed.ms <= actionMs ? 'occurred_by_action' : 'occurred_after_action',
-      identity: attestationIdentity(attestation, preimage),
+      identity: attestationIdentity(preimage),
     }
   }
 
@@ -343,7 +341,7 @@ function classify(
     return {
       ok: true,
       finding: 'not_occurred_through_action',
-      identity: attestationIdentity(attestation, preimage),
+      identity: attestationIdentity(preimage),
     }
   }
 
