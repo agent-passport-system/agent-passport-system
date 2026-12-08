@@ -114,7 +114,7 @@
   "overrides": {
     "vite": "8.1.6",
     "@jazzer.js/fuzzer": {
-      "cmake-js": "^9.0.0"
+      "cmake-js": "9.0.0"
     }
   }
 }
