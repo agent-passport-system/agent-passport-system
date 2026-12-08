@@ -12,6 +12,10 @@
 # Exit code: 0 only if every stage printed its end marker and reported success.
 # 1 = at least one stage CHECKED something forbidden. 2 = at least one expected item could not
 # be checked, or a stage produced no end marker. 3 = both. The report separates the two.
+# Every stage reports its status twice, as its exit code and as rc= on its end marker (the
+# validate stage as problems=). An exit code outside 0 to 3, a missing rc field, or the two
+# disagreeing counts as "could not be checked", so the check cannot pass on a status it did
+# not see stated both ways.
 set -u
 set -o pipefail
 REPORT="${1:-audit/audit-report.txt}"
@@ -19,6 +23,20 @@ INV=audit/expected-inventory.txt
 WORK="$(mktemp -d)"
 : > "$REPORT"
 say() { printf '%s\n' "$*" | tee -a "$REPORT"; }
+# agree STAGE EXIT_CODE OUTPUT_FILE END_MARKER: returns 0 only if the exit code is a recognized
+# bitmask (0 to 3) and equals the rc= field of the stage's end marker. Otherwise it reports why
+# and marks the run as not checked.
+agree() {
+  local st="$1" code="$2" f="$3" mk="$4" mrc
+  case "$code" in
+    0|1|2|3) ;;
+    *) say "FAIL $st: unrecognized exit code $code"; hit_unchecked=1; return 1 ;;
+  esac
+  mrc="$(grep "^$mk " "$f" | tail -1 | grep -oE '(^| )rc=[0-9]+' | tail -1 | cut -d= -f2)"
+  if [ -z "$mrc" ]; then say "FAIL $st: $mk has no rc field"; hit_unchecked=1; return 1; fi
+  if [ "$mrc" != "$code" ]; then say "FAIL $st: exit $code disagrees with $mk rc=$mrc"; hit_unchecked=1; return 1; fi
+  return 0
+}
 hit_forbidden=0
 hit_unchecked=0
 
@@ -53,7 +71,7 @@ python3 -I audit/source_scan.py . > "$WORK/source.out" 2>&1; src_rc=$?
 tee -a "$REPORT" < "$WORK/source.out" | tail -20 >/dev/null
 say "STAGE source exit=$src_rc"
 if ! grep -q '^SOURCE-SCAN-END ' "$WORK/source.out"; then say "FAIL source: no end marker"; hit_unchecked=1
-else
+elif agree source "$src_rc" "$WORK/source.out" SOURCE-SCAN-END; then
   [ $((src_rc & 1)) -ne 0 ] && { say "FAIL source: forbidden construct in source"; hit_forbidden=1; }
   [ $((src_rc & 2)) -ne 0 ] && { say "FAIL source: could not read a module"; hit_unchecked=1; }
 fi
@@ -63,7 +81,7 @@ lake env lean --run audit/Audit.lean "$INV" > "$WORK/env.out" 2>&1; env_rc=$?
 tee -a "$REPORT" < "$WORK/env.out" >/dev/null
 say "STAGE env exit=$env_rc"
 if ! grep -q '^AUDIT-END ' "$WORK/env.out"; then say "FAIL env: no AUDIT-END marker (crash or unrecognized output)"; hit_unchecked=1
-else
+elif agree env "$env_rc" "$WORK/env.out" AUDIT-END; then
   [ $((env_rc & 1)) -ne 0 ] && { say "FAIL env: forbidden construct or dependency"; hit_forbidden=1; }
   [ $((env_rc & 2)) -ne 0 ] && { say "FAIL env: expected theorem could not be checked"; hit_unchecked=1; }
 fi
@@ -73,7 +91,7 @@ python3 -I audit/witnesses.py . "$INV" "$WORK/w" > "$WORK/wit.out" 2>&1; wit_rc=
 tee -a "$REPORT" < "$WORK/wit.out" >/dev/null
 say "STAGE witness exit=$wit_rc"
 if ! grep -q '^WITNESS-END ' "$WORK/wit.out"; then say "FAIL witness: no end marker"; hit_unchecked=1
-else
+elif agree witness "$wit_rc" "$WORK/wit.out" WITNESS-END; then
   [ $((wit_rc & 1)) -ne 0 ] && { say "FAIL witness: an expected witness failed"; hit_forbidden=1; }
   [ $((wit_rc & 2)) -ne 0 ] && { say "FAIL witness: an expected witness could not be checked"; hit_unchecked=1; }
 fi
@@ -85,8 +103,11 @@ fi
 python3 -I audit/validate_output.py "$INV" "$WORK/env.out" "$WORK/wit.out" > "$WORK/val.out" 2>&1; val_rc=$?
 tee -a "$REPORT" < "$WORK/val.out" >/dev/null
 say "STAGE validate exit=$val_rc"
+val_problems="$(grep '^VALIDATE-END ' "$WORK/val.out" | tail -1 | grep -oE 'problems=[0-9]+' | cut -d= -f2)"
 if ! grep -q '^VALIDATE-END ' "$WORK/val.out"; then say "FAIL validate: no end marker"; hit_unchecked=1
-elif [ "$val_rc" -ne 0 ]; then say "FAIL validate: $(grep -c '^VALIDATE-FAIL ' "$WORK/val.out") problem(s) in env or witness output"; hit_unchecked=1; fi
+elif [ "$val_rc" != 0 ] && [ "$val_rc" != 2 ]; then say "FAIL validate: unrecognized exit code $val_rc"; hit_unchecked=1
+elif [ "$val_rc" = 0 ] && [ "${val_problems:-missing}" != 0 ]; then say "FAIL validate: exit 0 disagrees with VALIDATE-END problems=${val_problems:-missing}"; hit_unchecked=1
+elif [ "$val_rc" != 0 ]; then say "FAIL validate: $(grep -c '^VALIDATE-FAIL ' "$WORK/val.out") problem(s) in env or witness output"; hit_unchecked=1; fi
 
 rc=$(( hit_forbidden | (hit_unchecked << 1) ))
 if [ "$rc" -eq 0 ]; then say "CHECK-RESULT PASS exit=0"; else

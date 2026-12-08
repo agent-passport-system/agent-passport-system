@@ -81,6 +81,50 @@ p='audit/witnesses.py'; s=open(p,encoding='utf-8').read()
 old='    ok = failed = unchecked = 0\n'
 assert s.count(old)==1
 open(p,'w',encoding='utf-8').write(s.replace(old,'    wits = wits[1:] + wits[1:2]\n'+old))"; }
+# Failure handling: a stage status must be a recognized value and must be stated the same way
+# by the exit code and the end marker, and a summary must agree with its own diagnostics.
+m_env_rc_claims2(){ python3 -I -c "
+p='audit/Audit.lean'; s=open(p,encoding='utf-8').read()
+old='unchecked={unchecked} rc={rc}\"'
+assert s.count(old)==1
+open(p,'w',encoding='utf-8').write(s.replace(old,'unchecked={unchecked} rc=2\"'))"; }
+m_wit_rc_claims2(){ python3 -I -c "
+p='audit/witnesses.py'; s=open(p,encoding='utf-8').read()
+old='unchecked={unchecked} rc={rc}\")'
+assert s.count(old)==1
+open(p,'w',encoding='utf-8').write(s.replace(old,'unchecked={unchecked} rc=2\")'))"; }
+m_wit_no_rc()    { python3 -I -c "
+p='audit/witnesses.py'; s=open(p,encoding='utf-8').read()
+old=' rc={rc}\")'
+assert s.count(old)==1
+open(p,'w',encoding='utf-8').write(s.replace(old,'\")'))"; }
+m_forbidden_rc0(){ python3 -I -c "
+p='audit/Audit.lean'; s=open(p,encoding='utf-8').read()
+old='  if forbidden + dependent > 0 then rc := rc ||| 1\n'
+assert s.count(old)==1
+new='  IO.println \"FORBIDDEN-CONSTRUCT axiom injected_neg in APSFormal.Spend\"\n  forbidden := forbidden + 1\n'
+open(p,'w',encoding='utf-8').write(s.replace(old,new))"; }
+m_ok_and_flagged(){ python3 -I -c "
+p='audit/Audit.lean'; s=open(p,encoding='utf-8').read()
+old='  IO.println s!\"COMPILER-AUX-SKIPPED'
+assert s.count(old)==1
+new='  IO.println \"FORBIDDEN-DEPENDENCY APS.Ledger.ceiling in APSFormal.Ledger axioms=[sorryAx] bad=[sorryAx]\"\n  dependent := dependent + 1\n'+old
+open(p,'w',encoding='utf-8').write(s.replace(old,new))"; }
+m_wit_exit4()    { python3 -I -c "
+p='audit/witnesses.py'; s=open(p,encoding='utf-8').read()
+old='    sys.exit(main(*sys.argv[1:4]))'
+assert s.count(old)==1
+open(p,'w',encoding='utf-8').write(s.replace(old,'    main(*sys.argv[1:4]); sys.exit(4)'))"; }
+m_src_rc_claims1(){ python3 -I -c "
+p='audit/source_scan.py'; s=open(p,encoding='utf-8').read()
+old='findings={findings} rc={rc}\")'
+assert s.count(old)==1
+open(p,'w',encoding='utf-8').write(s.replace(old,'findings={findings} rc=1\")'))"; }
+m_val_exit5()    { python3 -I -c "
+p='audit/validate_output.py'; s=open(p,encoding='utf-8').read()
+old='    sys.exit(main(*sys.argv[1:4]))'
+assert s.count(old)==1
+open(p,'w',encoding='utf-8').write(s.replace(old,'    main(*sys.argv[1:4]); sys.exit(5)'))"; }
 
 run_case sorry_theorem        1 'FAIL build: unfinished proof'        m_sorry
 run_case sorry_in_example     1 'FAIL build: unfinished proof'        m_sorry_example
@@ -105,6 +149,14 @@ run_case omit_and_duplicate   2 'VALIDATE-FAIL env: duplicate results for APS.Au
 run_case unexpected_result    2 'VALIDATE-FAIL env: unexpected theorem result for APS.Authority.chain_depth' m_unexpected
 run_case malformed_summary    2 'VALIDATE-FAIL env: AUDIT-END theorems_ok=' m_bad_summary
 run_case witness_omit_and_duplicate 2 'VALIDATE-FAIL witness: duplicate results for W2-T3-zero-admit-refused ;; VALIDATE-FAIL witness: no result for expected witness W1-T3-zero-legacy-dispatch' m_wit_omit_dup
+run_case env_summary_claims_rc2   2 'FAIL env: exit 0 disagrees with AUDIT-END rc=2 ;; VALIDATE-FAIL env: AUDIT-END rc=2 but its diagnostics give rc=0' m_env_rc_claims2
+run_case witness_summary_claims_rc2 2 'FAIL witness: exit 0 disagrees with WITNESS-END rc=2 ;; VALIDATE-FAIL witness: WITNESS-END rc=2 but its records give rc=0' m_wit_rc_claims2
+run_case witness_summary_without_rc 2 'FAIL witness: WITNESS-END has no rc field ;; VALIDATE-FAIL witness: WITNESS-END lacks field rc' m_wit_no_rc
+run_case forbidden_count_with_rc0 2 'VALIDATE-FAIL env: AUDIT-END rc=0 but its diagnostics give rc=1' m_forbidden_rc0
+run_case ok_theorem_also_flagged  3 'VALIDATE-FAIL env: APS.Ledger.ceiling is reported OK and also named' m_ok_and_flagged
+run_case witness_exit_out_of_range 2 'FAIL witness: unrecognized exit code 4' m_wit_exit4
+run_case source_summary_claims_rc1 2 'FAIL source: exit 0 disagrees with SOURCE-SCAN-END rc=1' m_src_rc_claims1
+run_case validate_exit_out_of_range 2 'FAIL validate: unrecognized exit code 5' m_val_exit5
 echo "NEG-SUMMARY pass=$pass fail=$fail"
 rm -rf "$TMP"
 [ "$fail" -eq 0 ]

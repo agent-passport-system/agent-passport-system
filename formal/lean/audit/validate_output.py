@@ -3,7 +3,9 @@
 Usage: validate_output.py <inventory> <env-output> <witness-output>
 Requires, for the inventory's theorems and witnesses: exactly one record per expected
 identifier, that record a success, no duplicate, no unexpected identifier, no unrecognized
-line, and summary lines whose fields equal what was counted. Prints VALIDATE-FAIL lines and a
+line, summary lines whose fields equal what was counted, an rc field on each summary that
+equals the status its own diagnostics give, and no expected theorem reported OK while a
+forbidden or unchecked diagnostic names it. Prints VALIDATE-FAIL lines and a
 VALIDATE-END line; exit 0 clean, 2 on any problem (a missing or malformed result is a result
 that could not be checked)."""
 import re, sys, collections
@@ -57,7 +59,18 @@ def main(inv, envp, witp):
                      ("forbidden_constructs_or_theorems", forb), ("forbidden_dependency_decls", dep), ("unchecked", unch)):
             if k not in e: fail(f"env: AUDIT-END lacks field {k}")
             elif e[k] != str(v): fail(f"env: AUDIT-END {k}={e[k]} but {v} counted/expected")
+        want = (1 if forb + dep else 0) | (2 if unch else 0)
         if "rc" not in e: fail("env: AUDIT-END lacks field rc")
+        elif e["rc"] != str(want): fail(f"env: AUDIT-END rc={e['rc']} but its diagnostics give rc={want}")
+    # A theorem reported OK must not also be named by a forbidden or unchecked diagnostic.
+    flagged = set()
+    for l in E:
+        p = l.split(" ")
+        if p[0] in ("FORBIDDEN-DEPENDENCY", "UNCHECKED") and len(p) >= 2: flagged.add(p[1])
+        elif p[0] == "FORBIDDEN-CONSTRUCT" and len(p) >= 3: flagged.add(p[2])
+    for t in thms:
+        if rec.get(t) == ["OK"] and t in flagged:
+            fail(f"env: {t} is reported OK and also named by a forbidden or unchecked diagnostic")
     inv_rec = [kv(l) for l in E if l.startswith("INVENTORY ")]
     if inv_rec and inv_rec[0].get("theorems") != str(len(thms)): fail(f"env: INVENTORY theorems={inv_rec[0].get('theorems')} but inventory has {len(thms)}")
     # ---- witness output ----
@@ -84,6 +97,9 @@ def main(inv, envp, witp):
         for k, v in (("expected", len(wits)), ("ok", cnt["ok"]), ("failed", cnt["failed"]), ("unchecked", cnt["unchecked"])):
             if k not in e: fail(f"witness: WITNESS-END lacks field {k}")
             elif e[k] != str(v): fail(f"witness: WITNESS-END {k}={e[k]} but {v} counted/expected")
+        want = (1 if cnt["failed"] else 0) | (2 if cnt["unchecked"] or not wits else 0)
+        if "rc" not in e: fail("witness: WITNESS-END lacks field rc")
+        elif e["rc"] != str(want): fail(f"witness: WITNESS-END rc={e['rc']} but its records give rc={want}")
     print(f"VALIDATE-END theorems_expected={len(thms)} witnesses_expected={len(wits)} problems={len(bad)}")
     return 2 if bad else 0
 

@@ -10,7 +10,9 @@
 
 Exit code: bit 1 = something was checked and is forbidden, bit 2 = something could not be checked (missing or unrecognized output counts here), 3 = both.
 
+Each stage states its status twice, as its exit code and as `rc=` on its end marker (the validate stage as `problems=`). An exit code outside 0 to 3, a missing `rc` field, or the two disagreeing fails the check as not checked. The validator also requires each summary's `rc` to equal the status its own diagnostics give, and rejects an expected theorem reported OK while a forbidden or unchecked diagnostic names it.
+
 `expected-inventory.txt` is pinned by `expected-inventory.sha256`; changing one without the other fails.
-`negative_tests.sh` runs 23 controlled defects in isolated copies and requires the right exit code and message for each.
+`negative_tests.sh` runs 31 controlled defects in isolated copies and requires the right exit code and message for each.
 
 Not checked: that a theorem's statement says what the draft claims (the inventory lists names, not meaning); a malicious `elab`/`macro` or option that changes elaboration without using the forbidden tokens; name-disguised compiler-auxiliary declarations (an `unsafe` declaration named `x._spec_1` is exempt from the environment stage, but the source scan still catches the `unsafe` token); Lean kernel soundness.
