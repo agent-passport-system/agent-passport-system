@@ -14,16 +14,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: All commits carry Signed-off-by
+      - name: All commits carry Signed-off-by or a DCO remediation
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          bad=$(git log --no-merges --format='%H%x09%(trailers:key=Signed-off-by,valueonly)' "$BASE..$HEAD" | awk -F'\t' 'NF<2 || $2==""{print $1}')
-          if [ -n "$bad" ]; then
-            echo "Commits missing Signed-off-by:"; echo "$bad"
-            echo "Fix: git rebase --signoff and push again."
-            exit 1
-          fi
-          echo "All commits signed off."
+        run: bash .github/scripts/dco-check.sh
+
+  dco-selftest:
+    name: dco self-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Regression tests for the DCO check
+        run: bash .github/scripts/dco-check.test.sh
