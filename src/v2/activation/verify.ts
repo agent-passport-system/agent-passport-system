@@ -191,8 +191,27 @@ export function validateActivationCondition(
 }
 
 type Classification =
-  | { readonly ok: true; readonly finding: ActivationFindingKind }
+  | { readonly ok: true; readonly finding: ActivationFindingKind; readonly identity: string }
   | { readonly ok: false; readonly reason: ActivationReasonCode }
+
+/** What makes two presented records the same attestation: the same record type and the same
+ *  signed bytes. Ed25519 is deterministic, so the same signer signing the same bytes yields the
+ *  same record. Counting this identity rather than each presentation is what stops one signed
+ *  attestation, presented twice, from meeting a threshold of two (draft-pidlisnyi-aps-05,
+ *  Section 8.3.1). The attestor is deliberately NOT part of it: two distinct attestations from
+ *  one attestor are two attestations, and a model needing distinct attestors says so itself.
+ *
+ *  `preimage` is the one the signature was just verified over, never a second call to a
+ *  caller's preimage function. The preimage enters as the UTF-8 bytes the signature covers,
+ *  because two strings that encode to the same bytes carry the same signed content. The pair
+ *  is encoded as a JSON array, so no record type and preimage can run together into another
+ *  pair's key. */
+function attestationIdentity(attestation: ActivationAttestationV0, preimage: string): string {
+  return JSON.stringify([
+    String(attestation.record_type),
+    Buffer.from(preimage, 'utf8').toString('base64'),
+  ])
+}
 
 function classify(
   attestation: ActivationAttestationV0,
@@ -309,6 +328,7 @@ function classify(
     return {
       ok: true,
       finding: parsed.ms <= actionMs ? 'occurred_by_action' : 'occurred_after_action',
+      identity: attestationIdentity(attestation, preimage),
     }
   }
 
@@ -320,7 +340,11 @@ function classify(
     // A negative that stops short of the action instant says nothing about the interval
     // between where it stops and the action. That is the coverage limb, not a source problem.
     if (parsed.ms < actionMs) return { ok: false, reason: 'ATTESTATION_DOES_NOT_REACH_ACTION' }
-    return { ok: true, finding: 'not_occurred_through_action' }
+    return {
+      ok: true,
+      finding: 'not_occurred_through_action',
+      identity: attestationIdentity(attestation, preimage),
+    }
   }
 
   return { ok: false, reason: 'ATTESTATION_UNKNOWN_ASSERTION' }
@@ -353,7 +377,8 @@ function notEstablishedFor(code: ActivationReasonCode): LifecycleStateResult {
  *
  * NO RETROACTIVE ACTIVATION, KEYED ON THE CONDITION'S OWN INSTANT. A record putting the
  * condition's first occurrence after the action instant leaves that action
- * `not_yet_effective`, and the SAME record establishes the condition for any later action.
+ * `not_yet_effective`, and the SAME record counts toward the condition for any later action,
+ * subject to the threshold and conflict rules below.
  * What the rule keys on is the condition's instant, not the instant someone wrote the record:
  * learning on Thursday that a condition was met on Monday is the normal case for any model
  * built around an after-the-fact determination, and under
@@ -368,6 +393,11 @@ function notEstablishedFor(code: ActivationReasonCode): LifecycleStateResult {
  *   4. `threshold` records say occurred after  `not_yet_effective`
  *   5. some accepted, fewer than `threshold`   `not_established`, `ACTIVATION_THRESHOLD_NOT_MET`
  *   6. none accepted                           `not_established`, furthest rejection reason
+ *
+ * Every count is of DISTINCT accepted attestations. A record presented again with the same
+ * signed bytes is the same attestation and counts once, though it still appears in `findings`
+ * once per presentation, so the result keeps one entry per presented record. Counts of
+ * different finding kinds are never added together.
  *
  * Contradiction is evaluated on PRESENCE, not on counts. Two acceptable records that disagree
  * leave the verifier unable to tell which holds, and neither is discarded in favour of the
@@ -446,6 +476,7 @@ export function verifyActivation(input: ActivationVerificationInput): Activation
     not_occurred_through_action: 0,
   }
 
+  const counted = new Set<string>()
   for (const attestation of presented) {
     if (attestation === null || typeof attestation !== 'object') {
       throw new ActivationError('ATTESTATION_MALFORMED', 'an attestation is not an object')
@@ -454,7 +485,10 @@ export function verifyActivation(input: ActivationVerificationInput): Activation
     const attestor = typeof attestation.attestor === 'string' ? attestation.attestor : ''
     const outcome = classify(attestation, condition, actionMs, input)
     if (outcome.ok) {
-      counts[outcome.finding] += 1
+      if (!counted.has(outcome.identity)) {
+        counted.add(outcome.identity)
+        counts[outcome.finding] += 1
+      }
       findings.push(Object.freeze({ attestation_id: id, attestor, finding: outcome.finding }))
     } else {
       rejections.push(Object.freeze({ attestation_id: id, attestor, reason_code: outcome.reason }))
