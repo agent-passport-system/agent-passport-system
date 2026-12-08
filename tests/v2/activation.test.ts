@@ -686,4 +686,60 @@ describe('verifyActivation: the threshold counts distinct attestations (draft-pi
     assert.equal(result.rejections.length, 0)
     assert.equal(result.state.reason_code, 'ACTIVATION_THRESHOLD_NOT_MET')
   })
+
+  // A caller's preimage that leaves decision members out of the signed bytes. The module
+  // cannot authenticate those members, but the verdict must not depend on presentation order.
+  function loose(overrides: Record<string, unknown>): ActivationAttestationV0 {
+    const base = vectors.attestations.ATT_OCCURRED_ON_TIME
+    const signed = 'a statement whose bytes leave the decision members out'
+    const record: Record<string, unknown> = {
+      ...base,
+      record_type: FOREIGN,
+      fixture_signed_bytes: signed,
+      signature: sign(signed, seedKeyFor(base.verification_method)),
+      ...overrides,
+    }
+    for (const [k, v] of Object.entries(record)) if (v === undefined) delete record[k]
+    return record as unknown as ActivationAttestationV0
+  }
+  function runLoose(order: ActivationAttestationV0[]): ActivationResult {
+    return verifyActivation({
+      condition: conditionOf('COND_EVENT'),
+      delegationId: vectors.delegation_id,
+      actionInstant: vectors.clock.T_ACTION,
+      attestations: order,
+      resolveAttestorRole,
+      resolveVerificationKey,
+      acceptedAttestationRecordTypes: [FOREIGN],
+      attestationPreimage: signedBytesOf,
+    })
+  }
+
+  test('one set of signed bytes shown as both positive and negative is a conflict in either order', () => {
+    const positive = loose({})
+    const negative = loose({
+      assertion: 'condition_not_occurred_through',
+      not_occurred_through: vectors.attestations.ATT_NOT_OCCURRED_THROUGH_ACTION.not_occurred_through,
+      occurred_at: undefined,
+    })
+    for (const order of [[positive, negative], [negative, positive]]) {
+      const result = runLoose(order)
+      assert.equal(result.rejections.length, 0)
+      assert.equal(result.findings.length, 2)
+      assert.equal(result.state.reason_code, 'CONDITION_EVIDENCE_CONFLICT')
+    }
+  })
+
+  test('one set of signed bytes shown with two occurrence instants is a conflict in either order', () => {
+    const onTime = loose({})
+    const late = loose({ occurred_at: vectors.attestations.ATT_OCCURRED_AFTER_ACTION.occurred_at })
+    for (const order of [[onTime, late], [late, onTime]]) {
+      const result = runLoose(order)
+      assert.deepEqual(
+        result.findings.map(f => f.finding).sort(),
+        ['occurred_after_action', 'occurred_by_action'],
+      )
+      assert.equal(result.state.reason_code, 'CONDITION_EVIDENCE_CONFLICT')
+    }
+  })
 })

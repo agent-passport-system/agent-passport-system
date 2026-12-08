@@ -94,7 +94,16 @@ export interface ActivationVerificationInput {
    *  module does not own. Which bytes a signature covers is a property of a record type, and
    *  an SDK cannot dictate the signing convention of a record type it did not define. A caller
    *  using it must also declare `acceptedAttestationRecordTypes`, or the module has no stated
-   *  basis for accepting the record at all. */
+   *  basis for accepting the record at all.
+   *
+   *  The preimage has to cover every member the finding depends on: record_type, attestor,
+   *  verification_method, attested_at, attestor_role, condition_id, event_type, event_id,
+   *  assertion, occurred_at and not_occurred_through. A member it leaves out is not
+   *  authenticated by the signature, and whoever presents the record can change it. The module
+   *  cannot see which members a caller's preimage covers, so this is the caller's obligation.
+   *  What the module does guarantee is narrower: one set of signed bytes counts once, and if it
+   *  is presented with members that lead to different findings, the verdict is
+   *  CONDITION_EVIDENCE_CONFLICT rather than whichever presentation came first. */
   readonly attestationPreimage?: (attestation: ActivationAttestationV0) => string
   /** Which attestation record types the model accepts as evidence for this condition.
    *  Required when `attestationPreimage` is supplied. Membership is exact string equality. */
@@ -474,7 +483,11 @@ export function verifyActivation(input: ActivationVerificationInput): Activation
     not_occurred_through_action: 0,
   }
 
-  const counted = new Set<string>()
+  // Each distinct set of signed bytes, with the finding its first presentation gave. The same
+  // bytes giving a different finding later means members outside the signature changed the
+  // finding, and that is treated as a conflict, so the verdict does not depend on order.
+  const counted = new Map<string, ActivationFindingKind>()
+  let signedContentDisagrees = false
   for (const attestation of presented) {
     if (attestation === null || typeof attestation !== 'object') {
       throw new ActivationError('ATTESTATION_MALFORMED', 'an attestation is not an object')
@@ -483,9 +496,12 @@ export function verifyActivation(input: ActivationVerificationInput): Activation
     const attestor = typeof attestation.attestor === 'string' ? attestation.attestor : ''
     const outcome = classify(attestation, condition, actionMs, input)
     if (outcome.ok) {
-      if (!counted.has(outcome.identity)) {
-        counted.add(outcome.identity)
+      const first = counted.get(outcome.identity)
+      if (first === undefined) {
+        counted.set(outcome.identity, outcome.finding)
         counts[outcome.finding] += 1
+      } else if (first !== outcome.finding) {
+        signedContentDisagrees = true
       }
       findings.push(Object.freeze({ attestation_id: id, attestor, finding: outcome.finding }))
     } else {
@@ -500,7 +516,10 @@ export function verifyActivation(input: ActivationVerificationInput): Activation
     rejections: Object.freeze([...rejections]),
   }
 
-  if (counts.occurred_by_action > 0 && counts.not_occurred_through_action > 0) {
+  if (
+    signedContentDisagrees ||
+    (counts.occurred_by_action > 0 && counts.not_occurred_through_action > 0)
+  ) {
     return Object.freeze({ ...frozen, state: notEstablishedFor('CONDITION_EVIDENCE_CONFLICT') })
   }
   if (counts.occurred_by_action >= condition.threshold) {
