@@ -25,15 +25,21 @@ jobs:
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
           sh elan-init.sh -y --default-toolchain "$(cat lean-toolchain)"
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - name: Build every module
-        run: lake build 2>&1 | tee build.log
-      - name: No sorry and no extra axioms
-        run: |
-          ! grep -nE "sorryAx|declaration uses 'sorry'" build.log
-          ! grep -rnE '^\s*(axiom|unsafe|@\[implemented_by)|^\s*.*:= *by native_decide' APSFormal --include='*.lean'
-          grep -h 'depends on axioms' build.log | grep -oE '\[[^]]*\]' | tr -d '[] ' | tr ',' '\n' | sort -u > axioms.txt
-          cat axioms.txt
-          ! grep -vxE 'propext|Quot.sound|Classical.choice' axioms.txt
+      - name: Formal evidence check (fresh build, source scan, environment audit, witnesses)
+        # audit/check.sh builds from scratch and fails explicitly on an unfinished proof, a
+        # declared axiom or other forbidden construct, a forbidden axiom dependency anywhere in
+        # the model, an expected theorem or witness that is missing or unchecked, or a changed
+        # inventory. It reports into audit/audit-report.txt. See audit/README.md.
+        run: bash audit/check.sh audit/audit-report.txt
+      - name: Checker negative cases
+        run: bash audit/negative_tests.sh
+      - name: Upload the audit report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2 (same pin as external-action-ref-v1.yml)
+        with:
+          name: lean-audit-report
+          path: formal/lean/audit/audit-report.txt
+          if-no-files-found: warn
       - name: Corpus is up to date
         run: |
           lake env lean --run Vectors.lean > /tmp/lean-correspondence.json

@@ -1,0 +1,42 @@
+# Expected audit inventory for the Lean model, written BEFORE the first audit run.
+# Source of the list: ENG-05 ENGINEERING-TASK.md, Deliverable 1 step 2 (every declaration
+# draft-pidlisnyi-aps-05 Appendix E cites). Provenance: the task text, not the build output.
+# theorem <fully qualified name>   -> must exist as a theorem, must print a whitelisted axiom set
+# witness <id> <file> <anchor>...  -> one `example ... := by decide` block in <file> containing
+#                                     every anchor substring (separated by ' @@ '), evaluated apart from axioms
+# Authority.lean
+theorem APS.Authority.validStep_le
+theorem APS.Authority.validStep_depth
+theorem APS.Authority.not_validStep_self
+theorem APS.Authority.le_refl
+theorem APS.Authority.le_trans
+theorem APS.Authority.le_antisymm
+theorem APS.Authority.chain_le_ancestor
+theorem APS.Authority.chain_length_le
+# Revocation.lean
+theorem APS.Revocation.verify_valid_iff
+theorem APS.Revocation.not_active_never_valid
+# ChainLedger.lean
+theorem APS.ChainLedger.chain_reserve_charges
+theorem APS.ChainLedger.derived_iff_bounded_ancestor
+theorem APS.ChainLedger.derived_nodup
+theorem APS.ChainLedger.chain_shared_ancestor
+# Ledger.lean
+theorem APS.Ledger.ceiling
+theorem APS.Ledger.conservation_counters
+# Temporal.lean
+theorem APS.Temporal.store_and_session_events_preserve_accounting
+theorem APS.Temporal.settlement_independent_of_authority
+# TemporalAdmission.lean
+theorem APS.TemporalAdmission.new_admission_current_authority
+theorem APS.TemporalAdmission.admission_authority_validity
+theorem APS.TemporalAdmission.stored_record_blocks_admission
+theorem APS.TemporalAdmission.admit_retry
+theorem APS.TemporalAdmission.no_bypass
+theorem APS.TemporalAdmission.settled_stays
+theorem APS.TemporalAdmission.no_second_admission
+theorem APS.TemporalAdmission.stepX_admission_other
+# Witnesses
+witness W1-T3-zero-legacy-dispatch TemporalLifecycle.lean example : (step wide sessionAge0 @@ gapSession 2 @@ ⟨36060003, .dispatch 10 2⟩).1 = .ledger (.ledger .dispatched)
+witness W2-T3-zero-admit-refused TemporalAdmission.lean example : (stepX wide sessionAge0 .admission @@ (.admit 36060003 10)).1 = .refused .authority
+witness W3-commit-before-admit TemporalAdmission.lean example : (stepX wide noLimits .admission @@ reservedAt10.map .base ++ [.base ⟨36000000, .commit 10⟩] @@ (.admit 36060000 10)).1 = .ledger (.ledger .invalidState)
