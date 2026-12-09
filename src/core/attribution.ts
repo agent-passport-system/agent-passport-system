@@ -340,6 +340,11 @@ export function buildMerkleRoot(leafHashes: string[]): string {
 /**
  * Generate an inclusion proof for one receipt in the tree.
  * Returns the sibling hashes needed to recompute the root.
+ *
+ * The returned `index` is the position of the first matching receipt hash in
+ * the sorted leaf array (duplicates are preserved, so a repeated hash reports
+ * its first sorted position). It is informational metadata. The sibling path
+ * and `position` directions, not `index`, are what verifyMerkleProof uses.
  */
 export function generateMerkleProof(
   leafHashes: string[],
@@ -381,7 +386,10 @@ export function generateMerkleProof(
 
 /**
  * Verify a Merkle inclusion proof.
- * Recompute the root from the leaf + proof, compare against claimed root.
+ * Recomputes the membership path and compares it with proof.root. Does not
+ * authenticate the reported leaf index or establish that the embedded root is
+ * trusted. Callers requiring membership in a committed tree must independently
+ * establish the expected root.
  */
 export function verifyMerkleProof(proof: MerkleProof): boolean {
   let hash = hashLeafNode(proof.receiptHash)

@@ -93,6 +93,15 @@ export function commitBatch(_opts: {
 // PROVE & VERIFY INCLUSION (pure primitives)
 // ══════════════════════════════════════
 
+/**
+ * Build an inclusion proof for one receipt hash in a batch. `leafIndex` is the
+ * informational `index` from generateMerkleProof (position in the generator's
+ * sorted leaf array), or -1 when the hash is absent. `verified` reports whether
+ * the generated path recomputes the root that generateMerkleProof built from
+ * `batch.receiptHashes`. It is not compared with the returned `merkleRoot`
+ * (`batch.merkleRoot`). It does not authenticate `leafIndex` or establish that
+ * either root is trusted.
+ */
 export function proveInclusion(batch: ReceiptBatch, receiptHash: string): ReceiptInclusionProof {
   const merkleProof = generateMerkleProof(batch.receiptHashes, receiptHash)
   if (!merkleProof) {
@@ -102,6 +111,13 @@ export function proveInclusion(batch: ReceiptBatch, receiptHash: string): Receip
   return { batchId: batch.batchId, merkleRoot: batch.merkleRoot, receiptHash, proof: merkleProof.proof, leafIndex: merkleProof.index, verified }
 }
 
+/**
+ * Verify an inclusion proof via verifyMerkleProof against the proof's own
+ * `merkleRoot`. Callers requiring membership in a committed batch must
+ * independently establish that root (for example by comparing it with the
+ * batch's signed root). `leafIndex` is informational and is read only for the
+ * -1 absent-hash sentinel. A proof with an empty path returns false here.
+ */
 export function verifyInclusion(proof: ReceiptInclusionProof): boolean {
   if (proof.leafIndex === -1 || proof.proof.length === 0) return false
   const merkleProof: MerkleProof = { receiptHash: proof.receiptHash, root: proof.merkleRoot, proof: proof.proof, index: proof.leafIndex }
