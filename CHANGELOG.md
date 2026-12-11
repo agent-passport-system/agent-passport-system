@@ -13,6 +13,11 @@
 - A policy-decision record verified with a `predecessor` property is now checked against the action-intent it names under the same rule, and a predecessor of another stage is refused with `predecessor_not_action_intent`. Earlier releases reported `not_applicable` for it. A policy-decision verified with `predecessor: undefined` or `null` now reports `not_established` and an `indeterminate` composite, as an action-result already did.
 - This correction does not make the composite verifier conform to every requirement of section 7.6. It takes no action input, no authority chain and no actor relation, does not report approval consumption, and does not verify the predecessor's own signatures.
 
+### Fixed
+
+- `verifyActivation` counts a repeated attestation once toward the threshold. Releases through 9.0.4 counted every presented record that passed the checks, so one signed attestation presented twice met a threshold of two. Two records are the same attestation when they carry the same signed bytes, which is the wording of draft-pidlisnyi-aps-05 section 8.3.1. Under a caller's preimage function that leaves decision members out of the signed bytes, one set of signed bytes that gives two different findings is now `CONDITION_EVIDENCE_CONFLICT` in either presentation order.
+- `InMemoryAuthorityRevocationStore` keeps a deep-frozen plain data copy of an accepted revocation record and returns that copy, so a reference the caller still holds can no longer change accepted evidence. A record that is not plain JSON data at any depth throws before anything is written. First-wins acceptance, serialized bytes, signatures and resolver behavior are unchanged.
+
 ### Tests
 
 - The custom reserver tests reach a throwing `code` getter and a throwing `ok` getter separately.
