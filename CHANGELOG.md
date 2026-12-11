@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 9.0.5 (2026-12-11)
+
+### Security
+
+- The opt-in predecessor check of `verifyReceiptWithDecisionV1`, through `verifyReceiptPredecessorV1`, now applies the stage continuity rule of draft-pidlisnyi-aps-06 section 7.6 step 9 (advisory ID added at release). Releases 7.1.0 through 9.0.4 compared only the predecessor's recomputed `receipt_id` and its `decision_ref`. They reported `predecessor_bound: true` for an action-result whose `subject_agent`, `action_ref` or `delegation_ref` differs from its policy-decision, and for an action-result that follows a deny, although the check was documented as binding the result to the consumed policy decision. Each case is now refused under its own code: `predecessor_subject_agent_mismatch`, `predecessor_action_ref_mismatch`, `predecessor_delegation_ref_mismatch` and `predecessor_is_deny`. The check is off by default, so a caller that never passes `predecessor` sees no change.
+
+### Changed
+
+- A policy-decision record verified with a `predecessor` property is now checked against the action-intent it names under the same rule, and a predecessor of another stage is refused with `predecessor_not_action_intent`. Earlier releases reported `not_applicable` for it. A policy-decision verified with `predecessor: undefined` or `null` now reports `not_established` and an `indeterminate` composite, as an action-result already did.
+- This correction does not make the composite verifier conform to every requirement of section 7.6. It takes no action input, no authority chain and no actor relation, does not report approval consumption, and does not verify the predecessor's own signatures.
+
 ### Tests
 
 - The custom reserver tests reach a throwing `code` getter and a throwing `ok` getter separately.
