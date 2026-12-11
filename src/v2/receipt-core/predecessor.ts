@@ -23,6 +23,11 @@ export type ReceiptPredecessorFailureV1 =
   | 'predecessor_receipt_id_mismatch'
   | 'decision_ref_absent'
   | 'decision_ref_mismatch'
+  | 'predecessor_not_action_intent'
+  | 'predecessor_is_deny'
+  | 'predecessor_subject_agent_mismatch'
+  | 'predecessor_action_ref_mismatch'
+  | 'predecessor_delegation_ref_mismatch'
 
 export interface ReceiptPredecessorVerificationV1 {
   /** True only when status is valid. */
@@ -71,11 +76,15 @@ const result = (
  * attesting to a dispatch can be presented alongside any policy-decision record at all, and
  * nothing establishes that the decision in hand is the one the result claims to follow.
  *
- * SCOPE. Action-result records only. The policy-decision to action-intent link of section
- * 5.3.2 line 1072 ("prev is the receipt_id of the action-intent record") is deliberately
- * OUT OF SCOPE here: it is a separate pairing with its own operand and its own expected
- * predecessor type, and nothing in this function generalises to it. A record of any other
- * receipt_type returns `not_applicable`, which is not a pass.
+ * SCOPE, from draft-pidlisnyi-aps-05 and unchanged in -06 section 7.6 step 9. The rule
+ * applies to an action-result record, whose predecessor is a policy-decision, and to a
+ * policy-decision record, whose predecessor is an action-intent. An action-intent has no
+ * predecessor and returns `not_applicable`, which is not a pass. For both stages the
+ * subject_agent, action_ref and delegation_ref must equal the predecessor's, each refused
+ * under its own `predecessor_*_mismatch` code. For an action-result the predecessor must not
+ * be a deny (`predecessor_is_deny`), because a deny is terminal and never the consumed
+ * decision, and decision_ref must equal the predecessor's. Releases before this change
+ * checked the action-result stage only and compared receipt_id and decision_ref alone.
  *
  * The checks, in order, each with its own code:
  *
@@ -130,9 +139,11 @@ export function verifyReceiptPredecessorV1(
   const receiptType = typeof record === 'object' && record !== null && !Array.isArray(record)
     ? record.receipt_type
     : undefined
-  if (receiptType !== 'aps:action-result:v1') {
+  if (receiptType !== 'aps:action-result:v1' && receiptType !== 'aps:policy-decision:v1') {
     return result('not_applicable', null, null)
   }
+  const isResult = receiptType === 'aps:action-result:v1'
+  const expectedType = isResult ? 'aps:policy-decision:v1' : 'aps:action-intent:v1'
 
   if (predecessor === undefined || predecessor === null) {
     return result('indeterminate', 'predecessor_not_supplied', 'no predecessor receipt was supplied, so the prev binding was not established')
@@ -144,13 +155,13 @@ export function verifyReceiptPredecessorV1(
     return result('invalid', 'predecessor_malformed', err instanceof Error ? err.message : String(err))
   }
 
-  if (predecessor.receipt_type !== 'aps:policy-decision:v1') {
-    return result('invalid', 'predecessor_not_policy_decision',
-      `predecessor receipt_type is ${predecessor.receipt_type}, not aps:policy-decision:v1`)
+  if (predecessor.receipt_type !== expectedType) {
+    return result('invalid', isResult ? 'predecessor_not_policy_decision' : 'predecessor_not_action_intent',
+      `predecessor receipt_type is ${predecessor.receipt_type}, not ${expectedType}`)
   }
 
   if (typeof receipt.prev !== 'string') {
-    return result('invalid', 'prev_absent', 'the action-result record carries no prev to compare')
+    return result('invalid', 'prev_absent', `the ${isResult ? 'action-result' : 'policy-decision'} record carries no prev to compare`)
   }
 
   const recomputed = computeReceiptIdV1(predecessor)
@@ -159,13 +170,34 @@ export function verifyReceiptPredecessorV1(
       `prev ${receipt.prev} does not name the predecessor, whose body recomputes to ${recomputed}`, recomputed)
   }
 
-  if (typeof receipt.decision_ref !== 'string') {
-    return result('invalid', 'decision_ref_absent', 'the action-result record carries no decision_ref to compare', recomputed)
+  // draft-pidlisnyi-aps-06 section 7.6, step 9: a deny record is terminal and is never the
+  // consumed decision, so an action-result that follows one is invalid on this axis.
+  if (isResult && (predecessor.result as { verdict?: unknown } | null)?.verdict === 'deny') {
+    return result('invalid', 'predecessor_is_deny',
+      'the predecessor is a policy-decision with verdict deny, which is terminal and never admits an action', recomputed)
   }
 
-  if (predecessor.decision_ref !== receipt.decision_ref) {
-    return result('invalid', 'decision_ref_mismatch',
-      `decision_ref ${receipt.decision_ref} does not equal the predecessor decision_ref ${String(predecessor.decision_ref)}`, recomputed)
+  // Section 7.6, step 9: subject_agent, action_ref and delegation_ref equal those of the
+  // predecessor, for an action-result and for a policy-decision alike.
+  for (const [member, code] of [
+    ['subject_agent', 'predecessor_subject_agent_mismatch'],
+    ['action_ref', 'predecessor_action_ref_mismatch'],
+    ['delegation_ref', 'predecessor_delegation_ref_mismatch'],
+  ] as const) {
+    if (receipt[member] !== predecessor[member]) {
+      return result('invalid', code,
+        `${member} ${String(receipt[member])} does not equal the predecessor ${member} ${String(predecessor[member])}`, recomputed)
+    }
+  }
+
+  if (isResult) {
+    if (typeof receipt.decision_ref !== 'string') {
+      return result('invalid', 'decision_ref_absent', 'the action-result record carries no decision_ref to compare', recomputed)
+    }
+    if (predecessor.decision_ref !== receipt.decision_ref) {
+      return result('invalid', 'decision_ref_mismatch',
+        `decision_ref ${receipt.decision_ref} does not equal the predecessor decision_ref ${String(predecessor.decision_ref)}`, recomputed)
+    }
   }
 
   return result('valid', null, null, recomputed)

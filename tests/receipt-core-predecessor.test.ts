@@ -182,24 +182,89 @@ test('predecessor: a decision_ref that differs from the predecessor does not bin
   assert.equal(result.recomputed_predecessor_receipt_id, policyDecision.receipt_id)
 })
 
-test('predecessor: a record that is not an action-result is not_applicable', () => {
-  // Including the policy-decision to action-intent link of section 5.3.2 line 1072, which is
-  // out of scope for this primitive. not_applicable is not a pass.
-  const { intent, policyDecision, actionResult } = mintChain()
-  for (const [subject, name] of [[intent, 'action-intent'], [policyDecision, 'policy-decision']] as const) {
-    const result = verifyReceiptPredecessorV1(subject, intent)
-    assert.equal(result.status, 'not_applicable', name)
-    assert.equal(result.bound, false, `${name}: not_applicable is never a pass`)
-    assert.equal(result.failure, null)
-  }
-  // The policy-decision record's own prev really does name the intent, and this primitive
-  // still declines to judge it.
-  assert.equal(policyDecision.prev, intent.receipt_id)
-  assert.equal(verifyReceiptPredecessorV1(policyDecision, intent).bound, false)
+test('predecessor: an action-intent record has no predecessor rule and is not_applicable', () => {
+  const { intent, actionResult, policyDecision } = mintChain()
+  const result = verifyReceiptPredecessorV1(intent, intent)
+  assert.equal(result.status, 'not_applicable')
+  assert.equal(result.bound, false, 'not_applicable is never a pass')
+  assert.equal(result.failure, null)
   // A malformed predecessor is refused for an action-result subject, so the type dispatch
   // above is what produced not_applicable rather than a lenient structural check.
   assert.equal(verifyReceiptPredecessorV1(actionResult, { ...policyDecision, issued_at: 'nope' }).failure,
     'predecessor_malformed')
+})
+
+// draft-pidlisnyi-aps-06 section 7.6, step 9. Each record below is signed by the boundary and
+// links to its predecessor by recomputed receipt_id, so only the stage continuity rule can
+// refuse it.
+const resultAfter = (prev: ReceiptV1, changes: Record<string, unknown> = {}) => createReceiptV1({
+  profile: 'aps-receipt-v1', receipt_type: 'aps:action-result:v1', issuer: BOUNDARY,
+  subject_agent: AGENT, action_ref: ACTION_REF, delegation_ref: DELEGATION_REF,
+  decision_ref: prev.decision_ref, prev: prev.receipt_id, issued_at: RESULT_AT, evidence_refs: [],
+  result: { profile: 'aps-action-result-v1', status: 'succeeded', effect_ref: hex('f'), error_code: null },
+  ...changes,
+} as never, [{ signer: BOUNDARY, key_id: 'k1', private_key: privateKey }])
+
+test('stage continuity: an action-result that differs from its decision in a bound member does not bind', () => {
+  const { policyDecision } = mintChain()
+  const cases = [
+    ['subject_agent', 'did:example:other-agent', 'predecessor_subject_agent_mismatch'],
+    ['action_ref', hex('d'), 'predecessor_action_ref_mismatch'],
+    ['delegation_ref', `sha256:${hex('e')}`, 'predecessor_delegation_ref_mismatch'],
+  ] as const
+  for (const [member, value, code] of cases) {
+    const r = verifyReceiptPredecessorV1(resultAfter(policyDecision, { [member]: value }), policyDecision)
+    assert.equal(r.status, 'invalid', member)
+    assert.equal(r.failure, code, member)
+    assert.equal(r.recomputed_predecessor_receipt_id, policyDecision.receipt_id, `${member}: the prev link held`)
+  }
+})
+
+test('stage continuity: an action-result whose predecessor is a deny does not bind', () => {
+  const { intent } = mintChain()
+  const denyEvidence = { ...decisionEvidence(), decision_output: decisionOutput(null, 'deny') }
+  const { decision_ref } = buildDecisionRefV1({ action_ref: ACTION_REF, ...denyEvidence })
+  const deny = createReceiptV1({
+    profile: 'aps-receipt-v1', receipt_type: 'aps:policy-decision:v1', issuer: BOUNDARY,
+    subject_agent: AGENT, action_ref: ACTION_REF, delegation_ref: DELEGATION_REF,
+    decision_ref, prev: intent.receipt_id, issued_at: DECISION_AT, evidence_refs: [],
+    result: denyEvidence.decision_output,
+  } as never, [{ signer: BOUNDARY, key_id: 'k1', private_key: privateKey }])
+  const r = verifyReceiptPredecessorV1(resultAfter(deny), deny)
+  assert.equal(r.status, 'invalid')
+  assert.equal(r.failure, 'predecessor_is_deny')
+  // The composite reaches the same refusal from the records alone, with no consumption state.
+  const c = verifyReceiptWithDecisionV1(resultAfter(deny), denyEvidence, resolveKey, { boundaryIdentity: BOUNDARY, predecessor: deny })
+  assert.equal(c.status, 'invalid')
+  assert.equal(c.predecessor_bound, false)
+  assert.ok(c.errors.includes('predecessor_is_deny'))
+})
+
+test('stage continuity: a policy-decision binds to the action-intent it names', () => {
+  const { intent, policyDecision, actionResult } = mintChain()
+  const r = verifyReceiptPredecessorV1(policyDecision, intent)
+  assert.equal(r.status, 'valid')
+  assert.equal(r.recomputed_predecessor_receipt_id, intent.receipt_id)
+  // The wrong stage in the predecessor slot is refused under its own code.
+  assert.equal(verifyReceiptPredecessorV1(policyDecision, actionResult).failure, 'predecessor_not_action_intent')
+  // A missing intent is not established, never valid and never invalid.
+  const missing = verifyReceiptPredecessorV1(policyDecision, null)
+  assert.equal(missing.status, 'indeterminate')
+  assert.equal(missing.failure, 'predecessor_not_supplied')
+})
+
+test('stage continuity: a policy-decision that differs from its intent in a bound member does not bind', () => {
+  const { intent, decision_ref } = mintChain()
+  const decisionAfter = (changes: Record<string, unknown>) => createReceiptV1({
+    profile: 'aps-receipt-v1', receipt_type: 'aps:policy-decision:v1', issuer: BOUNDARY,
+    subject_agent: AGENT, action_ref: ACTION_REF, delegation_ref: DELEGATION_REF,
+    decision_ref, prev: intent.receipt_id, issued_at: DECISION_AT, evidence_refs: [],
+    result: decisionEvidence().decision_output, ...changes,
+  } as never, [{ signer: BOUNDARY, key_id: 'k1', private_key: privateKey }])
+  assert.equal(verifyReceiptPredecessorV1(decisionAfter({ subject_agent: 'did:example:other-agent' }), intent).failure,
+    'predecessor_subject_agent_mismatch')
+  assert.equal(verifyReceiptPredecessorV1(decisionAfter({ delegation_ref: `sha256:${hex('e')}` }), intent).failure,
+    'predecessor_delegation_ref_mismatch')
 })
 
 test('composite: without the predecessor option, every existing result is unchanged', () => {
@@ -366,11 +431,11 @@ test('composite: a wrong predecessor makes the composite invalid, the right one 
   assert.equal(wrong.decision_ref_present, true)
   assert.equal(wrong.decision_ref_bound, true)
 
-  // A predecessor supplied for a policy-decision record: the axis does not apply, and that
-  // does not make the composite fail.
-  const notApplicable = verifyReceiptWithDecisionV1(policyDecision, decision, resolveKey, { ...options, predecessor: intent })
-  assert.equal(notApplicable.valid, true)
-  assert.equal(notApplicable.predecessor_bound, 'not_applicable')
+  // A policy-decision record with its action-intent supplied: section 7.6 step 9 applies to
+  // the policy-decision stage too, so the axis is checked and binds.
+  const decisionBound = verifyReceiptWithDecisionV1(policyDecision, decision, resolveKey, { ...options, predecessor: intent })
+  assert.equal(decisionBound.valid, true)
+  assert.equal(decisionBound.predecessor_bound, true)
 })
 
 test('composite: the opt-in is the property, not the value it holds', () => {
@@ -416,12 +481,12 @@ test('composite: the opt-in is the property, not the value it holds', () => {
   assert.equal(verifyReceiptWithDecisionV1(actionResult, decision, resolveKey, carried).predecessor_bound,
     'not_established')
 
-  // A record that is not an action-result reports not_applicable whatever the property
-  // holds: no rule this axis knows applies to it, so nothing was asked that could fail.
+  // A policy-decision record has a predecessor rule too (section 7.6 step 9), so the same
+  // presence rule applies: the property asked for the binding and no record was in hand.
   for (const value of [undefined, null] as const) {
     const result = verifyReceiptWithDecisionV1(policyDecision, decision, resolveKey, { ...options, predecessor: value })
-    assert.equal(result.predecessor_bound, 'not_applicable', `policy-decision with ${String(value)}`)
-    assert.equal(result.status, 'valid')
-    assert.equal(result.valid, true)
+    assert.equal(result.predecessor_bound, 'not_established', `policy-decision with ${String(value)}`)
+    assert.equal(result.status, 'indeterminate')
+    assert.equal(result.valid, false)
   }
 })
