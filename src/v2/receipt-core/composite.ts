@@ -88,9 +88,9 @@ export interface ReceiptWithDecisionVerificationV1 {
   temporal_relation_valid: boolean | 'not_applicable'
   /** The stage continuity binding of draft-pidlisnyi-aps-06 section 7.6 step 9, for an
    *  action-result or policy-decision record, run only when the caller
-   *  opts in by giving `options` a `predecessor` property. OPT-IN HARDENING, not a draft-03
-   *  conformance check: draft-03 states the prev linkage without a BCP 14 keyword, so it
-   *  does not require a verifier to make this comparison.
+   *  opts in by giving `options` a `predecessor` property. Running it is an SDK option. The
+   *  specification is not optional: section 7.6 of -05 and -06 requires stage continuity, so a
+   *  result produced without this check does not establish it.
    *
    *  `not_checked` where the option carries no such property, which is the default and
    *  leaves every other field exactly as it was before this axis existed. `not_applicable`
@@ -143,10 +143,9 @@ export interface ReceiptWithDecisionVerificationV1 {
  *      with the result the receipt itself carries and signs.
  *   6. `predecessor_not_bound`  OPTIONAL and off by default. Only when the caller opts in,
  *      the stage continuity binding for an action-result or policy-decision record, delegated to
- *      verifyReceiptPredecessorV1. This is OPT-IN HARDENING: the draft STATES that prev is
- *      the consumed policy-decision receipt_id (lines 1104-1105) and lists prev validation
- *      among a verifier's checks (line 1219) without a BCP 14 keyword on either, so it is
- *      not required of a verifier and is not enabled unless asked for.
+ *      verifyReceiptPredecessorV1. The SDK runs it only on request. Section 7.6 of
+ *      draft-pidlisnyi-aps-05 and -06 requires stage continuity, so a composite result
+ *      without this stage does not establish that requirement.
  *
  *      THE OPT-IN IS THE PRESENCE OF THE `predecessor` PROPERTY on the options object, not
  *      the value it holds. With no such property, `predecessor_bound` is `not_checked` and
@@ -268,7 +267,7 @@ export function verifyReceiptWithDecisionV1(
   }
   const decisionOutputBound: boolean | 'not_applicable' = isPolicyDecision ? true : 'not_applicable'
 
-  // Stage 6: the section 5.3.3 prev binding, only when the caller opted in.
+  // Stage 6: the section 7.6 stage continuity binding, only when the caller asked for it.
   //
   // The opt-in is own-property presence, deliberately not truthiness and not a value test.
   // A caller writing `{ predecessor: store.get(receipt.prev) }` has asked for the binding;

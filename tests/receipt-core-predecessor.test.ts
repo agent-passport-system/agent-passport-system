@@ -490,3 +490,25 @@ test('composite: the opt-in is the property, not the value it holds', () => {
     assert.equal(result.valid, false)
   }
 })
+
+test('stage continuity through the composite: member mismatches are invalid, defaults are unchanged', () => {
+  const { decision, intent, policyDecision } = mintChain()
+  const options = { boundaryIdentity: BOUNDARY }
+  // Positive control through the public composite API.
+  const ok = verifyReceiptWithDecisionV1(resultAfter(policyDecision), decision, resolveKey, { ...options, predecessor: policyDecision })
+  assert.equal(ok.status, 'valid')
+  assert.equal(ok.predecessor_bound, true)
+  for (const [member, value, code] of [
+    ['subject_agent', 'did:example:other-agent', 'predecessor_subject_agent_mismatch'],
+    ['delegation_ref', `sha256:${hex('e')}`, 'predecessor_delegation_ref_mismatch'],
+  ] as const) {
+    const r = verifyReceiptWithDecisionV1(resultAfter(policyDecision, { [member]: value }), decision, resolveKey, { ...options, predecessor: policyDecision })
+    assert.equal(r.status, 'invalid', member)
+    assert.equal(r.predecessor_bound, false, member)
+    assert.ok(r.errors.includes(code), member)
+  }
+  // Without the option, a policy-decision and an action-result report not_checked, as before.
+  assert.equal(verifyReceiptWithDecisionV1(policyDecision, decision, resolveKey, options).predecessor_bound, 'not_checked')
+  assert.equal(verifyReceiptWithDecisionV1(resultAfter(policyDecision), decision, resolveKey, options).predecessor_bound, 'not_checked')
+  assert.equal(verifyReceiptWithDecisionV1(policyDecision, decision, resolveKey, { ...options, predecessor: intent }).predecessor_bound, true)
+})

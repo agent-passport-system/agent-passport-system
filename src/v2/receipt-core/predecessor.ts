@@ -59,74 +59,57 @@ const result = (
 })
 
 /**
- * Bind an action-result record to the policy-decision record it follows.
+ * Check stage continuity between a receipt and the record its prev names.
  *
- * WHAT THE DRAFT SAYS, AND WHAT IT DOES NOT. Section 5.3.3 lines 1104-1105 STATES that for
- * an action-result record "prev is the consumed policy-decision receipt_id, and decision_ref
- * MUST equal that decision's decision_ref". The prev sentence is declarative and carries no
- * BCP 14 keyword (section 1.1 lines 175-179 interpret those keywords only where they appear
- * in all capitals); the decision_ref equality does carry MUST. Section 5.6 line 1219 lists
- * "validate prev and stage transitions" among a verifier's checks, also without a keyword.
- * So THIS CHECK IS OPT-IN HARDENING. It is not a draft-03 conformance fix, and draft-03 does
- * not require a verifier to perform it. A caller that never supplies a predecessor sees no
- * change in any other result this SDK produces.
+ * WHAT THE SPECIFICATION REQUIRES, AND WHAT THIS SDK MAKES OPTIONAL. draft-pidlisnyi-aps-05
+ * section 7.6 step 9, unchanged in -06, requires a verifier that holds the predecessor to check
+ * stage continuity for an action-result record and for a policy-decision record. This SDK runs
+ * the check only when the caller supplies a predecessor. That is an SDK option, not an optional
+ * protocol requirement: a caller that omits it has not established stage continuity, and a
+ * composite result produced without it does not report that the requirement holds. Drafts -03
+ * and -04 stated the prev link without a BCP 14 keyword, which is why the check began as opt-in
+ * hardening in the first release that carried it.
  *
- * Why it is worth having anyway: prev is a bare digest inside a signed body, so a record can
- * name a predecessor that the verifier never obtains. Without this check, an action-result
- * attesting to a dispatch can be presented alongside any policy-decision record at all, and
- * nothing establishes that the decision in hand is the one the result claims to follow.
- *
- * SCOPE, from draft-pidlisnyi-aps-05 and unchanged in -06 section 7.6 step 9. The rule
- * applies to an action-result record, whose predecessor is a policy-decision, and to a
- * policy-decision record, whose predecessor is an action-intent. An action-intent has no
- * predecessor and returns `not_applicable`, which is not a pass. For both stages the
- * subject_agent, action_ref and delegation_ref must equal the predecessor's, each refused
- * under its own `predecessor_*_mismatch` code. For an action-result the predecessor must not
- * be a deny (`predecessor_is_deny`), because a deny is terminal and never the consumed
- * decision, and decision_ref must equal the predecessor's. Releases before this change
- * checked the action-result stage only and compared receipt_id and decision_ref alone.
+ * prev is a bare digest inside a signed body, so a record can name a predecessor the verifier
+ * never obtains. Without this check, an action-result attesting to a dispatch can be presented
+ * alongside any policy-decision at all, and nothing establishes that the decision in hand is the
+ * one the result follows.
  *
  * The checks, in order, each with its own code:
  *
- *   1. `not_applicable`  the receipt is not an aps:action-result:v1 record, so no rule
- *      this function knows applies to it.
- *   2. `predecessor_not_supplied`  the predecessor is undefined or null. The axis is NOT
- *      ESTABLISHED, which is `indeterminate` and never valid. A verifier that does not hold
- *      the predecessor has checked nothing here, and saying otherwise in either direction
- *      would be the collapse section 5.6 line 1227 forbids.
- *   3. `predecessor_malformed`  the predecessor is not a structurally valid ReceiptV1 under
- *      validateReceiptV1. An artifact that is not a receipt cannot be the receipt this one
- *      names.
- *   4. `predecessor_not_policy_decision`  the predecessor's receipt_type is not
- *      aps:policy-decision:v1. Line 1104 names the consumed policy decision specifically, so
- *      an action-intent record presented in that slot is refused rather than silently
- *      accepted because its digest happens to match.
- *   5. `prev_absent`  the action-result carries no prev to compare. The stage layer already
- *      reports this as RESULT_PREV_MISSING; this function reports it rather than throwing,
- *      because it is reachable when the primitive is called on its own.
- *   6. `predecessor_receipt_id_mismatch`  the predecessor's receipt_id, RECOMPUTED from its
- *      body with computeReceiptIdV1, does not equal receipt.prev. The recomputation is the
- *      whole point: receipt_id is excluded from its own preimage (lines 1003-1009), so the
- *      claimed field is an unauthenticated label that anyone can rewrite to whatever prev
- *      names, and comparing prev against that field would bind a receipt to a body it never
- *      committed to. The claimed field is never consulted.
- *   7. `decision_ref_absent`  the action-result carries no decision_ref, so the equality at
- *      line 1105 has no left operand. The stage layer reports this as
- *      RESULT_DECISION_REF_MISSING.
- *   8. `decision_ref_mismatch`  section 5.3.3 line 1105, "decision_ref MUST equal that
- *      decision's decision_ref". Compared as strings; both are already constrained to 64
- *      lowercase hexadecimal characters by validateReceiptV1, so there is no normalisation
- *      step that could make two different values compare equal.
+ *   1. `not_applicable`  the receipt is an action-intent or not a receipt at all. An
+ *      action-intent has no predecessor. This is never a pass.
+ *   2. `predecessor_not_supplied`  no predecessor was supplied. The axis is not established,
+ *      which is `indeterminate` and never valid.
+ *   3. `predecessor_malformed`  the predecessor is not a structurally valid ReceiptV1.
+ *   4. `predecessor_not_policy_decision` or `predecessor_not_action_intent`  the predecessor is
+ *      not of the stage section 7.3.3 requires: a policy-decision for an action-result, an
+ *      action-intent for a policy-decision.
+ *   5. `prev_absent`  the receipt carries no prev to compare.
+ *   6. `predecessor_receipt_id_mismatch`  the predecessor's receipt_id, recomputed from its body,
+ *      does not equal prev. The claimed receipt_id field sits outside its own preimage and is
+ *      never consulted.
+ *   7. `predecessor_is_deny`  for an action-result, the predecessor is a deny, which is terminal
+ *      and is never the consumed decision.
+ *   8. `predecessor_subject_agent_mismatch`, `predecessor_action_ref_mismatch`,
+ *      `predecessor_delegation_ref_mismatch`  the member differs from the predecessor's.
+ *   9. `decision_ref_absent` and `decision_ref_mismatch`  for an action-result, decision_ref is
+ *      missing or differs from the predecessor's.
  *
- * WHAT THIS DOES NOT ESTABLISH. It does not verify the predecessor's signatures, does not
- * resolve any signing key, and does not run the predecessor's own section 5.3 stage rules
- * beyond reading its receipt_type. A `valid` result here says the two records are linked by
- * digest and agree on decision_ref, and says nothing about whether the predecessor is
- * itself a record anyone should trust. CALLERS VERIFY THE PREDECESSOR SEPARATELY, with
- * verifyReceiptV1 or verifyReceiptWithDecisionV1, and a caller that skips that has bound
- * this receipt to an unverified artifact. It also does not enforce the single-use and
- * freshness obligations of lines 1093-1099: whether that decision had already been consumed
- * is enforcement-boundary state, not a property of these two artifacts.
+ * Known difference from section 7.6. A supplied artifact that is not the record prev names
+ * (checks 3, 4 and 6) is reported invalid. Section 7.6 separates a predecessor the verifier
+ * cannot obtain, which is not established, from a contradiction in the record, which is invalid,
+ * and the classification of a supplied non-matching artifact is left for the next draft revision.
+ * The stage is also checked before the recomputed receipt_id, where section 7.6 lists the
+ * receipt_id first.
+ *
+ * WHAT THIS DOES NOT ESTABLISH. It does not verify the predecessor's signatures or resolve any
+ * key. The predecessor's content is bound only by the prev digest inside the receipt, so a
+ * `valid` result means something only after the receipt itself was verified, with its signer and
+ * the expected boundary identity. CALLERS VERIFY THE RECEIPT, AND THE PREDECESSOR IF THEY RELY ON
+ * IT, SEPARATELY. It does not decide whether an approval was consumed, which is enforcement
+ * boundary state. It does not make the composite verifier conform to every requirement of
+ * section 7.6.
  */
 export function verifyReceiptPredecessorV1(
   receipt: ReceiptV1,
