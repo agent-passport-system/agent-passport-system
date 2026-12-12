@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Python runner for the SDK benchmark. Measures agent-passport-system as installed
-# from PyPI (see requirements.txt). One process = one repetition. Same fixtures,
-# same expectations and same modes as ts/run.mjs.
+# from PyPI with py/install.sh (hash-locked). One process = one repetition. Same
+# fixtures, expectations, modes, boundaries and batch rule as ts/run.mjs.
 #
 # Usage: python py/run.py <config.json> <diagnostic|timing> <warm|parse> <out.json>
 
@@ -32,13 +32,21 @@ from agent_passport.v2.authority_revocation import (
 
 ROOT = Path(__file__).resolve().parent.parent
 config_path, mode, boundary, out_path = sys.argv[1:5]
-assert mode in ("diagnostic", "timing") and boundary in ("warm", "parse"), __doc__
+if mode not in ("diagnostic", "timing") or boundary not in ("warm", "parse"):
+    sys.exit("usage: python py/run.py <config.json> <diagnostic|timing> <warm|parse> <out.json>")
 config = json.loads(Path(config_path).read_text())
 manifest = json.loads((ROOT / "fixtures/manifest.json").read_text())
 NOW = manifest["evaluation_time"]
 KEYS = {f"{k['id']}|{k['verification_method']}": k["public_key"] for k in manifest["keys"]}
 DIAG = mode == "diagnostic"
 counts = {"key": 0, "revocation": 0}
+
+for cp in config["points"]:
+    n = cp.get("samples", config.get("samples"))
+    if not isinstance(n, int) or n < 1:
+        sys.exit(f"point {cp['id']}: no concrete sample count in {config_path}")
+    if "batch" in cp and (not isinstance(cp["batch"], int) or cp["batch"] < 2):
+        sys.exit(f"point {cp['id']}: batch must be an integer of at least 2")
 
 
 def resolve_key(issuer, vm, issued_at=None):
@@ -57,8 +65,17 @@ def filler_id(i):
     return "sha256:" + hashlib.sha256(f"filler:{i}".encode()).hexdigest()
 
 
+# json.loads on bytes decodes UTF-8 itself, so decoding is inside the timed call.
+decode = json.loads
+
+PARSE_NOT_APPLICABLE = {
+    "O1a": "a bare signature check takes key, message and signature bytes, not a JSON record",
+    "O3a": "store access takes an identifier already held by the caller, not a JSON record",
+}
+
+
 def setup(point, raw, inst):
-    p, op = point["params"], point["op"]
+    op = point["op"]
     if op == "O1a":
         prep = [(VerifyKey(bytes.fromhex(i["public_key"])), i["message"].encode(), bytes.fromhex(i["signature"])) for i in inst]
 
@@ -68,16 +85,12 @@ def setup(point, raw, inst):
                 return True
             except Exception:
                 return False
-
-        def parse(k):
-            i = json.loads(raw[k])
-            return run((VerifyKey(bytes.fromhex(i["public_key"])), i["message"].encode(), bytes.fromhex(i["signature"])))
-        return {"warm": lambda k: run(prep[k]), "parse": parse, "check": lambda r, k: {"verified": r}}
+        return {"warm": lambda k: run(prep[k]), "parse": None, "check": lambda r, k: {"verified": r}}
     if op == "O1b":
         def run(i):
             kw = {"boundary_identity": i["boundary_identity"]} if i["receipt"]["issuer"] == i["boundary_identity"] else {}
             return verify_receipt_v1(i["receipt"], resolve_receipt_key, **kw)
-        return {"warm": lambda k: run(inst[k]), "parse": lambda k: run(json.loads(raw[k])), "check": lambda r, k: {"status": r["status"]}}
+        return {"warm": lambda k: run(inst[k]), "parse": lambda k: run(decode(raw[k])), "check": lambda r, k: {"status": r["status"]}}
     if op == "O4":
         def run(i):
             kw = {"boundary_identity": i["boundary_identity"]}
@@ -97,7 +110,7 @@ def setup(point, raw, inst):
                 "receipt_status": (r.get("receipt") or {}).get("status"),
                 "errors": r.get("errors") or [],
             }
-        return {"warm": lambda k: run(inst[k]), "parse": lambda k: run(json.loads(raw[k])), "check": check}
+        return {"warm": lambda k: run(inst[k]), "parse": lambda k: run(decode(raw[k])), "check": check}
     if op == "O2":
         store = InMemoryAuthorityRevocationStore()
         for i in inst:
@@ -123,7 +136,7 @@ def setup(point, raw, inst):
             if f is not None:
                 idx = "leaf" if f.index == len(inst[k]["chain"]) - 1 else f.index
             return {"state": r.state, "first_failure": {"code": f.code, "index": idx} if f else None}
-        return {"warm": lambda k: run(inst[k]), "parse": lambda k: run(json.loads(raw[k])), "check": check}
+        return {"warm": lambda k: run(inst[k]), "parse": lambda k: run(decode(raw[k])), "check": check}
     if op.startswith("O3"):
         store = InMemoryAuthorityRevocationStore()
         working = sum(1 for i in inst if i["tracked"])
@@ -135,14 +148,14 @@ def setup(point, raw, inst):
             if i["revocation"]:
                 record_authority_revocation(store, i["delegation"], i["revocation"], resolve_verification_key=resolve_key)
         if op == "O3a":
-            run = lambda i: (store.tracks(i["delegation"]["delegation_id"]), store.get(i["delegation"]["delegation_id"]))
-            return {"warm": lambda k: run(inst[k]), "parse": lambda k: run(json.loads(raw[k])),
+            ids = [i["delegation"]["delegation_id"] for i in inst]
+            return {"warm": lambda k: (store.tracks(ids[k]), store.get(ids[k])), "parse": None,
                     "check": lambda r, k: {"tracks": r[0], "has_record": r[1] is not None}}
         if op == "O3b":
             run = lambda i: verify_authority_revocation(i["revocation"], i["delegation"], resolve_verification_key=resolve_key)
-            return {"warm": lambda k: run(inst[k]), "parse": lambda k: run(json.loads(raw[k])), "check": lambda r, k: {"state": r.state}}
+            return {"warm": lambda k: run(inst[k]), "parse": lambda k: run(decode(raw[k])), "check": lambda r, k: {"state": r.state}}
         resolver = create_authority_revocation_resolver(store, resolve_verification_key=resolve_key)
-        return {"warm": lambda k: resolver(inst[k]["delegation"]), "parse": lambda k: resolver(json.loads(raw[k])["delegation"]),
+        return {"warm": lambda k: resolver(inst[k]["delegation"]), "parse": lambda k: resolver(decode(raw[k])["delegation"]),
                 "check": lambda r, k: {"resolution": r}}
     raise ValueError(op)
 
@@ -171,15 +184,30 @@ def stats(samples):
             "p99": nearest_rank(s, 0.99) if len(s) >= 1000 else None, "min": s[0], "max": s[-1]}
 
 
+def git(*args):
+    try:
+        return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
+    except Exception:
+        return None
+
+
+def installed_record():
+    # Written by py/install.sh into the environment: the digest of every wheel that was
+    # downloaded and installed under the hash lock.
+    p = Path(sys.prefix) / "aps-bench-installed-wheels.json"
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+# GC events are counted synchronously by a gc callback, inside the measured loop.
 gc_events = [0]
 gc.callbacks.append(lambda phase, info: gc_events.__setitem__(0, gc_events[0] + (phase == "start")))
 pc = time.perf_counter_ns
 overhead = []
 for _ in range(10000):
     a = pc(); b = pc(); overhead.append(b - a)
+timer_step = min(v for v in overhead if v > 0)
 
 
-# Empty operation: the same timed loop around a call that does nothing.
 def noop(k):
     return k
 
@@ -190,19 +218,19 @@ empty = []
 for _i in range(10000):
     a = pc(); noop(_i & 63); b = pc(); empty.append(b - a)
 
-# Operations for which parsing JSON bytes is not a meaningful boundary.
-PARSE_NOT_APPLICABLE = {
-    "O1a": "a bare signature check takes key, message and signature bytes, not a JSON record",
-    "O3a": "store access takes an identifier already held by the caller, not a JSON record",
-}
-
-
-def git(*args):
-    try:
-        return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
-    except Exception:
-        return None
-
+batch_sizes = [cp["batch"] for cp in config["points"] if "batch" in cp]
+empty_batch = None
+if batch_sizes:
+    B = max(batch_sizes); nb = 2000
+    sink = [None] * (B * nb); per = []
+    for s in range(nb):
+        base = s * B
+        t0 = pc()
+        for j in range(B):
+            sink[base + j] = noop(j & 63)
+        per.append((pc() - t0) / B)
+    empty_batch = {"batch": B, "per_call_ns": stats(per), "checksum": len(sink)}
+    del sink
 
 out = {
     "runner": "py/run.py", "mode": mode, "boundary": boundary, "config": config["name"],
@@ -211,58 +239,100 @@ out = {
         "platform": platform.platform(), "machine": platform.machine(), "processor": platform.processor(),
         "cpus": os.cpu_count(), "loadavg_start": os.getloadavg(),
         "package": {"name": "agent-passport-system", "version": md.version("agent-passport-system")},
-        "pynacl": md.version("pynacl"), "libsodium": nacl.bindings.sodium_version_string().decode() if hasattr(nacl.bindings, "sodium_version_string") else "unavailable: not exposed by this PyNaCl binding",
+        "distributions": sorted(f"{d.metadata['Name']}=={d.version}" for d in md.distributions()),
+        "installed_wheels": installed_record(),
+        "requirements_lock_sha256": hashlib.sha256((ROOT / "py/requirements.lock").read_bytes()).hexdigest(),
+        "pynacl": md.version("pynacl"),
+        "libsodium": nacl.bindings.sodium_version_string().decode() if hasattr(nacl.bindings, "sodium_version_string") else "unavailable: not exposed by this PyNaCl binding",
         "runner_commit": git("rev-parse", "HEAD"), "runner_dirty": bool(git("status", "--porcelain", "--", ".")),
         "manifest_sha256": hashlib.sha256((ROOT / "fixtures/manifest.json").read_bytes()).hexdigest(),
+        "config_sha256": hashlib.sha256(Path(config_path).read_bytes()).hexdigest(),
         "command": " ".join(sys.argv),
     },
     "clock_overhead_ns": stats(overhead),
+    "timer_step_min_ns": timer_step,
     "empty_operation_ns": stats(empty),
+    "empty_batch": empty_batch,
+    "gc_observation": "gc.callbacks start events during the measured loop",
     "points": [],
 }
 
 for cp in config["points"]:
-    point = next(p for p in manifest["points"] if p["id"] == cp["id"])
+    point = next((p for p in manifest["points"] if p["id"] == cp["id"]), None)
+    if point is None:
+        sys.exit(f"point {cp['id']} is not in the fixture manifest")
     if boundary == "parse" and point["op"] in PARSE_NOT_APPLICABLE:
         out["points"].append({"id": point["id"], "op": point["op"], "params": point["params"],
                               "boundary_not_applicable": PARSE_NOT_APPLICABLE[point["op"]]})
         continue
-    inst = json.loads((ROOT / "fixtures" / point["id"] / "instances.json").read_text())
-    raw = [json.dumps(i, separators=(",", ":")) for i in inst]
+    raw = [line for line in (ROOT / "fixtures" / point["id"] / "instances.jsonl").read_bytes().split(b"\n") if line]
+    inst = [json.loads(b) for b in raw]
     ctx = setup(point, raw, inst)
     call = ctx["warm"] if boundary == "warm" else ctx["parse"]
     W, M = point["warmup_instances"], point["measured_instances"]
+    B = cp.get("batch", 1)
     expected = point["expected"]
     tw = pc(); w = 0
     while w < cp.get("warmup_calls_py", config["warmup_calls_py"]) or (pc() - tw) < config["warmup_ms"] * 1_000_000:
         call(w % W); w += 1
-    n = cp.get("samples", config["samples"])
-    samples = [0] * n; results = [None] * n; which = [0] * n
-    kc = [0] * n if DIAG else None; rc = [0] * n if DIAG else None
+    n = cp.get("samples", config.get("samples"))
+    if DIAG and config.get("diagnostic_max_samples"):
+        n = min(n, config["diagnostic_max_samples"])
+    calls = n * B
+    samples = [0] * n; results = [None] * calls; which = [0] * calls
+    kc = [0] * calls if DIAG else None; rc = [0] * calls if DIAG else None
     g0 = gc_events[0]; t_start = pc()
-    for s in range(n):
-        k = W + (s % M)
-        if DIAG:
-            counts["key"] = 0; counts["revocation"] = 0
-        t0 = pc(); r = call(k); t1 = pc()
-        samples[s] = t1 - t0; results[s] = r; which[s] = k
-        if DIAG:
-            kc[s] = counts["key"]; rc[s] = counts["revocation"]
+    if B == 1:
+        for s in range(n):
+            k = W + (s % M)
+            if DIAG:
+                counts["key"] = 0; counts["revocation"] = 0
+            t0 = pc(); r = call(k); t1 = pc()
+            samples[s] = t1 - t0; results[s] = r; which[s] = k
+            if DIAG:
+                kc[s] = counts["key"]; rc[s] = counts["revocation"]
+    else:
+        for s in range(n):
+            base = s * B
+            if DIAG:
+                for j in range(B):
+                    counts["key"] = 0; counts["revocation"] = 0
+                    k = W + ((base + j) % M); results[base + j] = call(k); which[base + j] = k
+                    kc[base + j] = counts["key"]; rc[base + j] = counts["revocation"]
+                continue
+            t0 = pc()
+            for j in range(B):
+                results[base + j] = call(W + ((base + j) % M))
+            t1 = pc()
+            samples[s] = (t1 - t0) / B
+            for j in range(B):
+                which[base + j] = W + ((base + j) % M)
     wall = pc() - t_start
+    gcn = gc_events[0] - g0
     bad = 0; examples = []
-    for s in range(n):
-        m = mismatch(expected, ctx["check"](results[s], which[s]))
+    for c in range(calls):
+        m = mismatch(expected, ctx["check"](results[c], which[c]))
         if m:
             bad += 1
             if len(examples) < 3:
-                examples.append({"sample": s, "instance": which[s], "issues": m})
+                examples.append({"call": c, "instance": which[c], "issues": m})
     entry = {
         "id": point["id"], "op": point["op"], "params": point["params"], "expected": expected,
         "expected_source": point["expected_source"], "instance_bytes": point["instance_bytes"],
-        "warmup_calls": w, "wall_ns": wall, "gc_events": gc_events[0] - g0,
-        "correctness": {"checked": n, "mismatches": bad, "examples": examples, "valid_run": bad == 0},
-        "first_use": stats(samples[:min(M, n)]), "repeated": stats(samples[min(M, n):]), "all": stats(samples),
+        "warmup_calls": w, "wall_ns": wall, "gc_events": gcn,
+        "correctness": {"checked": calls, "mismatches": bad, "examples": examples, "valid_run": bad == 0},
     }
+    if B == 1:
+        entry["sample_unit"] = "one call"
+        entry["first_use"] = stats(samples[:min(M, n)])
+        entry["repeated"] = stats(samples[min(M, n):])
+        entry["all"] = stats(samples)
+    else:
+        entry["sample_unit"] = f"batch mean per call over {B} consecutive calls"
+        entry["batch"] = B
+        entry["first_use"] = None
+        entry["first_use_note"] = "not separable in batch mode: the first batch contains the first use of every measured instance"
+        entry["all"] = None if DIAG else stats(samples)
     if DIAG:
         def dist(a):
             d = {}
@@ -270,9 +340,10 @@ for cp in config["points"]:
                 d[str(v)] = d.get(str(v), 0) + 1
             return d
         entry["resolver_calls"] = {"key": dist(kc), "revocation": dist(rc)}
-    if config.get("keep_raw"):
+    if config.get("keep_raw") and not DIAG:
         entry["raw_samples_ns"] = samples
     out["points"].append(entry)
+    del results, which
 
 out["environment"]["loadavg_end"] = os.getloadavg()
 Path(out_path).write_text(json.dumps(out, indent=1) + "\n")

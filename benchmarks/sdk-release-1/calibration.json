@@ -1,0 +1,147 @@
+{
+  "name": "full-round-1-calibration",
+  "description": "Host calibration: every point of the round, briefly, to set sample counts, batching and the budget on this host. Not for publication.",
+  "round_sha256": "db2799e2f9d670b8813945206d13590d19e1b3761250a71b020f70035711ebd4",
+  "warmup_ms": 1000,
+  "warmup_calls": 200,
+  "warmup_calls_py": 50,
+  "repetitions": 2,
+  "keep_raw": false,
+  "diagnostic_max_samples": 300,
+  "points": [
+    {
+      "id": "o1a",
+      "samples": 300
+    },
+    {
+      "id": "o1b-intent",
+      "samples": 300
+    },
+    {
+      "id": "o1b-decision",
+      "samples": 300
+    },
+    {
+      "id": "o1b-result",
+      "samples": 300
+    },
+    {
+      "id": "o2-d1-valid",
+      "samples": 300
+    },
+    {
+      "id": "o2-d2-valid",
+      "samples": 300
+    },
+    {
+      "id": "o2-d4-valid",
+      "samples": 300
+    },
+    {
+      "id": "o2-d8-valid",
+      "samples": 300
+    },
+    {
+      "id": "o2-d16-valid",
+      "samples": 300
+    },
+    {
+      "id": "o2-d4-g10-valid",
+      "samples": 300
+    },
+    {
+      "id": "o2-d4-revoked",
+      "samples": 300
+    },
+    {
+      "id": "o2-d4-badsig",
+      "samples": 300
+    },
+    {
+      "id": "o2-d16-g10-valid",
+      "samples": 300
+    },
+    {
+      "id": "o3a-tracked-s10",
+      "samples": 300
+    },
+    {
+      "id": "o3a-untracked-s10",
+      "samples": 300
+    },
+    {
+      "id": "o3c-active-s10",
+      "samples": 300
+    },
+    {
+      "id": "o3c-revoked-s10",
+      "samples": 300
+    },
+    {
+      "id": "o3c-unknown-s10",
+      "samples": 300
+    },
+    {
+      "id": "o3a-tracked-s10000",
+      "samples": 300
+    },
+    {
+      "id": "o3a-untracked-s10000",
+      "samples": 300
+    },
+    {
+      "id": "o3c-active-s10000",
+      "samples": 300
+    },
+    {
+      "id": "o3c-revoked-s10000",
+      "samples": 300
+    },
+    {
+      "id": "o3c-unknown-s10000",
+      "samples": 300
+    },
+    {
+      "id": "o3b",
+      "samples": 300
+    },
+    {
+      "id": "o4-decision",
+      "samples": 300
+    },
+    {
+      "id": "o4-decision-intent",
+      "samples": 300
+    },
+    {
+      "id": "o4-result",
+      "samples": 300
+    },
+    {
+      "id": "o4-result-decision",
+      "samples": 300
+    },
+    {
+      "id": "o4-stage-mismatch",
+      "samples": 300
+    },
+    {
+      "id": "o4-decision-ref-mismatch",
+      "samples": 300
+    },
+    {
+      "id": "o4-decision-badsig",
+      "samples": 300
+    },
+    {
+      "id": "o4-result-decision-16k",
+      "samples": 300
+    },
+    {
+      "id": "ceiling-o2-d256",
+      "samples": 20,
+      "warmup_calls": 3,
+      "warmup_calls_py": 2
+    }
+  ]
+}

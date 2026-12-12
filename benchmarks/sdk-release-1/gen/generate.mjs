@@ -221,8 +221,10 @@ for (const point of config.points) {
   }
   const dir = join(root, 'fixtures', point.id)
   mkdirSync(dir, { recursive: true })
+  // One instance per line. Both runners read these exact bytes, so the JSON-bytes
+  // boundary decodes and parses the same input in both languages.
   const bytes = instances.map(i => JSON.stringify(i))
-  writeFileSync(join(dir, 'instances.json'), `[${bytes.join(',')}]\n`)
+  writeFileSync(join(dir, 'instances.jsonl'), bytes.join('\n') + '\n')
   const sizes = bytes.map(b => Buffer.byteLength(b)).sort((a, b) => a - b)
   const evSizes = instances.filter(i => i.evidence).map(i => Buffer.byteLength(JSON.stringify(i.evidence))).sort((a, b) => a - b)
   manifest.points.push({
@@ -232,7 +234,7 @@ for (const point of config.points) {
     expected: c.expected, expected_source: c.source,
     instance_bytes: { min: sizes[0], median: sizes[Math.floor(sizes.length / 2)], max: sizes[sizes.length - 1] },
     evidence_bytes: evSizes.length ? { min: evSizes[0], max: evSizes[evSizes.length - 1] } : null,
-    file_sha256: sha256(readFileSync(join(dir, 'instances.json'))),
+    file_sha256: sha256(readFileSync(join(dir, 'instances.jsonl'))),
   })
 }
 manifest.keys = [...keyCache.values()].map(k => ({ id: k.id, verification_method: k.vm, public_key: k.publicKey }))
