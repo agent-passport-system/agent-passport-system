@@ -1,0 +1,572 @@
+{
+  "test_material_only": true,
+  "label_prefix": "aps-sdk-bench-release-1:TEST-ONLY",
+  "generator": "gen/generate.mjs",
+  "issuing_package": {
+    "name": "agent-passport-system",
+    "version": "9.0.5"
+  },
+  "evaluation_time": "2026-12-11T12:00:00.000Z",
+  "config": "pilot-1",
+  "points": [
+    {
+      "id": "o1a",
+      "case": "O1a-verify",
+      "op": "O1a",
+      "params": {},
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "store_size": null,
+      "expected": {
+        "verified": true
+      },
+      "expected_source": "ED",
+      "instance_bytes": {
+        "min": 301,
+        "median": 301,
+        "max": 301
+      },
+      "evidence_bytes": null,
+      "file_sha256": "5a9e0922dd90adadaa7261ccc74c0e0a4c7a60292fc773463294b6e9375d2eb8"
+    },
+    {
+      "id": "o1b-intent",
+      "case": "O1b-intent",
+      "op": "O1b",
+      "params": {
+        "receipt": "intent"
+      },
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "store_size": null,
+      "expected": {
+        "status": "valid"
+      },
+      "expected_source": "RECV",
+      "instance_bytes": {
+        "min": 1876,
+        "median": 1876,
+        "max": 1876
+      },
+      "evidence_bytes": {
+        "min": 1024,
+        "max": 1024
+      },
+      "file_sha256": "2b7a5f1206822ed123eefaee29f4379f7e8c8a1c1ba5e7b6ac5461794e6cab24"
+    },
+    {
+      "id": "o1b-decision",
+      "case": "O1b-decision",
+      "op": "O1b",
+      "params": {
+        "receipt": "decision"
+      },
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "store_size": null,
+      "expected": {
+        "status": "valid"
+      },
+      "expected_source": "RECV",
+      "instance_bytes": {
+        "min": 2187,
+        "median": 2187,
+        "max": 2187
+      },
+      "evidence_bytes": {
+        "min": 1024,
+        "max": 1024
+      },
+      "file_sha256": "7d1cfbb683689c2b52eb608e3cfa6c46011b0fe8a33f2ad468b649aba21493e4"
+    },
+    {
+      "id": "o1b-result",
+      "case": "O1b-result",
+      "op": "O1b",
+      "params": {
+        "receipt": "result"
+      },
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "store_size": null,
+      "expected": {
+        "status": "valid"
+      },
+      "expected_source": "RECV",
+      "instance_bytes": {
+        "min": 2127,
+        "median": 2127,
+        "max": 2127
+      },
+      "evidence_bytes": {
+        "min": 1024,
+        "max": 1024
+      },
+      "file_sha256": "a7112cfaedc5d08f222f05a5aab90a3e920ec9bb93e08981778f9f3ba0ec125f"
+    },
+    {
+      "id": "o2-d4-valid",
+      "case": "O2-valid",
+      "op": "O2",
+      "params": {
+        "depth": 4,
+        "grants": 1,
+        "outcome": "valid"
+      },
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "store_size": null,
+      "expected": {
+        "state": "valid",
+        "first_failure": null
+      },
+      "expected_source": "AUTH",
+      "instance_bytes": {
+        "min": 4381,
+        "median": 4381,
+        "max": 4381
+      },
+      "evidence_bytes": null,
+      "file_sha256": "f961cbf59b7179773098f9057af66248b29e33321692ad7f0246f93fe699f67c"
+    },
+    {
+      "id": "o2-d4-badsig",
+      "case": "O2-bad-signature-leaf",
+      "op": "O2",
+      "params": {
+        "depth": 4,
+        "grants": 1,
+        "outcome": "bad_signature_leaf"
+      },
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "store_size": null,
+      "expected": {
+        "state": "invalid",
+        "first_failure": {
+          "code": "SIGNATURE_INVALID",
+          "index": "leaf"
+        }
+      },
+      "expected_source": "AUTH",
+      "instance_bytes": {
+        "min": 4381,
+        "median": 4381,
+        "max": 4381
+      },
+      "evidence_bytes": null,
+      "file_sha256": "e8ccd29a57edfb6446dd71dc30e3f15e4c1f85a035b7b2c4cddad6c414d23457"
+    },
+    {
+      "id": "o2-d4-revoked",
+      "case": "O2-revoked-leaf",
+      "op": "O2",
+      "params": {
+        "depth": 4,
+        "grants": 1,
+        "outcome": "revoked_leaf"
+      },
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "store_size": null,
+      "expected": {
+        "state": "invalid",
+        "first_failure": {
+          "code": "REVOKED",
+          "index": "leaf"
+        }
+      },
+      "expected_source": "AUTH",
+      "instance_bytes": {
+        "min": 5107,
+        "median": 5107,
+        "max": 5107
+      },
+      "evidence_bytes": null,
+      "file_sha256": "c4d473e1382d93785cb255d28c8cfba777f0e0ab593be44b4f08510b0a2bde5d"
+    },
+    {
+      "id": "o3a-tracked",
+      "case": "O3a-store-tracked",
+      "op": "O3a",
+      "params": {
+        "state": "active",
+        "store_size": 10000
+      },
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "store_size": 10000,
+      "expected": {
+        "tracks": true,
+        "has_record": false
+      },
+      "expected_source": "REV",
+      "instance_bytes": {
+        "min": 998,
+        "median": 998,
+        "max": 998
+      },
+      "evidence_bytes": null,
+      "file_sha256": "c77f143071521a0e4fe5ab8ceefb1377b02104d230b461f2f6e59d4408731717"
+    },
+    {
+      "id": "o3a-untracked",
+      "case": "O3a-store-untracked",
+      "op": "O3a",
+      "params": {
+        "state": "unknown",
+        "store_size": 10000
+      },
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "store_size": 10000,
+      "expected": {
+        "tracks": false,
+        "has_record": false
+      },
+      "expected_source": "REV",
+      "instance_bytes": {
+        "min": 999,
+        "median": 999,
+        "max": 999
+      },
+      "evidence_bytes": null,
+      "file_sha256": "53bec76f085f0c34924e86001e708185542ac206e675297f74408a9ddd9fcf5f"
+    },
+    {
+      "id": "o3b-evidence",
+      "case": "O3b-revocation-evidence",
+      "op": "O3b",
+      "params": {
+        "state": "revoked",
+        "store_size": 10000
+      },
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "store_size": 10000,
+      "expected": {
+        "state": "valid"
+      },
+      "expected_source": "REV",
+      "instance_bytes": {
+        "min": 1688,
+        "median": 1688,
+        "max": 1688
+      },
+      "evidence_bytes": null,
+      "file_sha256": "edf2eeecda5fe143c80ada90d4ecaed01ec4f187e669fd79037722a9cd5dd260"
+    },
+    {
+      "id": "o3c-active",
+      "case": "O3c-resolver-active",
+      "op": "O3c",
+      "params": {
+        "state": "active",
+        "store_size": 10000
+      },
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "store_size": 10000,
+      "expected": {
+        "resolution": "active"
+      },
+      "expected_source": "REV",
+      "instance_bytes": {
+        "min": 998,
+        "median": 998,
+        "max": 998
+      },
+      "evidence_bytes": null,
+      "file_sha256": "bccaf8352ba1311715895030792e13b1a5abaaeba8a67b22ec55d235660068bf"
+    },
+    {
+      "id": "o3c-revoked",
+      "case": "O3c-resolver-revoked",
+      "op": "O3c",
+      "params": {
+        "state": "revoked",
+        "store_size": 10000
+      },
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "store_size": 10000,
+      "expected": {
+        "resolution": "revoked"
+      },
+      "expected_source": "REV",
+      "instance_bytes": {
+        "min": 1688,
+        "median": 1688,
+        "max": 1688
+      },
+      "evidence_bytes": null,
+      "file_sha256": "28cd2f52fe28ceda8d6abc6cf7d1085b0dbc6be31ab8e87233c92684fadacf54"
+    },
+    {
+      "id": "o3c-unknown",
+      "case": "O3c-resolver-unknown",
+      "op": "O3c",
+      "params": {
+        "state": "unknown",
+        "store_size": 10000
+      },
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "store_size": 10000,
+      "expected": {
+        "resolution": "unknown"
+      },
+      "expected_source": "REV",
+      "instance_bytes": {
+        "min": 999,
+        "median": 999,
+        "max": 999
+      },
+      "evidence_bytes": null,
+      "file_sha256": "fc2e749c390f3d9c7b5a8f948eebd9c912aa21a9fc44662160b277afb333e433"
+    },
+    {
+      "id": "o4-decision",
+      "case": "O4-decision",
+      "op": "O4",
+      "params": {
+        "receipt": "decision",
+        "evidence_bytes": 1024
+      },
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "store_size": null,
+      "expected": {
+        "status": "valid",
+        "boundary_identity": "verified",
+        "signer_authority": "verified",
+        "decision_ref_bound": true,
+        "decision_output_bound": true,
+        "temporal_relation_valid": true,
+        "predecessor_bound": "not_checked"
+      },
+      "expected_source": "AXES",
+      "instance_bytes": {
+        "min": 2187,
+        "median": 2187,
+        "max": 2187
+      },
+      "evidence_bytes": {
+        "min": 1024,
+        "max": 1024
+      },
+      "file_sha256": "d7de0e70c13151a373a9e05a75414b0c8dcd6ac5843da45462df9ec2ce8031d2"
+    },
+    {
+      "id": "o4-decision-intent",
+      "case": "O4-decision-with-intent",
+      "op": "O4",
+      "params": {
+        "receipt": "decision",
+        "predecessor": "intent",
+        "evidence_bytes": 1024
+      },
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "store_size": null,
+      "expected": {
+        "status": "valid",
+        "decision_ref_bound": true,
+        "predecessor_bound": true
+      },
+      "expected_source": "SEC",
+      "instance_bytes": {
+        "min": 2981,
+        "median": 2981,
+        "max": 2981
+      },
+      "evidence_bytes": {
+        "min": 1024,
+        "max": 1024
+      },
+      "file_sha256": "0ef2ea30246a5188001cf1a9598d4d8fab260ba749b748aabcf72bac4d21f04a"
+    },
+    {
+      "id": "o4-result",
+      "case": "O4-result",
+      "op": "O4",
+      "params": {
+        "receipt": "result",
+        "evidence_bytes": 1024
+      },
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "store_size": null,
+      "expected": {
+        "status": "valid",
+        "decision_ref_bound": true,
+        "decision_output_bound": "not_applicable",
+        "temporal_relation_valid": "not_applicable",
+        "predecessor_bound": "not_checked"
+      },
+      "expected_source": "AXES",
+      "instance_bytes": {
+        "min": 2127,
+        "median": 2127,
+        "max": 2127
+      },
+      "evidence_bytes": {
+        "min": 1024,
+        "max": 1024
+      },
+      "file_sha256": "293deb9c647fb00d3ca58f19fae228c82db53f77b8a30428a5e971f69039d839"
+    },
+    {
+      "id": "o4-result-decision",
+      "case": "O4-result-with-decision",
+      "op": "O4",
+      "params": {
+        "receipt": "result",
+        "predecessor": "decision",
+        "evidence_bytes": 1024
+      },
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "store_size": null,
+      "expected": {
+        "status": "valid",
+        "decision_ref_bound": true,
+        "decision_output_bound": "not_applicable",
+        "temporal_relation_valid": "not_applicable",
+        "predecessor_bound": true
+      },
+      "expected_source": "AXES",
+      "instance_bytes": {
+        "min": 3232,
+        "median": 3232,
+        "max": 3232
+      },
+      "evidence_bytes": {
+        "min": 1024,
+        "max": 1024
+      },
+      "file_sha256": "0039a99d96e2c68988f6e38e4b2463d68fe4c0a37c3b90db75fbb3a31084c37d"
+    },
+    {
+      "id": "o4-stage-mismatch",
+      "case": "O4-result-stage-mismatch",
+      "op": "O4",
+      "params": {
+        "receipt": "result_stage_mismatch",
+        "predecessor": "decision_other_subject",
+        "evidence_bytes": 1024
+      },
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "store_size": null,
+      "expected": {
+        "status": "invalid",
+        "predecessor_bound": false,
+        "errors_include": "predecessor_subject_agent_mismatch"
+      },
+      "expected_source": "SEC",
+      "instance_bytes": {
+        "min": 3236,
+        "median": 3236,
+        "max": 3236
+      },
+      "evidence_bytes": {
+        "min": 1024,
+        "max": 1024
+      },
+      "file_sha256": "f6140861eb2c11b446632e6f4dfd8e66dfc4e369cce87d175819eeb7437af10c"
+    },
+    {
+      "id": "o4-decision-ref-mismatch",
+      "case": "O4-decision-ref-mismatch",
+      "op": "O4",
+      "params": {
+        "receipt": "decision",
+        "evidence": "tampered",
+        "evidence_bytes": 1024
+      },
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "store_size": null,
+      "expected": {
+        "status": "invalid",
+        "decision_ref_bound": false
+      },
+      "expected_source": "RECV",
+      "instance_bytes": {
+        "min": 2196,
+        "median": 2196,
+        "max": 2196
+      },
+      "evidence_bytes": {
+        "min": 1033,
+        "max": 1033
+      },
+      "file_sha256": "abfab57aad6e5390b6deed7bf1a2ffefb19e6b9f45992f29be39dbc67e17bb7f"
+    },
+    {
+      "id": "o4-decision-badsig",
+      "case": "O4-decision-bad-signature",
+      "op": "O4",
+      "params": {
+        "receipt": "decision_bad_signature",
+        "evidence_bytes": 1024
+      },
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "store_size": null,
+      "expected": {
+        "status": "invalid",
+        "receipt_status": "invalid"
+      },
+      "expected_source": "RECV",
+      "instance_bytes": {
+        "min": 2187,
+        "median": 2187,
+        "max": 2187
+      },
+      "evidence_bytes": {
+        "min": 1024,
+        "max": 1024
+      },
+      "file_sha256": "a4c3b91ea70533ea5c26a416d5f3e55c77b845b955da610f4c2b8a2a809efefe"
+    }
+  ],
+  "keys": [
+    {
+      "id": "did:example:bench-agent-1",
+      "verification_method": "did:example:bench-agent-1#key-1",
+      "public_key": "fd3999735d391361b8245613868f0944005f5c87cab03cd15b2c8c1755054b02"
+    },
+    {
+      "id": "did:example:bench-boundary",
+      "verification_method": "did:example:bench-boundary#key-1",
+      "public_key": "5e28acb43a783ac04a1f246ffb4f0e3c1c48ce30fc9e30988cad168fc682ca63"
+    },
+    {
+      "id": "did:example:bench-agent-other",
+      "verification_method": "did:example:bench-agent-other#key-1",
+      "public_key": "2aed0a68b0dabb115170a2ea3706a8c5681a87d35f9df889ba548d1a8282efc6"
+    },
+    {
+      "id": "did:example:bench-principal",
+      "verification_method": "did:example:bench-principal#key-1",
+      "public_key": "7610ff66763b36084301cd76400924f2f1a5a0ae4955e4bcc2455c8489106934"
+    },
+    {
+      "id": "did:example:bench-agent-2",
+      "verification_method": "did:example:bench-agent-2#key-1",
+      "public_key": "37440746bc4fbda2f12428b19a74822bb84f5b3d85aba8f643e54da641803bdd"
+    },
+    {
+      "id": "did:example:bench-agent-3",
+      "verification_method": "did:example:bench-agent-3#key-1",
+      "public_key": "e8e89dd4879184eda02a03df8f7f1844a4e8c1034ece8b24fbd7065cffb50c7e"
+    },
+    {
+      "id": "did:example:bench-agent-4",
+      "verification_method": "did:example:bench-agent-4#key-1",
+      "public_key": "a44932823cee3377b554847c8096175400ed43773b84a385cccdc6e935530d24"
+    }
+  ]
+}
