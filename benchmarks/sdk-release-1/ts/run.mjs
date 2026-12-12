@@ -214,6 +214,7 @@ const out = {
   timer_step_min_ns: timerStep,
   empty_operation_ns: stats(empty),
   gc_observation: 'PerformanceObserver gc entries whose start falls inside the measured loop, collected after the loop',
+  config_bound: ['language', 'boundary', 'runner_commit', 'host'].every(k => config[k] !== undefined),
   points: [],
 }
 

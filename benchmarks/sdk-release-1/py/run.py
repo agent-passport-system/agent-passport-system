@@ -94,8 +94,8 @@ PINS = {norm(m.group(1)): m.group(2) for m in re.finditer(r"^([A-Za-z0-9_.-]+)==
 _rec_path = Path(sys.prefix) / "aps-bench-installed-wheels.json"
 INSTALLED_RECORD = json.loads(_rec_path.read_text()) if _rec_path.exists() else None
 INSTALLED = {norm(d.metadata["Name"]): d.version for d in md.distributions() if norm(d.metadata["Name"]) != "pip"}
-if INSTALLED_RECORD is None:
-    refuse("no installation record in this environment; create it with py/install.sh")
+if not isinstance(INSTALLED_RECORD, dict) or not INSTALLED_RECORD.get("fresh_environment"):
+    refuse("no current installation record in this environment; create a new one with py/install.sh")
 if INSTALLED_RECORD.get("lock_sha256") != LOCK_SHA:
     refuse("installation record was made from a different requirements.lock")
 if INSTALLED != PINS:
@@ -290,6 +290,7 @@ out = {
     "timer_step_min_ns": timer_step,
     "empty_operation_ns": stats(empty),
     "gc_observation": "gc.callbacks start events during the measured loop",
+    "config_bound": all(k in config for k in ("language", "boundary", "runner_commit", "host")),
     "points": [],
 }
 
