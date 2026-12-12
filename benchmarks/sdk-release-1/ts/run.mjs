@@ -39,6 +39,26 @@ const manifest = JSON.parse(readFileSync(join(root, 'fixtures/manifest.json'), '
 const NOW = manifest.evaluation_time
 const keyTable = new Map(manifest.keys.map(k => [`${k.id}|${k.verification_method}`, k.public_key]))
 
+function refuse(msg) { console.error(`refusing to run: ${msg}`); process.exit(2) }
+const gitHead = (() => { try { return execSync('git rev-parse HEAD', { cwd: root }).toString().trim() } catch { return null } })()
+const gitDirty = (() => { try { return execSync('git status --porcelain -- .', { cwd: root }).toString().trim().length > 0 } catch { return null } })()
+// Host identity, built the same way in both runners so configurations can be bound to it.
+const host = { hostname: os.hostname(), cpu_model: os.cpus()[0]?.model ?? null, os: os.type(), arch: os.arch() }
+const sameHost = (a, b) => ['hostname', 'cpu_model', 'os', 'arch'].every(k => a?.[k] === b?.[k])
+
+// A generated configuration names its language, boundary, runner commit and host. Running
+// it anywhere else is refused.
+if (config.language !== undefined && config.language !== 'ts') refuse(`configuration is for language ${config.language}`)
+if (config.boundary !== undefined && config.boundary !== boundary) refuse(`configuration is for boundary ${config.boundary}, not ${boundary}`)
+if (config.runner_commit !== undefined && (config.runner_commit !== gitHead || gitDirty)) refuse(`configuration is bound to runner commit ${config.runner_commit}, tree is at ${gitHead}${gitDirty ? ' with uncommitted changes' : ''}`)
+if (config.host !== undefined && !sameHost(config.host, host)) refuse(`configuration is bound to host ${JSON.stringify(config.host)}, this is ${JSON.stringify(host)}`)
+
+// The installed package must be the one package-lock.json pins, as npm ci installs it.
+const lockEntry = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8')).packages['node_modules/agent-passport-system']
+const installedEntry = (() => { try { return JSON.parse(readFileSync(join(root, 'node_modules/.package-lock.json'), 'utf8')).packages['node_modules/agent-passport-system'] } catch { return null } })()
+const installedVersion = JSON.parse(readFileSync(join(root, 'node_modules/agent-passport-system/package.json'), 'utf8')).version
+if (!installedEntry || installedEntry.integrity !== lockEntry.integrity || installedVersion !== lockEntry.version) refuse('node_modules does not match package-lock.json; run npm ci')
+
 // Every point must carry a concrete sample count, either its own or the config's.
 for (const cp of config.points) {
   const n = cp.samples ?? config.samples
@@ -174,20 +194,6 @@ for (let i = 0; i < 20000; i++) noop(i)
 const empty = []
 for (let i = 0; i < 10000; i++) { const a = process.hrtime.bigint(); const r = noop(i & 63); const b = process.hrtime.bigint(); empty.push(Number(b - a) + (r & 0)) }
 
-// Empty batch: the batch loop, including the store of each result, around the same
-// empty call. Measured only when a point is batched, at the largest batch size used.
-const batchSizes = config.points.map(p => p.batch).filter(Boolean)
-let emptyBatch = null
-if (batchSizes.length) {
-  const B = Math.max(...batchSizes), n = 2000
-  const sink = new Array(B * n), per = []
-  for (let s = 0; s < n; s++) {
-    const t0 = process.hrtime.bigint()
-    for (let j = 0; j < B; j++) sink[s * B + j] = noop(j & 63)
-    per.push(Number(process.hrtime.bigint() - t0) / B)
-  }
-  emptyBatch = { batch: B, per_call_ns: stats(per), checksum: sink.length }
-}
 
 const out = {
   runner: 'ts/run.mjs', mode, boundary, config: config.name,
@@ -195,11 +201,11 @@ const out = {
     node: process.version, v8: process.versions.v8, openssl: process.versions.openssl,
     platform: `${os.type()} ${os.release()} ${os.arch()}`, cpu: os.cpus()[0]?.model, cpus: os.cpus().length,
     memory_bytes: os.totalmem(), loadavg_start: os.loadavg(),
-    package: { name: 'agent-passport-system', version: JSON.parse(readFileSync(join(root, 'node_modules/agent-passport-system/package.json'), 'utf8')).version,
-      integrity: JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8')).packages['node_modules/agent-passport-system'].integrity },
+    host,
+    package: { name: 'agent-passport-system', version: installedVersion, integrity: installedEntry.integrity, matches_package_lock: true },
     package_lock_sha256: createHash('sha256').update(readFileSync(join(root, 'package-lock.json'))).digest('hex'),
-    runner_commit: (() => { try { return execSync('git rev-parse HEAD', { cwd: root }).toString().trim() } catch { return null } })(),
-    runner_dirty: (() => { try { return execSync('git status --porcelain -- .', { cwd: root }).toString().trim().length > 0 } catch { return null } })(),
+    runner_commit: gitHead,
+    runner_dirty: gitDirty,
     manifest_sha256: createHash('sha256').update(readFileSync(join(root, 'fixtures/manifest.json'))).digest('hex'),
     config_sha256: createHash('sha256').update(readFileSync(configPath)).digest('hex'),
     command: process.argv.join(' '),
@@ -207,7 +213,6 @@ const out = {
   clock_overhead_ns: stats(overhead),
   timer_step_min_ns: timerStep,
   empty_operation_ns: stats(empty),
-  empty_batch: emptyBatch,
   gc_observation: 'PerformanceObserver gc entries whose start falls inside the measured loop, collected after the loop',
   points: [],
 }
@@ -219,7 +224,9 @@ for (const cp of config.points) {
     out.points.push({ id: point.id, op: point.op, params: point.params, boundary_not_applicable: PARSE_NOT_APPLICABLE[point.op] })
     continue
   }
-  const raw = readFileSync(join(root, 'fixtures', point.id, 'instances.jsonl')).toString('utf8').split('\n').filter(Boolean).map(l => Buffer.from(l, 'utf8'))
+  const fileBytes = readFileSync(join(root, 'fixtures', point.id, 'instances.jsonl'))
+  if (createHash('sha256').update(fileBytes).digest('hex') !== point.file_sha256) refuse(`fixture ${point.id} does not match its manifest digest`)
+  const raw = fileBytes.toString('utf8').split('\n').filter(Boolean).map(l => Buffer.from(l, 'utf8'))
   const instances = raw.map(b => JSON.parse(b.toString('utf8')))
   const ctx = setup(point, raw, instances)
   const call = boundary === 'warm' ? ctx.warm : ctx.parse
@@ -293,6 +300,19 @@ for (const cp of config.points) {
     entry.first_use = null
     entry.first_use_note = 'not separable in batch mode: the first batch contains the first use of every measured instance'
     entry.all = diag ? null : stats(samples)
+    if (!diag) {
+      // Empty batch reference for this point: the same loop, the same index computation
+      // and the same result store, around a call that does nothing. Never subtracted.
+      const sink = new Array(calls), es = new Float64Array(target)
+      for (let s = 0; s < target; s++) {
+        const base = s * B
+        const t0 = process.hrtime.bigint()
+        for (let j = 0; j < B; j++) sink[base + j] = noop(W + ((base + j) % M))
+        const t1 = process.hrtime.bigint()
+        es[s] = Number(t1 - t0) / B
+      }
+      entry.empty_batch_reference = { sample_unit: entry.sample_unit, per_call_ns: stats(es), checksum: sink.length }
+    }
   }
   if (diag) {
     const dist = (a) => { const m = new Map(); for (const v of a) m.set(v, (m.get(v) ?? 0) + 1); return Object.fromEntries(m) }

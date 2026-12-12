@@ -19,6 +19,9 @@ import sys
 import time
 from pathlib import Path
 
+import re
+import socket
+
 import nacl
 import nacl.bindings
 from nacl.signing import VerifyKey
@@ -40,6 +43,66 @@ NOW = manifest["evaluation_time"]
 KEYS = {f"{k['id']}|{k['verification_method']}": k["public_key"] for k in manifest["keys"]}
 DIAG = mode == "diagnostic"
 counts = {"key": 0, "revocation": 0}
+
+def refuse(msg):
+    print(f"refusing to run: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+def git(*args):
+    try:
+        return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
+    except Exception:
+        return None
+
+
+def cpu_model():
+    try:
+        if platform.system() == "Darwin":
+            return subprocess.check_output(["sysctl", "-n", "machdep.cpu.brand_string"], text=True).strip()
+        for line in Path("/proc/cpuinfo").read_text().splitlines():
+            if line.startswith("model name"):
+                return line.split(":", 1)[1].strip()
+    except Exception:
+        pass
+    return None
+
+
+GIT_HEAD = git("rev-parse", "HEAD")
+GIT_DIRTY = bool(git("status", "--porcelain", "--", "."))
+# Host identity, built the same way in both runners so configurations can be bound to it.
+HOST = {"hostname": socket.gethostname(), "cpu_model": cpu_model(), "os": platform.system(), "arch": platform.machine()}
+if "language" in config and config["language"] != "py":
+    refuse(f"configuration is for language {config['language']}")
+if "boundary" in config and config["boundary"] != boundary:
+    refuse(f"configuration is for boundary {config['boundary']}, not {boundary}")
+if "runner_commit" in config and (config["runner_commit"] != GIT_HEAD or GIT_DIRTY):
+    refuse(f"configuration is bound to runner commit {config['runner_commit']}, tree is at {GIT_HEAD}{' with uncommitted changes' if GIT_DIRTY else ''}")
+if "host" in config and any(config["host"].get(k) != HOST[k] for k in HOST):
+    refuse(f"configuration is bound to host {config['host']}, this is {HOST}")
+
+
+def norm(name):
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+# Installation provenance: py/install.sh must have built this environment fresh from the
+# hash lock, and the installed distributions must be exactly the locked versions.
+LOCK_BYTES = (ROOT / "py/requirements.lock").read_bytes()
+LOCK_SHA = hashlib.sha256(LOCK_BYTES).hexdigest()
+PINS = {norm(m.group(1)): m.group(2) for m in re.finditer(r"^([A-Za-z0-9_.-]+)==([^ \\\n]+)", LOCK_BYTES.decode(), re.M)}
+_rec_path = Path(sys.prefix) / "aps-bench-installed-wheels.json"
+INSTALLED_RECORD = json.loads(_rec_path.read_text()) if _rec_path.exists() else None
+INSTALLED = {norm(d.metadata["Name"]): d.version for d in md.distributions() if norm(d.metadata["Name"]) != "pip"}
+if INSTALLED_RECORD is None:
+    refuse("no installation record in this environment; create it with py/install.sh")
+if INSTALLED_RECORD.get("lock_sha256") != LOCK_SHA:
+    refuse("installation record was made from a different requirements.lock")
+if INSTALLED != PINS:
+    refuse(f"installed distributions {INSTALLED} differ from the lock {PINS}")
+_wheel_keys = {norm(w["file"].split("-")[0]) + "==" + w["file"].split("-")[1] for w in INSTALLED_RECORD.get("wheels", [])}
+if _wheel_keys != {f"{k}=={v}" for k, v in PINS.items()}:
+    refuse("recorded wheels do not match the locked versions")
 
 for cp in config["points"]:
     n = cp.get("samples", config.get("samples"))
@@ -184,20 +247,6 @@ def stats(samples):
             "p99": nearest_rank(s, 0.99) if len(s) >= 1000 else None, "min": s[0], "max": s[-1]}
 
 
-def git(*args):
-    try:
-        return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
-    except Exception:
-        return None
-
-
-def installed_record():
-    # Written by py/install.sh into the environment: the digest of every wheel that was
-    # downloaded and installed under the hash lock.
-    p = Path(sys.prefix) / "aps-bench-installed-wheels.json"
-    return json.loads(p.read_text()) if p.exists() else None
-
-
 # GC events are counted synchronously by a gc callback, inside the measured loop.
 gc_events = [0]
 gc.callbacks.append(lambda phase, info: gc_events.__setitem__(0, gc_events[0] + (phase == "start")))
@@ -218,19 +267,6 @@ empty = []
 for _i in range(10000):
     a = pc(); noop(_i & 63); b = pc(); empty.append(b - a)
 
-batch_sizes = [cp["batch"] for cp in config["points"] if "batch" in cp]
-empty_batch = None
-if batch_sizes:
-    B = max(batch_sizes); nb = 2000
-    sink = [None] * (B * nb); per = []
-    for s in range(nb):
-        base = s * B
-        t0 = pc()
-        for j in range(B):
-            sink[base + j] = noop(j & 63)
-        per.append((pc() - t0) / B)
-    empty_batch = {"batch": B, "per_call_ns": stats(per), "checksum": len(sink)}
-    del sink
 
 out = {
     "runner": "py/run.py", "mode": mode, "boundary": boundary, "config": config["name"],
@@ -239,12 +275,13 @@ out = {
         "platform": platform.platform(), "machine": platform.machine(), "processor": platform.processor(),
         "cpus": os.cpu_count(), "loadavg_start": os.getloadavg(),
         "package": {"name": "agent-passport-system", "version": md.version("agent-passport-system")},
-        "distributions": sorted(f"{d.metadata['Name']}=={d.version}" for d in md.distributions()),
-        "installed_wheels": installed_record(),
-        "requirements_lock_sha256": hashlib.sha256((ROOT / "py/requirements.lock").read_bytes()).hexdigest(),
+        "host": HOST,
+        "distributions": sorted(f"{k}=={v}" for k, v in INSTALLED.items()),
+        "installation_record": INSTALLED_RECORD,
+        "requirements_lock_sha256": LOCK_SHA,
         "pynacl": md.version("pynacl"),
         "libsodium": nacl.bindings.sodium_version_string().decode() if hasattr(nacl.bindings, "sodium_version_string") else "unavailable: not exposed by this PyNaCl binding",
-        "runner_commit": git("rev-parse", "HEAD"), "runner_dirty": bool(git("status", "--porcelain", "--", ".")),
+        "runner_commit": GIT_HEAD, "runner_dirty": GIT_DIRTY,
         "manifest_sha256": hashlib.sha256((ROOT / "fixtures/manifest.json").read_bytes()).hexdigest(),
         "config_sha256": hashlib.sha256(Path(config_path).read_bytes()).hexdigest(),
         "command": " ".join(sys.argv),
@@ -252,7 +289,6 @@ out = {
     "clock_overhead_ns": stats(overhead),
     "timer_step_min_ns": timer_step,
     "empty_operation_ns": stats(empty),
-    "empty_batch": empty_batch,
     "gc_observation": "gc.callbacks start events during the measured loop",
     "points": [],
 }
@@ -265,7 +301,10 @@ for cp in config["points"]:
         out["points"].append({"id": point["id"], "op": point["op"], "params": point["params"],
                               "boundary_not_applicable": PARSE_NOT_APPLICABLE[point["op"]]})
         continue
-    raw = [line for line in (ROOT / "fixtures" / point["id"] / "instances.jsonl").read_bytes().split(b"\n") if line]
+    file_bytes = (ROOT / "fixtures" / point["id"] / "instances.jsonl").read_bytes()
+    if hashlib.sha256(file_bytes).hexdigest() != point["file_sha256"]:
+        refuse(f"fixture {point['id']} does not match its manifest digest")
+    raw = [line for line in file_bytes.split(b"\n") if line]
     inst = [json.loads(b) for b in raw]
     ctx = setup(point, raw, inst)
     call = ctx["warm"] if boundary == "warm" else ctx["parse"]
@@ -333,6 +372,19 @@ for cp in config["points"]:
         entry["first_use"] = None
         entry["first_use_note"] = "not separable in batch mode: the first batch contains the first use of every measured instance"
         entry["all"] = None if DIAG else stats(samples)
+        if not DIAG:
+            # Empty batch reference for this point: the same loop, the same index computation
+            # and the same result store, around a call that does nothing. Never subtracted.
+            sink = [None] * calls; es = [0] * n
+            for s in range(n):
+                base = s * B
+                t0 = pc()
+                for j in range(B):
+                    sink[base + j] = noop(W + ((base + j) % M))
+                t1 = pc()
+                es[s] = (t1 - t0) / B
+            entry["empty_batch_reference"] = {"sample_unit": entry["sample_unit"], "per_call_ns": stats(es), "checksum": len(sink)}
+            del sink
     if DIAG:
         def dist(a):
             d = {}
