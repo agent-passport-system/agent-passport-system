@@ -7,7 +7,7 @@
     "version": "9.0.5"
   },
   "evaluation_time": "2026-12-11T12:00:00.000Z",
-  "config": "pilot-1",
+  "config": "pilot-2",
   "points": [
     {
       "id": "o1a",
@@ -338,12 +338,14 @@
       "store_size": null,
       "expected": {
         "status": "valid",
+        "receipt_status": "valid",
         "boundary_identity": "verified",
         "signer_authority": "verified",
         "decision_ref_bound": true,
         "decision_output_bound": true,
         "temporal_relation_valid": true,
-        "predecessor_bound": "not_checked"
+        "predecessor_bound": "not_checked",
+        "errors": []
       },
       "expected_source": "AXES",
       "instance_bytes": {
@@ -371,10 +373,16 @@
       "store_size": null,
       "expected": {
         "status": "valid",
+        "receipt_status": "valid",
+        "boundary_identity": "verified",
+        "signer_authority": "verified",
         "decision_ref_bound": true,
-        "predecessor_bound": true
+        "decision_output_bound": true,
+        "temporal_relation_valid": true,
+        "predecessor_bound": true,
+        "errors": []
       },
-      "expected_source": "SEC",
+      "expected_source": "AXES+SEC",
       "instance_bytes": {
         "min": 2981,
         "median": 2981,
@@ -399,10 +407,14 @@
       "store_size": null,
       "expected": {
         "status": "valid",
+        "receipt_status": "valid",
+        "boundary_identity": "verified",
+        "signer_authority": "verified",
         "decision_ref_bound": true,
         "decision_output_bound": "not_applicable",
         "temporal_relation_valid": "not_applicable",
-        "predecessor_bound": "not_checked"
+        "predecessor_bound": "not_checked",
+        "errors": []
       },
       "expected_source": "AXES",
       "instance_bytes": {
@@ -430,10 +442,14 @@
       "store_size": null,
       "expected": {
         "status": "valid",
+        "receipt_status": "valid",
+        "boundary_identity": "verified",
+        "signer_authority": "verified",
         "decision_ref_bound": true,
         "decision_output_bound": "not_applicable",
         "temporal_relation_valid": "not_applicable",
-        "predecessor_bound": true
+        "predecessor_bound": true,
+        "errors": []
       },
       "expected_source": "AXES",
       "instance_bytes": {
@@ -461,10 +477,12 @@
       "store_size": null,
       "expected": {
         "status": "invalid",
+        "signer_authority": "verified",
+        "boundary_identity": "verified",
         "predecessor_bound": false,
         "errors_include": "predecessor_subject_agent_mismatch"
       },
-      "expected_source": "SEC",
+      "expected_source": "SEC+STOP",
       "instance_bytes": {
         "min": 3236,
         "median": 3236,
@@ -490,9 +508,11 @@
       "store_size": null,
       "expected": {
         "status": "invalid",
+        "signer_authority": "verified",
+        "boundary_identity": "verified",
         "decision_ref_bound": false
       },
-      "expected_source": "RECV",
+      "expected_source": "RECV+STOP",
       "instance_bytes": {
         "min": 2196,
         "median": 2196,
@@ -519,7 +539,7 @@
         "status": "invalid",
         "receipt_status": "invalid"
       },
-      "expected_source": "RECV",
+      "expected_source": "RECV+STOP",
       "instance_bytes": {
         "min": 2187,
         "median": 2187,
@@ -530,6 +550,91 @@
         "max": 1024
       },
       "file_sha256": "a4c3b91ea70533ea5c26a416d5f3e55c77b845b955da610f4c2b8a2a809efefe"
+    },
+    {
+      "id": "cal-o2-d16-g10",
+      "case": "O2-valid",
+      "op": "O2",
+      "params": {
+        "depth": 16,
+        "grants": 10,
+        "outcome": "valid"
+      },
+      "warmup_instances": 16,
+      "measured_instances": 16,
+      "store_size": null,
+      "expected": {
+        "state": "valid",
+        "first_failure": null
+      },
+      "expected_source": "AUTH",
+      "instance_bytes": {
+        "min": 19646,
+        "median": 19646,
+        "max": 19646
+      },
+      "evidence_bytes": null,
+      "file_sha256": "7664aa1a3a7f818189ca13fc79e2042157aa19fecec62c5197c73335c8c45449"
+    },
+    {
+      "id": "cal-o2-d256",
+      "case": "O2-valid",
+      "op": "O2",
+      "params": {
+        "depth": 256,
+        "grants": 1,
+        "outcome": "valid"
+      },
+      "warmup_instances": 8,
+      "measured_instances": 8,
+      "store_size": null,
+      "expected": {
+        "state": "valid",
+        "first_failure": null
+      },
+      "expected_source": "AUTH",
+      "instance_bytes": {
+        "min": 280671,
+        "median": 280671,
+        "max": 280671
+      },
+      "evidence_bytes": null,
+      "file_sha256": "817d2ad364bb6b36e4d44150e1b73163dd62c2d292be8c78ab2b0a0265381a04"
+    },
+    {
+      "id": "cal-o4-result-decision-16k",
+      "case": "O4-result-with-decision",
+      "op": "O4",
+      "params": {
+        "receipt": "result",
+        "predecessor": "decision",
+        "evidence_bytes": 16384
+      },
+      "warmup_instances": 16,
+      "measured_instances": 16,
+      "store_size": null,
+      "expected": {
+        "status": "valid",
+        "receipt_status": "valid",
+        "boundary_identity": "verified",
+        "signer_authority": "verified",
+        "decision_ref_bound": true,
+        "decision_output_bound": "not_applicable",
+        "temporal_relation_valid": "not_applicable",
+        "predecessor_bound": true,
+        "errors": []
+      },
+      "expected_source": "AXES",
+      "instance_bytes": {
+        "min": 18592,
+        "median": 18592,
+        "max": 18592
+      },
+      "evidence_bytes": {
+        "min": 16384,
+        "max": 16384
+      },
+      "file_sha256": "697a0d666b8de686f9f5983fa3f0aee9420c0a2edfc055bb23e1c352440e6040"
     }
   ],
   "keys": [
@@ -567,6 +672,1266 @@
       "id": "did:example:bench-agent-4",
       "verification_method": "did:example:bench-agent-4#key-1",
       "public_key": "a44932823cee3377b554847c8096175400ed43773b84a385cccdc6e935530d24"
+    },
+    {
+      "id": "did:example:bench-agent-5",
+      "verification_method": "did:example:bench-agent-5#key-1",
+      "public_key": "3d783cb638755e8e6fca3740e6ad363dc8ff103954a99bf4ad0f05ebd6f8fa32"
+    },
+    {
+      "id": "did:example:bench-agent-6",
+      "verification_method": "did:example:bench-agent-6#key-1",
+      "public_key": "bfdac4de92590d8f33fd6a6c715f48603419552404d8fd4686eea212768b9e89"
+    },
+    {
+      "id": "did:example:bench-agent-7",
+      "verification_method": "did:example:bench-agent-7#key-1",
+      "public_key": "7f00a95bb47dc8098f5d8ebba2da1e4a3b0f49564e2b53a43cfc304e78ff8bb6"
+    },
+    {
+      "id": "did:example:bench-agent-8",
+      "verification_method": "did:example:bench-agent-8#key-1",
+      "public_key": "c63ea14a84a7f2663396c75929a3a7a735e14cf02b3cf43b69203350fd70dd32"
+    },
+    {
+      "id": "did:example:bench-agent-9",
+      "verification_method": "did:example:bench-agent-9#key-1",
+      "public_key": "6df09cd729edf545696a264162c81d235ec654b5bf6b4b7127564002bc75a9d2"
+    },
+    {
+      "id": "did:example:bench-agent-10",
+      "verification_method": "did:example:bench-agent-10#key-1",
+      "public_key": "6f94249119a1ef74f638e3798035e51fa85a448bf14d8c286cfaf667b586a50a"
+    },
+    {
+      "id": "did:example:bench-agent-11",
+      "verification_method": "did:example:bench-agent-11#key-1",
+      "public_key": "323e52ca9a8643a0c799dce458ea8271b0604e17a4ab2f1cb9a3c9a83f202848"
+    },
+    {
+      "id": "did:example:bench-agent-12",
+      "verification_method": "did:example:bench-agent-12#key-1",
+      "public_key": "4231b2e53020912708a2443db621534f35637f350efb25aaa75a4ab874db1f57"
+    },
+    {
+      "id": "did:example:bench-agent-13",
+      "verification_method": "did:example:bench-agent-13#key-1",
+      "public_key": "716bada0ff10dd86d5d192b1e51fa22c9f2509e564f5f29c8ee4ab689dbe1974"
+    },
+    {
+      "id": "did:example:bench-agent-14",
+      "verification_method": "did:example:bench-agent-14#key-1",
+      "public_key": "a8ec620055d81bd3f0b9d85bcd8feb5ad6c342adf38cf8973412702ac6b0dde4"
+    },
+    {
+      "id": "did:example:bench-agent-15",
+      "verification_method": "did:example:bench-agent-15#key-1",
+      "public_key": "cfd3ed403383737f84137381d5a79e6dc55e2942118d0466d1c5e1dbfe5d8a7f"
+    },
+    {
+      "id": "did:example:bench-agent-16",
+      "verification_method": "did:example:bench-agent-16#key-1",
+      "public_key": "7c2084d7a1eb2a5cbd507e1153144bdfcd3a4d0aae156b12349e787be0281c0e"
+    },
+    {
+      "id": "did:example:bench-agent-17",
+      "verification_method": "did:example:bench-agent-17#key-1",
+      "public_key": "4062017fba603dfd472578b3a00a3cc68b06e1f075736c2553e8fb70e3d2e543"
+    },
+    {
+      "id": "did:example:bench-agent-18",
+      "verification_method": "did:example:bench-agent-18#key-1",
+      "public_key": "bce80fb1a1928051aacdefeb8cf51a0913a840699e2fc983cabaf43eac757335"
+    },
+    {
+      "id": "did:example:bench-agent-19",
+      "verification_method": "did:example:bench-agent-19#key-1",
+      "public_key": "aa50cff51e6324dce7f81f13a66eee49fc600e16282996490b006723eafc776e"
+    },
+    {
+      "id": "did:example:bench-agent-20",
+      "verification_method": "did:example:bench-agent-20#key-1",
+      "public_key": "f48aa054e7e8c377f5d476bfa95fe760567484a62ba3b2318793fefd76725b56"
+    },
+    {
+      "id": "did:example:bench-agent-21",
+      "verification_method": "did:example:bench-agent-21#key-1",
+      "public_key": "1e8a3b3e341a9b8ce7d0a7b7eaac1aba47c4d97a4ecc36f20c0dcf7c0469a497"
+    },
+    {
+      "id": "did:example:bench-agent-22",
+      "verification_method": "did:example:bench-agent-22#key-1",
+      "public_key": "464e9b3318f43f9924ff9443ad4524cc14dfdd0b65d227bbf4249fde9cd73259"
+    },
+    {
+      "id": "did:example:bench-agent-23",
+      "verification_method": "did:example:bench-agent-23#key-1",
+      "public_key": "2f55ff4786f2f26ce1339699fafa10ae69f241f29ffbcb24ef2438a883758b1a"
+    },
+    {
+      "id": "did:example:bench-agent-24",
+      "verification_method": "did:example:bench-agent-24#key-1",
+      "public_key": "b1beb06d11d453e5b3f81dfbc256bc3783ff6bba9ffd5be84e6f77eb7bbe61d7"
+    },
+    {
+      "id": "did:example:bench-agent-25",
+      "verification_method": "did:example:bench-agent-25#key-1",
+      "public_key": "3003069c95d8635549e0149a0f487728190d41ef9241e46f76a9e1f544f10732"
+    },
+    {
+      "id": "did:example:bench-agent-26",
+      "verification_method": "did:example:bench-agent-26#key-1",
+      "public_key": "b542c19823a2cf551d92758482c63ae2f20c24d53abf42f0c9903a1d209c5255"
+    },
+    {
+      "id": "did:example:bench-agent-27",
+      "verification_method": "did:example:bench-agent-27#key-1",
+      "public_key": "6abb01e420e4490d5d100b4b684ee7f6f2e8935b37990abd0cf66a0212d40665"
+    },
+    {
+      "id": "did:example:bench-agent-28",
+      "verification_method": "did:example:bench-agent-28#key-1",
+      "public_key": "15df2e7b3551737ba9a89ec1caf414e406c2487dc74a69a5e6fb52df528c2daa"
+    },
+    {
+      "id": "did:example:bench-agent-29",
+      "verification_method": "did:example:bench-agent-29#key-1",
+      "public_key": "89855707b1fd501b57a8911cb2c641fea5e00265c5aa2523f41e47ab7bcfcc74"
+    },
+    {
+      "id": "did:example:bench-agent-30",
+      "verification_method": "did:example:bench-agent-30#key-1",
+      "public_key": "cce332a0b5ab4a9c59caf928c9e32c84e6bf9eba173cca5fbb18be14f0813ba9"
+    },
+    {
+      "id": "did:example:bench-agent-31",
+      "verification_method": "did:example:bench-agent-31#key-1",
+      "public_key": "5fde266ddd4ba716b523443c39ad4d73666cc7942affe3c98f66f44e15683c0a"
+    },
+    {
+      "id": "did:example:bench-agent-32",
+      "verification_method": "did:example:bench-agent-32#key-1",
+      "public_key": "7f28a4463ea6fb826635c5d5daaf20d4954e9c756ae5bd437622096c0bad5f15"
+    },
+    {
+      "id": "did:example:bench-agent-33",
+      "verification_method": "did:example:bench-agent-33#key-1",
+      "public_key": "4e53512bd07ecdd8d1b240110174f3e8767dbd5f0d9978b9aa2087fd36e12d71"
+    },
+    {
+      "id": "did:example:bench-agent-34",
+      "verification_method": "did:example:bench-agent-34#key-1",
+      "public_key": "e0aaec9669f0c7314dc8415bc779f09e340f5b6f728aa17f88810b942ebd425f"
+    },
+    {
+      "id": "did:example:bench-agent-35",
+      "verification_method": "did:example:bench-agent-35#key-1",
+      "public_key": "ffbeef3ca5839f1ba14a9c7579782e469e37aa8d2114d76f3cea22a6184b55a6"
+    },
+    {
+      "id": "did:example:bench-agent-36",
+      "verification_method": "did:example:bench-agent-36#key-1",
+      "public_key": "0b5c5ded53cef6b11b931908de4097bb8d97ad41894f4db8229a26c188ab18cf"
+    },
+    {
+      "id": "did:example:bench-agent-37",
+      "verification_method": "did:example:bench-agent-37#key-1",
+      "public_key": "246f79dab570f4c11fe4b39b148d19c7a0bc1ac9e402af302fcb5f35b4e33167"
+    },
+    {
+      "id": "did:example:bench-agent-38",
+      "verification_method": "did:example:bench-agent-38#key-1",
+      "public_key": "174b002eef2b99cb9ccf590a58001c500641e83f11b11e37f64302c7f09587dc"
+    },
+    {
+      "id": "did:example:bench-agent-39",
+      "verification_method": "did:example:bench-agent-39#key-1",
+      "public_key": "bbf1ba473812aa5df0fc0b0139a9030a4fb46bd7eda326f3a50b4c5a8f0e8108"
+    },
+    {
+      "id": "did:example:bench-agent-40",
+      "verification_method": "did:example:bench-agent-40#key-1",
+      "public_key": "476575c0767333d1f4f50956898f2c91195645d486f83a913c363cc9f0cf9389"
+    },
+    {
+      "id": "did:example:bench-agent-41",
+      "verification_method": "did:example:bench-agent-41#key-1",
+      "public_key": "8b162c79316e8408c822e4fac86173373e9418777bfc28de8c430dd653c3f80b"
+    },
+    {
+      "id": "did:example:bench-agent-42",
+      "verification_method": "did:example:bench-agent-42#key-1",
+      "public_key": "04d7c088099432bd7fda78ef34a32dc7c3ab88c98c16fcc2a2ff6ebf3c109ac4"
+    },
+    {
+      "id": "did:example:bench-agent-43",
+      "verification_method": "did:example:bench-agent-43#key-1",
+      "public_key": "6a4868e066e50b42c0164f4999756f3cb053919b5ff8d12c82f041285bad2f8e"
+    },
+    {
+      "id": "did:example:bench-agent-44",
+      "verification_method": "did:example:bench-agent-44#key-1",
+      "public_key": "88ce9218c31884790c2511ceb90d068306f951a8f0270ee0483d49da57f3a85b"
+    },
+    {
+      "id": "did:example:bench-agent-45",
+      "verification_method": "did:example:bench-agent-45#key-1",
+      "public_key": "7b41d661a138944caee3733d32f21430e37f39674418abb9844642f278e76fb2"
+    },
+    {
+      "id": "did:example:bench-agent-46",
+      "verification_method": "did:example:bench-agent-46#key-1",
+      "public_key": "d7d94695a3f8026ff0ea7cd7f805afe21ffb50e9a59c0585b97c4e787d09800b"
+    },
+    {
+      "id": "did:example:bench-agent-47",
+      "verification_method": "did:example:bench-agent-47#key-1",
+      "public_key": "5a634e85a9151f57825d51c1d9243d362c874a657510471824487148ce62a949"
+    },
+    {
+      "id": "did:example:bench-agent-48",
+      "verification_method": "did:example:bench-agent-48#key-1",
+      "public_key": "318207b486df6a726f6f4ccb57bbd04907cfb58bb2bc9afb0c7fdceee0d8fcbd"
+    },
+    {
+      "id": "did:example:bench-agent-49",
+      "verification_method": "did:example:bench-agent-49#key-1",
+      "public_key": "9fcd121fde007462a0f2020415afd1ae0e4a46c91fbf91e8892e75c9e8f7ae33"
+    },
+    {
+      "id": "did:example:bench-agent-50",
+      "verification_method": "did:example:bench-agent-50#key-1",
+      "public_key": "8d2168d0ef477259f6ad0652cb4201c68a8f04be79f373e3b8e66f2dc7866c45"
+    },
+    {
+      "id": "did:example:bench-agent-51",
+      "verification_method": "did:example:bench-agent-51#key-1",
+      "public_key": "00a5443b0cbee3d467a53d55d22aa064efa88efab0fd6e8c4ab1a5ec16c641b3"
+    },
+    {
+      "id": "did:example:bench-agent-52",
+      "verification_method": "did:example:bench-agent-52#key-1",
+      "public_key": "4d87e9b07bb506ce6e7623395279a7f471690b3368010451255bbba7c4ee9f8f"
+    },
+    {
+      "id": "did:example:bench-agent-53",
+      "verification_method": "did:example:bench-agent-53#key-1",
+      "public_key": "cdb68b915f4fa525846b56ba644f7da33fa294db4a5dd7959f3c043b8f6d09b6"
+    },
+    {
+      "id": "did:example:bench-agent-54",
+      "verification_method": "did:example:bench-agent-54#key-1",
+      "public_key": "b5454087ef4ab4dc385d721633f6cdccac636be5df58ab40e5a6dd6b933af4f0"
+    },
+    {
+      "id": "did:example:bench-agent-55",
+      "verification_method": "did:example:bench-agent-55#key-1",
+      "public_key": "a0dcac6f725079ce65457c4976ff7e71782d25b728a44037308f11431dbd0dfc"
+    },
+    {
+      "id": "did:example:bench-agent-56",
+      "verification_method": "did:example:bench-agent-56#key-1",
+      "public_key": "7f4519ace27f7677c9ce1793d2affebb6d33f7cf2f2d2a41adb2b16a6b08fb1f"
+    },
+    {
+      "id": "did:example:bench-agent-57",
+      "verification_method": "did:example:bench-agent-57#key-1",
+      "public_key": "1594c58b1fa40d0dd74673129fe700a1cd30b1702ae5b7bc79910b3fa7d8173e"
+    },
+    {
+      "id": "did:example:bench-agent-58",
+      "verification_method": "did:example:bench-agent-58#key-1",
+      "public_key": "762af91e832da4b7c24c39aefade708ac1c7eec654142003fd64d1beec0863d4"
+    },
+    {
+      "id": "did:example:bench-agent-59",
+      "verification_method": "did:example:bench-agent-59#key-1",
+      "public_key": "3ac04c69e9ead9c57f6ba46d029b3cdba401a6323d20e7e2ed316a1fa80e5d74"
+    },
+    {
+      "id": "did:example:bench-agent-60",
+      "verification_method": "did:example:bench-agent-60#key-1",
+      "public_key": "c3feb6fbe3fc983add85e351b474edac12f36ecda974ac556ecf4a9b7a6889e2"
+    },
+    {
+      "id": "did:example:bench-agent-61",
+      "verification_method": "did:example:bench-agent-61#key-1",
+      "public_key": "e9f53ce64ea4810c607092ed7e299b4e5c8e21ab269a94d5a306e134778b345a"
+    },
+    {
+      "id": "did:example:bench-agent-62",
+      "verification_method": "did:example:bench-agent-62#key-1",
+      "public_key": "897818e01f41e552cbf2ce8f1620bd40001ec4488a0e7def9e4ef47af8930c11"
+    },
+    {
+      "id": "did:example:bench-agent-63",
+      "verification_method": "did:example:bench-agent-63#key-1",
+      "public_key": "64e5e2144119ed98e8019efe026ec89d484b14456288e59bc4bae7bca0e17844"
+    },
+    {
+      "id": "did:example:bench-agent-64",
+      "verification_method": "did:example:bench-agent-64#key-1",
+      "public_key": "0ca6a89c22c303d033729679158b09fbefc4c02ff326fd33eb02f9fb2f5b9570"
+    },
+    {
+      "id": "did:example:bench-agent-65",
+      "verification_method": "did:example:bench-agent-65#key-1",
+      "public_key": "c42f274dd6d69da62c0d576602981514fcbce9f887b5ec44dec317c39ec8f9a2"
+    },
+    {
+      "id": "did:example:bench-agent-66",
+      "verification_method": "did:example:bench-agent-66#key-1",
+      "public_key": "05dacdc8d91513acf139899447525d31cd936b2872a219ca706e92c6eef3bf35"
+    },
+    {
+      "id": "did:example:bench-agent-67",
+      "verification_method": "did:example:bench-agent-67#key-1",
+      "public_key": "a2d4e5912ae3498c37a3bf8f56eb3e39cec95f0b65bccc8cc63b1934d64a8403"
+    },
+    {
+      "id": "did:example:bench-agent-68",
+      "verification_method": "did:example:bench-agent-68#key-1",
+      "public_key": "9a23f6b9a69d4dd70b3ad835d21a74c09f36f0330de7c04d4557630f632617c1"
+    },
+    {
+      "id": "did:example:bench-agent-69",
+      "verification_method": "did:example:bench-agent-69#key-1",
+      "public_key": "213ba42ae83745b5656f70992cb5fd21eff557a3d0eb2b25cd00117a1187ef13"
+    },
+    {
+      "id": "did:example:bench-agent-70",
+      "verification_method": "did:example:bench-agent-70#key-1",
+      "public_key": "de5455e8a16496efc1b77303c6fd25c4309f1439b8d82910c6654068a6f65cda"
+    },
+    {
+      "id": "did:example:bench-agent-71",
+      "verification_method": "did:example:bench-agent-71#key-1",
+      "public_key": "d752a96ac3284ccd6a6683ccaee36c085de6e7d7bf26589c4fb7764d485ac00d"
+    },
+    {
+      "id": "did:example:bench-agent-72",
+      "verification_method": "did:example:bench-agent-72#key-1",
+      "public_key": "7cc775209756ef0e7b8f849c64268258e01a5c173cd12b0511e259467e74fd3e"
+    },
+    {
+      "id": "did:example:bench-agent-73",
+      "verification_method": "did:example:bench-agent-73#key-1",
+      "public_key": "77518c9e05d81ad7335134f37d9237d648d31ac73471edbcade55d4f4644326a"
+    },
+    {
+      "id": "did:example:bench-agent-74",
+      "verification_method": "did:example:bench-agent-74#key-1",
+      "public_key": "98829a2537c1b25eea7b4440ad05376e906f6c793645e57f680082ddeddb802f"
+    },
+    {
+      "id": "did:example:bench-agent-75",
+      "verification_method": "did:example:bench-agent-75#key-1",
+      "public_key": "086e0080cd63373526be9fd74720956a7487b785c710575f0de40cd1cf0017bf"
+    },
+    {
+      "id": "did:example:bench-agent-76",
+      "verification_method": "did:example:bench-agent-76#key-1",
+      "public_key": "188a71948dcfd0f8042a59db73fe5319e4603755d3426843e3602570e5c136f5"
+    },
+    {
+      "id": "did:example:bench-agent-77",
+      "verification_method": "did:example:bench-agent-77#key-1",
+      "public_key": "4d8f53cf7b89a2c06b910c90ca2d8bcc5281e0f4bd56aa0a6bec4da7e7721f7f"
+    },
+    {
+      "id": "did:example:bench-agent-78",
+      "verification_method": "did:example:bench-agent-78#key-1",
+      "public_key": "86cd89e2de57c7865b83df022af74c941a1c52b978900941907579dae927cd7a"
+    },
+    {
+      "id": "did:example:bench-agent-79",
+      "verification_method": "did:example:bench-agent-79#key-1",
+      "public_key": "d75936b636ad54483cc97bfb531afdf2d1702c4d9c2f9f4ab114c5f6d6cd6939"
+    },
+    {
+      "id": "did:example:bench-agent-80",
+      "verification_method": "did:example:bench-agent-80#key-1",
+      "public_key": "d24af92dce641cd86b13daf7514ce16910f2b430d04605f0ff0f3ff29be3dd6d"
+    },
+    {
+      "id": "did:example:bench-agent-81",
+      "verification_method": "did:example:bench-agent-81#key-1",
+      "public_key": "a4207ce6319072914d4afe95448f893ae9d5e92232c5628e0f525ec6634bfa95"
+    },
+    {
+      "id": "did:example:bench-agent-82",
+      "verification_method": "did:example:bench-agent-82#key-1",
+      "public_key": "649bfd1a7b79dd9cea3c6d282eab8cc4472e9d997eec72e32dc80a30080de412"
+    },
+    {
+      "id": "did:example:bench-agent-83",
+      "verification_method": "did:example:bench-agent-83#key-1",
+      "public_key": "acef9d07e0278beb1c655d6b0f9854c572fda2f36e73b507cdbf7f8a89b69a24"
+    },
+    {
+      "id": "did:example:bench-agent-84",
+      "verification_method": "did:example:bench-agent-84#key-1",
+      "public_key": "4380a76321540a639c07aaed959ce4b50583424b23f73d1abd0ab806dae8557f"
+    },
+    {
+      "id": "did:example:bench-agent-85",
+      "verification_method": "did:example:bench-agent-85#key-1",
+      "public_key": "46c2bd60636b87861c80f0dcfac71322dff02b6a37a2f63a046a6ba50b7db75a"
+    },
+    {
+      "id": "did:example:bench-agent-86",
+      "verification_method": "did:example:bench-agent-86#key-1",
+      "public_key": "71f24225d4885a421b400f029f86bcc61728b51e83ed7add094b7124a081e477"
+    },
+    {
+      "id": "did:example:bench-agent-87",
+      "verification_method": "did:example:bench-agent-87#key-1",
+      "public_key": "196646f6353724900d74370ecf72cb19ddf2a493d28364ee8eb14422e72559bc"
+    },
+    {
+      "id": "did:example:bench-agent-88",
+      "verification_method": "did:example:bench-agent-88#key-1",
+      "public_key": "37ea49832b83fecc8eaf5e697b2ae6c551ce2845d4fc97d58bdf8a025e70d2ab"
+    },
+    {
+      "id": "did:example:bench-agent-89",
+      "verification_method": "did:example:bench-agent-89#key-1",
+      "public_key": "174b0fc24ca92f008c87b4237a055aa6ae825b7728679b291403d9ec1d4dc181"
+    },
+    {
+      "id": "did:example:bench-agent-90",
+      "verification_method": "did:example:bench-agent-90#key-1",
+      "public_key": "7c39b9b9b2b524edb05a9fae2585f62abfb4ca806fdb63e19137eb51f5a94174"
+    },
+    {
+      "id": "did:example:bench-agent-91",
+      "verification_method": "did:example:bench-agent-91#key-1",
+      "public_key": "64ce4becc2733fe6be98ec398040fe3f27f83de08f2de2ae55d39d5676e85769"
+    },
+    {
+      "id": "did:example:bench-agent-92",
+      "verification_method": "did:example:bench-agent-92#key-1",
+      "public_key": "558f0e85c85602e2a8f4ae99de82ae5799fb144b9fd945da015efdc068487acb"
+    },
+    {
+      "id": "did:example:bench-agent-93",
+      "verification_method": "did:example:bench-agent-93#key-1",
+      "public_key": "60d3380f0ded9e40b902bf84cb14446c113b8285761b8170a55a198b610b5237"
+    },
+    {
+      "id": "did:example:bench-agent-94",
+      "verification_method": "did:example:bench-agent-94#key-1",
+      "public_key": "6dfb2af66ddb9bdb570029ab7ef4b8d08a77f86702409bd9fe6bfbeb7a8b7450"
+    },
+    {
+      "id": "did:example:bench-agent-95",
+      "verification_method": "did:example:bench-agent-95#key-1",
+      "public_key": "a48950b84382a58a5d01ce9742b8ebfda508ace7196245af84c9c3d671e58d00"
+    },
+    {
+      "id": "did:example:bench-agent-96",
+      "verification_method": "did:example:bench-agent-96#key-1",
+      "public_key": "3a8224204815a769126b1680b8deed3550f0f10ecee7c89bcc54bf3b27b43715"
+    },
+    {
+      "id": "did:example:bench-agent-97",
+      "verification_method": "did:example:bench-agent-97#key-1",
+      "public_key": "db0159022ce37143d5cd381d86d339c01fa66196a07d6a7475df82d489a2ead9"
+    },
+    {
+      "id": "did:example:bench-agent-98",
+      "verification_method": "did:example:bench-agent-98#key-1",
+      "public_key": "45ef2ce313cef77cdf73a23b65a4169c652d4e8368906be7d3453d2e9b858b14"
+    },
+    {
+      "id": "did:example:bench-agent-99",
+      "verification_method": "did:example:bench-agent-99#key-1",
+      "public_key": "54df0fe176fb219c347a7abd851f193e011a93b9469c14b7d2dad1681e2808e2"
+    },
+    {
+      "id": "did:example:bench-agent-100",
+      "verification_method": "did:example:bench-agent-100#key-1",
+      "public_key": "cb04ef2b6e64873806e20a7b850de0b4b4aedef2f6ce660143341865a0510c30"
+    },
+    {
+      "id": "did:example:bench-agent-101",
+      "verification_method": "did:example:bench-agent-101#key-1",
+      "public_key": "41ec8a3040a56068555a2368b1b4453206e18e520917b25e9347496cbad3ee20"
+    },
+    {
+      "id": "did:example:bench-agent-102",
+      "verification_method": "did:example:bench-agent-102#key-1",
+      "public_key": "13e501243c83ba39e633028b719d7d57dd897561a88809edb6e6ede44b0b607c"
+    },
+    {
+      "id": "did:example:bench-agent-103",
+      "verification_method": "did:example:bench-agent-103#key-1",
+      "public_key": "f6c589789d94db846745a1d83fb031572d3a9da6c4e35fee83981cfdb40ab2bf"
+    },
+    {
+      "id": "did:example:bench-agent-104",
+      "verification_method": "did:example:bench-agent-104#key-1",
+      "public_key": "9a90abbe98f970f64d33d469d0c988f9ed59a9b7b83ab2668a2d9798603ad85a"
+    },
+    {
+      "id": "did:example:bench-agent-105",
+      "verification_method": "did:example:bench-agent-105#key-1",
+      "public_key": "42dd3bec5ee97e47e19d9f051f883795e912a20ac5ae21ee85b2f7fea1186959"
+    },
+    {
+      "id": "did:example:bench-agent-106",
+      "verification_method": "did:example:bench-agent-106#key-1",
+      "public_key": "a147d8148f9cb6c05cbb43c28188f2450614aa476a1c121a28c456e7c7ad3631"
+    },
+    {
+      "id": "did:example:bench-agent-107",
+      "verification_method": "did:example:bench-agent-107#key-1",
+      "public_key": "28cd556203590cea092e65a8ad3be473f9a537f7fb6ffc21024cb6793f2b02b5"
+    },
+    {
+      "id": "did:example:bench-agent-108",
+      "verification_method": "did:example:bench-agent-108#key-1",
+      "public_key": "98acd7d701d5bdd87b7b2bc90890f50ffda9bf85355bf4f0e02310f283957e46"
+    },
+    {
+      "id": "did:example:bench-agent-109",
+      "verification_method": "did:example:bench-agent-109#key-1",
+      "public_key": "bf9e858a949de35eb3b26a10581db00950437b609f345b20ae52770784ae71da"
+    },
+    {
+      "id": "did:example:bench-agent-110",
+      "verification_method": "did:example:bench-agent-110#key-1",
+      "public_key": "15c3d9a5fba5947aa9c7953c5d39360c08c37e15bf3ddafde1eece5192009916"
+    },
+    {
+      "id": "did:example:bench-agent-111",
+      "verification_method": "did:example:bench-agent-111#key-1",
+      "public_key": "ede44e1f068fdead7b2f493f3b88c527e5aaca44b391e5c17676435f57a9d6dc"
+    },
+    {
+      "id": "did:example:bench-agent-112",
+      "verification_method": "did:example:bench-agent-112#key-1",
+      "public_key": "46e783d93c5d7058bacd3f8371025368a1de7c9ea48ff43f3acf12e14919ac68"
+    },
+    {
+      "id": "did:example:bench-agent-113",
+      "verification_method": "did:example:bench-agent-113#key-1",
+      "public_key": "0b5d3143a7fdbc83691fb9a111c583bbab4e01d7dac0858b3e204d2c9fb543f7"
+    },
+    {
+      "id": "did:example:bench-agent-114",
+      "verification_method": "did:example:bench-agent-114#key-1",
+      "public_key": "d40a7ed389ef83546f9c6af65a9eec2fa22a404f5db5d42f3b1360039dcb8e22"
+    },
+    {
+      "id": "did:example:bench-agent-115",
+      "verification_method": "did:example:bench-agent-115#key-1",
+      "public_key": "e95eb7361d62e27e9ce1b212ab6ff6431a0e2ed7ff3dfaf0f702fb81a69e9ad7"
+    },
+    {
+      "id": "did:example:bench-agent-116",
+      "verification_method": "did:example:bench-agent-116#key-1",
+      "public_key": "7371e2e679c11e4dfe0dfc08a932b712a40c17817da60e12d472513a89b66e79"
+    },
+    {
+      "id": "did:example:bench-agent-117",
+      "verification_method": "did:example:bench-agent-117#key-1",
+      "public_key": "0b00ad1e1d07fc4c0e4af0c68a51aee450fa50ac6971b3a6a15823002beb9b23"
+    },
+    {
+      "id": "did:example:bench-agent-118",
+      "verification_method": "did:example:bench-agent-118#key-1",
+      "public_key": "1661fd41f5c32b2322755417cc11622f40795107d6e8ae371449f1aa2db94121"
+    },
+    {
+      "id": "did:example:bench-agent-119",
+      "verification_method": "did:example:bench-agent-119#key-1",
+      "public_key": "e53d67cf9e968a239c1ca300ea691b54edb7ae1057656fe60441423ea76e251c"
+    },
+    {
+      "id": "did:example:bench-agent-120",
+      "verification_method": "did:example:bench-agent-120#key-1",
+      "public_key": "ad4a6eb4e1ad7990c890e1303548856cf7d0c310b2bac31df934740b76c88b83"
+    },
+    {
+      "id": "did:example:bench-agent-121",
+      "verification_method": "did:example:bench-agent-121#key-1",
+      "public_key": "0e548798605451fb32cd01b771c6b235d7f468ab6dc37c45b6c41ab13cbc0894"
+    },
+    {
+      "id": "did:example:bench-agent-122",
+      "verification_method": "did:example:bench-agent-122#key-1",
+      "public_key": "d4da7a6696544c870e7b5ecc2d55bac93c7bf29c9c69b81a0f88c581187125d0"
+    },
+    {
+      "id": "did:example:bench-agent-123",
+      "verification_method": "did:example:bench-agent-123#key-1",
+      "public_key": "e081383d06c8b096f6562d4f53f0a883575809a40ebff9ee6237224949c75a61"
+    },
+    {
+      "id": "did:example:bench-agent-124",
+      "verification_method": "did:example:bench-agent-124#key-1",
+      "public_key": "96ca8163344eca59221dfeeabd30316c1c159db4ef891d44f948711739b9b4e2"
+    },
+    {
+      "id": "did:example:bench-agent-125",
+      "verification_method": "did:example:bench-agent-125#key-1",
+      "public_key": "8ae413a82e8972768b208fe7606a5daa5d992d8be9114094eb832750bd3bd4fa"
+    },
+    {
+      "id": "did:example:bench-agent-126",
+      "verification_method": "did:example:bench-agent-126#key-1",
+      "public_key": "4b4f41f2076981f89049b46ccd1ba75590ae9725500f8dd01ba891625c66585c"
+    },
+    {
+      "id": "did:example:bench-agent-127",
+      "verification_method": "did:example:bench-agent-127#key-1",
+      "public_key": "3270a5a73f0ff13abc97ad10da084b8118f1ea7f6ae13931d2623e1e13b06c82"
+    },
+    {
+      "id": "did:example:bench-agent-128",
+      "verification_method": "did:example:bench-agent-128#key-1",
+      "public_key": "563296047eed0888720e0c9323445dea10b6b7f05c5844bdfa66d2c50f4bd294"
+    },
+    {
+      "id": "did:example:bench-agent-129",
+      "verification_method": "did:example:bench-agent-129#key-1",
+      "public_key": "d93d03a08c80d2e2c2915a8eb191439a9a28736df078c910da2eb3baa174788d"
+    },
+    {
+      "id": "did:example:bench-agent-130",
+      "verification_method": "did:example:bench-agent-130#key-1",
+      "public_key": "cb9bcc6be61cb84e5b84f819483a3e7eee1e9badeeb6a9d85c8c207c9fcc3a7a"
+    },
+    {
+      "id": "did:example:bench-agent-131",
+      "verification_method": "did:example:bench-agent-131#key-1",
+      "public_key": "336057411cb92a56f3f5fcd60d57986b783bff6ef7127aaec3a2278062a428fa"
+    },
+    {
+      "id": "did:example:bench-agent-132",
+      "verification_method": "did:example:bench-agent-132#key-1",
+      "public_key": "545f938b711c14f2b8d3f1cb9d19d0a3a66f526f29ba69ddf295160561b2a65a"
+    },
+    {
+      "id": "did:example:bench-agent-133",
+      "verification_method": "did:example:bench-agent-133#key-1",
+      "public_key": "b4ef479d7fd24005c6b5d5b54ac993d4b599d7b53e06874438e4ed2b38772b5e"
+    },
+    {
+      "id": "did:example:bench-agent-134",
+      "verification_method": "did:example:bench-agent-134#key-1",
+      "public_key": "c115094da207d2e1771bd9eb268538f2a369c22634cfb3574f284aa50d620eae"
+    },
+    {
+      "id": "did:example:bench-agent-135",
+      "verification_method": "did:example:bench-agent-135#key-1",
+      "public_key": "5b6fedc5edefedb8509e614eaf3eb2703e9ef3657b2b4c476830007cadb4909b"
+    },
+    {
+      "id": "did:example:bench-agent-136",
+      "verification_method": "did:example:bench-agent-136#key-1",
+      "public_key": "89b982b82c4e7dc5e2a2b325fd9ff8c92e6a4c00b6606cd4c7ac2a0c2c5db92b"
+    },
+    {
+      "id": "did:example:bench-agent-137",
+      "verification_method": "did:example:bench-agent-137#key-1",
+      "public_key": "2968b928dc00d20341d4984431d9fd9d049188503e1b766e92f6b84cd359ccfd"
+    },
+    {
+      "id": "did:example:bench-agent-138",
+      "verification_method": "did:example:bench-agent-138#key-1",
+      "public_key": "b091fa11fc40d2e931f943dcb7fba67d7d195e937b6f81f3def3b4ec60012849"
+    },
+    {
+      "id": "did:example:bench-agent-139",
+      "verification_method": "did:example:bench-agent-139#key-1",
+      "public_key": "f9a8ba8eef2ef260e1f16359d6d3f6274bf8a90eb96b100499c995747cc9667a"
+    },
+    {
+      "id": "did:example:bench-agent-140",
+      "verification_method": "did:example:bench-agent-140#key-1",
+      "public_key": "90c417bccba2dba673eaf035bac4deb6727d51a2fc8b25468a6aea3280546a63"
+    },
+    {
+      "id": "did:example:bench-agent-141",
+      "verification_method": "did:example:bench-agent-141#key-1",
+      "public_key": "f9b37ea6c4ac8afc1bbad9843c2745c53207bd8b6b1730420c392349acac3328"
+    },
+    {
+      "id": "did:example:bench-agent-142",
+      "verification_method": "did:example:bench-agent-142#key-1",
+      "public_key": "9c5439191a9deb9b19a4da5c4fe709a135ff8d4fa20610523ea3bbd490a4150b"
+    },
+    {
+      "id": "did:example:bench-agent-143",
+      "verification_method": "did:example:bench-agent-143#key-1",
+      "public_key": "7b2014ac19fb7c7f8f69a238016318da819614d59ef2d87067370757bf8060df"
+    },
+    {
+      "id": "did:example:bench-agent-144",
+      "verification_method": "did:example:bench-agent-144#key-1",
+      "public_key": "38dc1bf638f44368d727ca7c74a7bcd9b22900e344774b5484c13537b866988d"
+    },
+    {
+      "id": "did:example:bench-agent-145",
+      "verification_method": "did:example:bench-agent-145#key-1",
+      "public_key": "0231eac06e6ed82d74bfb56ac5040ef36a087b363fa90b4788458a753ecc9edf"
+    },
+    {
+      "id": "did:example:bench-agent-146",
+      "verification_method": "did:example:bench-agent-146#key-1",
+      "public_key": "8d02e21a6d226776c5f5bd737795fae3419dc589a32097d4af241a649c77647d"
+    },
+    {
+      "id": "did:example:bench-agent-147",
+      "verification_method": "did:example:bench-agent-147#key-1",
+      "public_key": "397e15ee1ebaae051061846e0b13d7f21c5dd29895761651f8558f8f18e91089"
+    },
+    {
+      "id": "did:example:bench-agent-148",
+      "verification_method": "did:example:bench-agent-148#key-1",
+      "public_key": "e50e1c47f801dc65aadb6b93cf4dc0b5564eb9480e9f180b314acbf511100df9"
+    },
+    {
+      "id": "did:example:bench-agent-149",
+      "verification_method": "did:example:bench-agent-149#key-1",
+      "public_key": "2daa119e022216f8f5c125dbf8968150f41e2621dab6e77c5122b205a729c6c9"
+    },
+    {
+      "id": "did:example:bench-agent-150",
+      "verification_method": "did:example:bench-agent-150#key-1",
+      "public_key": "379d05c469a6c90d1ffdd2b3fdf4d8d2287acf9f6015a61909d1af0ea8d922fa"
+    },
+    {
+      "id": "did:example:bench-agent-151",
+      "verification_method": "did:example:bench-agent-151#key-1",
+      "public_key": "5e80928506adf4289b4aa1f2c34e33a469f5e6fa8196a45de282d532c57e27fb"
+    },
+    {
+      "id": "did:example:bench-agent-152",
+      "verification_method": "did:example:bench-agent-152#key-1",
+      "public_key": "32581806abb5a9e9b26259b8c4cc4464533f0d2472b8e30162301b93ea347506"
+    },
+    {
+      "id": "did:example:bench-agent-153",
+      "verification_method": "did:example:bench-agent-153#key-1",
+      "public_key": "9521ea15a640c785d091bf3ce9aa1d1936e8d26feff06ac820c45f1884d81132"
+    },
+    {
+      "id": "did:example:bench-agent-154",
+      "verification_method": "did:example:bench-agent-154#key-1",
+      "public_key": "966fabae1def879fcea40ea67a6d33cb606bb59b954ae4676b5fd33d53cb8fcf"
+    },
+    {
+      "id": "did:example:bench-agent-155",
+      "verification_method": "did:example:bench-agent-155#key-1",
+      "public_key": "df7532bd12ab5acf8085b7a50677fbf4ac4b42facf95a9f4677b12679c3aa168"
+    },
+    {
+      "id": "did:example:bench-agent-156",
+      "verification_method": "did:example:bench-agent-156#key-1",
+      "public_key": "c66ea1a9d50327e04535323219dd886b059214c5fb65960f957ce92b393bac7a"
+    },
+    {
+      "id": "did:example:bench-agent-157",
+      "verification_method": "did:example:bench-agent-157#key-1",
+      "public_key": "11c4b33684c88319277611dce1406e5ed46e523b229b0b97def4f488aa4e2cfe"
+    },
+    {
+      "id": "did:example:bench-agent-158",
+      "verification_method": "did:example:bench-agent-158#key-1",
+      "public_key": "a1092ad28fc9a1ec2c7fd291762776be8b7160543854f7e5f1243e0a8ec0d85f"
+    },
+    {
+      "id": "did:example:bench-agent-159",
+      "verification_method": "did:example:bench-agent-159#key-1",
+      "public_key": "90ff06cda6d1076d082dc0367d0fb25bedd49714b4c93def42fe6a2963c153e8"
+    },
+    {
+      "id": "did:example:bench-agent-160",
+      "verification_method": "did:example:bench-agent-160#key-1",
+      "public_key": "989a3142401e6da956c77f17460f0b37be79125d0b6ea7bd02bf029cdb1d0736"
+    },
+    {
+      "id": "did:example:bench-agent-161",
+      "verification_method": "did:example:bench-agent-161#key-1",
+      "public_key": "f1ed9f5b5dd2250c047a58312be4c0f7ce4e932bbb57e9733ff4824a68d50a96"
+    },
+    {
+      "id": "did:example:bench-agent-162",
+      "verification_method": "did:example:bench-agent-162#key-1",
+      "public_key": "7dd41684eaeb632f90cabe1fc6c9f7ffb978025ccc287a03cb1c64f9c167ccc1"
+    },
+    {
+      "id": "did:example:bench-agent-163",
+      "verification_method": "did:example:bench-agent-163#key-1",
+      "public_key": "04097760f6ae72cdb7b40977b3e1e26a681a03b5d700c14dca37b972af06279a"
+    },
+    {
+      "id": "did:example:bench-agent-164",
+      "verification_method": "did:example:bench-agent-164#key-1",
+      "public_key": "ce50011bf79f94d9c68ac3191c8d32fc37a87e8390acec94c4a3d14471cebd7c"
+    },
+    {
+      "id": "did:example:bench-agent-165",
+      "verification_method": "did:example:bench-agent-165#key-1",
+      "public_key": "79cd5648bcf003339e4e0ec6c9e2771533314bdb83f4fe0ea0cdeda5af3d90fa"
+    },
+    {
+      "id": "did:example:bench-agent-166",
+      "verification_method": "did:example:bench-agent-166#key-1",
+      "public_key": "d11eae0eceb3869b34d04c78de932a039eb37f551f663ee7853c158e78b3351d"
+    },
+    {
+      "id": "did:example:bench-agent-167",
+      "verification_method": "did:example:bench-agent-167#key-1",
+      "public_key": "911d62ce52402bdf723ef840a8f5bac13b4f982a87aef14ea1ba0119156b143d"
+    },
+    {
+      "id": "did:example:bench-agent-168",
+      "verification_method": "did:example:bench-agent-168#key-1",
+      "public_key": "3c9ff3106b0050e52e6f495cb56252856a5977367a8bd8a548d84c9707f9f604"
+    },
+    {
+      "id": "did:example:bench-agent-169",
+      "verification_method": "did:example:bench-agent-169#key-1",
+      "public_key": "5826ba883968a94008c433d99dbca35be190d52eacf27caa20419c16c51d4906"
+    },
+    {
+      "id": "did:example:bench-agent-170",
+      "verification_method": "did:example:bench-agent-170#key-1",
+      "public_key": "8e2be0158d7237bfc9d502d7bd7264ece4b12741097c24fd14a98f964757b9a7"
+    },
+    {
+      "id": "did:example:bench-agent-171",
+      "verification_method": "did:example:bench-agent-171#key-1",
+      "public_key": "e1a19fac2dce7b10e8adcd3b8d6166871da260cc8f0bf4312b06a3ec9fd07dfb"
+    },
+    {
+      "id": "did:example:bench-agent-172",
+      "verification_method": "did:example:bench-agent-172#key-1",
+      "public_key": "5b1d99253b552a008c3f8cb9d1ec4b7aa0fbbc3af3c55f2f7e047aa2ccc1df0d"
+    },
+    {
+      "id": "did:example:bench-agent-173",
+      "verification_method": "did:example:bench-agent-173#key-1",
+      "public_key": "14f5a50e37dd251fc2ea406f87823d7da151ced4782a50f42545cec0afc530e4"
+    },
+    {
+      "id": "did:example:bench-agent-174",
+      "verification_method": "did:example:bench-agent-174#key-1",
+      "public_key": "d1bf38227192d77892d862ca9b80faa75733af037be03323bffb673d2d8b7d9a"
+    },
+    {
+      "id": "did:example:bench-agent-175",
+      "verification_method": "did:example:bench-agent-175#key-1",
+      "public_key": "35f8c76b0f795d8d006f4360a16e37ce2e470bf4978108ef74298966510115c8"
+    },
+    {
+      "id": "did:example:bench-agent-176",
+      "verification_method": "did:example:bench-agent-176#key-1",
+      "public_key": "387bde8dc943b66bacf195119b84482e88ec2aa250aa796ae2bfc38da244defd"
+    },
+    {
+      "id": "did:example:bench-agent-177",
+      "verification_method": "did:example:bench-agent-177#key-1",
+      "public_key": "96267cf2713b1a15db67ec89b094620c24688ae68aee95fb3ff5d272c55e7ef5"
+    },
+    {
+      "id": "did:example:bench-agent-178",
+      "verification_method": "did:example:bench-agent-178#key-1",
+      "public_key": "9eb2b8e8a416c27bb390396c645a65a4f025ee1a5cbb9493244477604b6d7193"
+    },
+    {
+      "id": "did:example:bench-agent-179",
+      "verification_method": "did:example:bench-agent-179#key-1",
+      "public_key": "8b2b16568110f91cd881bb28c4034f9f34bf94eff6c6bf59b1953ac133b9342c"
+    },
+    {
+      "id": "did:example:bench-agent-180",
+      "verification_method": "did:example:bench-agent-180#key-1",
+      "public_key": "ba28851fd704a5c0d2c81f1c4bc555aa570172004710f8497bcde2d25338d5ab"
+    },
+    {
+      "id": "did:example:bench-agent-181",
+      "verification_method": "did:example:bench-agent-181#key-1",
+      "public_key": "596400186606e0b4f3938fef1ae1f172c9d63bffeed0bf0173d4ecbbe5ee9fdb"
+    },
+    {
+      "id": "did:example:bench-agent-182",
+      "verification_method": "did:example:bench-agent-182#key-1",
+      "public_key": "c6a94412379308150d2c71742218d39be28b40663e22da6e619dac7a3db6dbd1"
+    },
+    {
+      "id": "did:example:bench-agent-183",
+      "verification_method": "did:example:bench-agent-183#key-1",
+      "public_key": "693ecf2b11ddc5b10cbce6a2a7481fc031d5cc00bd6255ae16ba38c83edb2119"
+    },
+    {
+      "id": "did:example:bench-agent-184",
+      "verification_method": "did:example:bench-agent-184#key-1",
+      "public_key": "1b0883d6d9154f522f4c0d07f638a42fb3c5ba1889d330910a46f2066cc80737"
+    },
+    {
+      "id": "did:example:bench-agent-185",
+      "verification_method": "did:example:bench-agent-185#key-1",
+      "public_key": "52255726457e694b4d89ed1657c7949b864261f946c6aa75e8f14f3f655f3079"
+    },
+    {
+      "id": "did:example:bench-agent-186",
+      "verification_method": "did:example:bench-agent-186#key-1",
+      "public_key": "8684985f6e65cab17ccc97de475d0ebfbfd5df342477f97aa32e1f651e773ee0"
+    },
+    {
+      "id": "did:example:bench-agent-187",
+      "verification_method": "did:example:bench-agent-187#key-1",
+      "public_key": "1110b5ee46d285efb372ff05472fe20a3705d4b6deb37cc98ec85a394dbce9c7"
+    },
+    {
+      "id": "did:example:bench-agent-188",
+      "verification_method": "did:example:bench-agent-188#key-1",
+      "public_key": "efba874b9d60dec542d771d44208784fc03c9ba06d7dd3d049ac43f3d84a692b"
+    },
+    {
+      "id": "did:example:bench-agent-189",
+      "verification_method": "did:example:bench-agent-189#key-1",
+      "public_key": "3bea619805591140334ece84f520cfe49f4c54a8239e6b6328f0b5ad22dfc58e"
+    },
+    {
+      "id": "did:example:bench-agent-190",
+      "verification_method": "did:example:bench-agent-190#key-1",
+      "public_key": "10d1eab1a6b9796f74338cda85dadf18224eb3c78532d015c6a24f31c10a54ed"
+    },
+    {
+      "id": "did:example:bench-agent-191",
+      "verification_method": "did:example:bench-agent-191#key-1",
+      "public_key": "824c7c76fc670434fd37fa5ed74a9ac1aa529b0fd7fdb73b6d06042f8ce7217d"
+    },
+    {
+      "id": "did:example:bench-agent-192",
+      "verification_method": "did:example:bench-agent-192#key-1",
+      "public_key": "e2619c93108d35cfd7b6361d648d53a7106fdafcc0954eca88910eb8c5ecb826"
+    },
+    {
+      "id": "did:example:bench-agent-193",
+      "verification_method": "did:example:bench-agent-193#key-1",
+      "public_key": "a1d2147d5dd15c06a673706253cdc32556d883166096c8735a91a528a37b2d8d"
+    },
+    {
+      "id": "did:example:bench-agent-194",
+      "verification_method": "did:example:bench-agent-194#key-1",
+      "public_key": "4f43bd7fc8be4b5966f3078185bcd0a955916b76cc667befe6030ddc799179ee"
+    },
+    {
+      "id": "did:example:bench-agent-195",
+      "verification_method": "did:example:bench-agent-195#key-1",
+      "public_key": "32c9c654b09a8ee801ab92b62d06e086953a52cbdead9c6d5cda25df0232b888"
+    },
+    {
+      "id": "did:example:bench-agent-196",
+      "verification_method": "did:example:bench-agent-196#key-1",
+      "public_key": "6a0fc2f9e686a7cc42d6fac076ac3d9a70bafda1e410ae61ca79382a132bcb99"
+    },
+    {
+      "id": "did:example:bench-agent-197",
+      "verification_method": "did:example:bench-agent-197#key-1",
+      "public_key": "07ed37b934771fc6ec7ff93ac47918cc048b05a68a27b282860d14ed54b04fcf"
+    },
+    {
+      "id": "did:example:bench-agent-198",
+      "verification_method": "did:example:bench-agent-198#key-1",
+      "public_key": "24418c9a1fe0ba8a44e6a721854c59990efd33383e36d05b7c5fb4ec1c20ebe1"
+    },
+    {
+      "id": "did:example:bench-agent-199",
+      "verification_method": "did:example:bench-agent-199#key-1",
+      "public_key": "ec81e32b8a7a15091f998f608dc9aba438b1e633b566f4df316db9db2215583e"
+    },
+    {
+      "id": "did:example:bench-agent-200",
+      "verification_method": "did:example:bench-agent-200#key-1",
+      "public_key": "df55fe1b8c8bf212b3abfdad9cba0a9667167397e4139b95878de29917fd4b5a"
+    },
+    {
+      "id": "did:example:bench-agent-201",
+      "verification_method": "did:example:bench-agent-201#key-1",
+      "public_key": "2a898f2381c79d3fb74898daf26f4068811dc60a889f1b088fd950f0928f5da7"
+    },
+    {
+      "id": "did:example:bench-agent-202",
+      "verification_method": "did:example:bench-agent-202#key-1",
+      "public_key": "caf381c768850e5070494c5a029b18af2d838df39208bafdc8e2ab3a50860860"
+    },
+    {
+      "id": "did:example:bench-agent-203",
+      "verification_method": "did:example:bench-agent-203#key-1",
+      "public_key": "d2970ad67d45cff43d5084c4db1636653209a53b0ac38dbcca5938f850a2238f"
+    },
+    {
+      "id": "did:example:bench-agent-204",
+      "verification_method": "did:example:bench-agent-204#key-1",
+      "public_key": "9188f930ab54c5be3151eb7384288c4cfee82004de63336fbd137de2336bb5c5"
+    },
+    {
+      "id": "did:example:bench-agent-205",
+      "verification_method": "did:example:bench-agent-205#key-1",
+      "public_key": "3c82e0ba0d7c92f3933c896fbecf5fd4987bd8ab1b1a3713acfedff80159ac08"
+    },
+    {
+      "id": "did:example:bench-agent-206",
+      "verification_method": "did:example:bench-agent-206#key-1",
+      "public_key": "44f9504990d11d22a50f7db69478862f477119dece4f44af8f5e9d9907172758"
+    },
+    {
+      "id": "did:example:bench-agent-207",
+      "verification_method": "did:example:bench-agent-207#key-1",
+      "public_key": "911fe1c4468457ad22142740048ad9cdaff4a3d74ca55e242a583214675f24ae"
+    },
+    {
+      "id": "did:example:bench-agent-208",
+      "verification_method": "did:example:bench-agent-208#key-1",
+      "public_key": "c91ef422d5ab75de673fdb654913d23178ee65add9238ab0012e89f74c07e850"
+    },
+    {
+      "id": "did:example:bench-agent-209",
+      "verification_method": "did:example:bench-agent-209#key-1",
+      "public_key": "909d45f5bccae6a8bf2dc3d98e9a9d5e6e122b955bb9739577b40c811ee1edff"
+    },
+    {
+      "id": "did:example:bench-agent-210",
+      "verification_method": "did:example:bench-agent-210#key-1",
+      "public_key": "b9fd226852a35a62acf3278c826b9602a2bf4e95ebdd77279c2735b54e1c6bd8"
+    },
+    {
+      "id": "did:example:bench-agent-211",
+      "verification_method": "did:example:bench-agent-211#key-1",
+      "public_key": "2906756dd60a77477f19d1e9a9f9ab9cee1bce5cbdd8a3d992b217b5a7a3b4d9"
+    },
+    {
+      "id": "did:example:bench-agent-212",
+      "verification_method": "did:example:bench-agent-212#key-1",
+      "public_key": "b9dd218f3464c1450449c9a2d121bd0e461cff34305b8ac5ee68a41885a769d5"
+    },
+    {
+      "id": "did:example:bench-agent-213",
+      "verification_method": "did:example:bench-agent-213#key-1",
+      "public_key": "71fffe3d1fa7b11413f258d88cfae82ef20176c08768144e63edc844b6236a69"
+    },
+    {
+      "id": "did:example:bench-agent-214",
+      "verification_method": "did:example:bench-agent-214#key-1",
+      "public_key": "3d085c54ccc91eba98b88f9e24eac733a101ba1111c3480eedf1db658fd7f2d8"
+    },
+    {
+      "id": "did:example:bench-agent-215",
+      "verification_method": "did:example:bench-agent-215#key-1",
+      "public_key": "67ce0f7bb87860932a5a8857dead3f99e45f52f96bf89a7b956777595111ec06"
+    },
+    {
+      "id": "did:example:bench-agent-216",
+      "verification_method": "did:example:bench-agent-216#key-1",
+      "public_key": "c491f709f7891a6c7df8438a67f595a8e4cb97dec1ccb2815b1d64676638d818"
+    },
+    {
+      "id": "did:example:bench-agent-217",
+      "verification_method": "did:example:bench-agent-217#key-1",
+      "public_key": "b55d2bb7b07bda6e9452e63de1967fa7339ec6e0698c742d51f75d7e13a7a8e0"
+    },
+    {
+      "id": "did:example:bench-agent-218",
+      "verification_method": "did:example:bench-agent-218#key-1",
+      "public_key": "a202ae3e5f4879cb03ceab0aa6313646e7bee801f82b7591b0bb9fc550609f59"
+    },
+    {
+      "id": "did:example:bench-agent-219",
+      "verification_method": "did:example:bench-agent-219#key-1",
+      "public_key": "4d353a3b2876532957204259e362330fbfc7c0a17b2da3fbcd4dc5bdcd027ba7"
+    },
+    {
+      "id": "did:example:bench-agent-220",
+      "verification_method": "did:example:bench-agent-220#key-1",
+      "public_key": "0c4fa9018fcc9f84db11f2853348f9bd110183ceebf7ab1ffaa9e0749b6bc73b"
+    },
+    {
+      "id": "did:example:bench-agent-221",
+      "verification_method": "did:example:bench-agent-221#key-1",
+      "public_key": "40f1ec2f7744967b322285c3aff0b562759fcda4c53e6a05c87ed47eb1282bd3"
+    },
+    {
+      "id": "did:example:bench-agent-222",
+      "verification_method": "did:example:bench-agent-222#key-1",
+      "public_key": "297af00e1ea4dd953120de3faa14f4a2e032a14ee1e00b74ac1f759feb588b97"
+    },
+    {
+      "id": "did:example:bench-agent-223",
+      "verification_method": "did:example:bench-agent-223#key-1",
+      "public_key": "87a99a3bf385635a64b5f31685e01de4f4951cdfe9eb3b3cfb9ab65e2d5d4726"
+    },
+    {
+      "id": "did:example:bench-agent-224",
+      "verification_method": "did:example:bench-agent-224#key-1",
+      "public_key": "c4a71bfc4c8c299dcf276216382a91b8731caecf524b9193a59438a21963679b"
+    },
+    {
+      "id": "did:example:bench-agent-225",
+      "verification_method": "did:example:bench-agent-225#key-1",
+      "public_key": "3331511d5c92a858a393baadf57f92331c83ec22f20f90de7813c6839faf6a84"
+    },
+    {
+      "id": "did:example:bench-agent-226",
+      "verification_method": "did:example:bench-agent-226#key-1",
+      "public_key": "add63e89fd539380e8fad67617899e6321d2f92c30ed957f92629fac61710289"
+    },
+    {
+      "id": "did:example:bench-agent-227",
+      "verification_method": "did:example:bench-agent-227#key-1",
+      "public_key": "88b57579e45a1b5f9e119e452239f16c8a82dd40ab0ba32e56a53cbf1a2c9c09"
+    },
+    {
+      "id": "did:example:bench-agent-228",
+      "verification_method": "did:example:bench-agent-228#key-1",
+      "public_key": "886f4a690de85373c6db4b12f963eb69a3b90577f26c31b9dfc0781fad202b3b"
+    },
+    {
+      "id": "did:example:bench-agent-229",
+      "verification_method": "did:example:bench-agent-229#key-1",
+      "public_key": "bef6457bacbc2bc336e6bb8e305dbe1202fb1039c9d870179a50461ab0c547d1"
+    },
+    {
+      "id": "did:example:bench-agent-230",
+      "verification_method": "did:example:bench-agent-230#key-1",
+      "public_key": "70a28c31ea71ccedb24d905ef93fd46b6afce7c1668c5e024a122d8374130dc2"
+    },
+    {
+      "id": "did:example:bench-agent-231",
+      "verification_method": "did:example:bench-agent-231#key-1",
+      "public_key": "282b4d7edd298d8127ae970a9c6b4dee95719974397b332b152d4eb257782dad"
+    },
+    {
+      "id": "did:example:bench-agent-232",
+      "verification_method": "did:example:bench-agent-232#key-1",
+      "public_key": "77c8ca594b2fbc53560554e1bddcdeafe78406284c12f6df63bd4e6dc5820dc2"
+    },
+    {
+      "id": "did:example:bench-agent-233",
+      "verification_method": "did:example:bench-agent-233#key-1",
+      "public_key": "f6406a1ea8e03a7a8973ddcf67bcffbcf9552732e76708630e066efd3602ca09"
+    },
+    {
+      "id": "did:example:bench-agent-234",
+      "verification_method": "did:example:bench-agent-234#key-1",
+      "public_key": "0f64dcd41de7ff7f723b1ea664465cada34942a7c644a2302fbd728047161354"
+    },
+    {
+      "id": "did:example:bench-agent-235",
+      "verification_method": "did:example:bench-agent-235#key-1",
+      "public_key": "36af9943867d3255f4be3984aa788b98ca6fb39b694772954d2f6ca5a4cb115a"
+    },
+    {
+      "id": "did:example:bench-agent-236",
+      "verification_method": "did:example:bench-agent-236#key-1",
+      "public_key": "dcf2415c2c8083af9adb0f2eb66f7ec814d7edd62bcff44864079056bb8a1458"
+    },
+    {
+      "id": "did:example:bench-agent-237",
+      "verification_method": "did:example:bench-agent-237#key-1",
+      "public_key": "442c509b35663cdb2b68d6ebafefd5ef5e930af3ae2dd95e9a4486a7f554d16a"
+    },
+    {
+      "id": "did:example:bench-agent-238",
+      "verification_method": "did:example:bench-agent-238#key-1",
+      "public_key": "799e4e893aaf691778ec2a547d50ce3972cc906392c4cf352daf39d4609d766e"
+    },
+    {
+      "id": "did:example:bench-agent-239",
+      "verification_method": "did:example:bench-agent-239#key-1",
+      "public_key": "a461d025dd1aedab655d749665969e19eb9be8983382bf1d6dbab31b7cd1ada8"
+    },
+    {
+      "id": "did:example:bench-agent-240",
+      "verification_method": "did:example:bench-agent-240#key-1",
+      "public_key": "9731d9e54218d6122e3ffef6eebd86be6bc15c7117a8b73d856e365bf38ec92d"
+    },
+    {
+      "id": "did:example:bench-agent-241",
+      "verification_method": "did:example:bench-agent-241#key-1",
+      "public_key": "94ad889d3f4e9ab1aeb740df61028d73a7249942fecec47aac9eff6e7389b6a0"
+    },
+    {
+      "id": "did:example:bench-agent-242",
+      "verification_method": "did:example:bench-agent-242#key-1",
+      "public_key": "e4e4839a6566cd3d51ecbb8068130653b3b1126feaaca746780254b9c1fbe2ff"
+    },
+    {
+      "id": "did:example:bench-agent-243",
+      "verification_method": "did:example:bench-agent-243#key-1",
+      "public_key": "e9356ee62e9dee2d20cc4be4e69e46be8bb975013ffcd7df947a89f0172aeea7"
+    },
+    {
+      "id": "did:example:bench-agent-244",
+      "verification_method": "did:example:bench-agent-244#key-1",
+      "public_key": "2dfd620936b2262116893a7af4b403bef4a2bb2cf2c5837a6fbb1e3ccc007c2f"
+    },
+    {
+      "id": "did:example:bench-agent-245",
+      "verification_method": "did:example:bench-agent-245#key-1",
+      "public_key": "97d501b44045b536e9ff2d657dcc736ea81523c9ececfe192d7a350cbc7346d8"
+    },
+    {
+      "id": "did:example:bench-agent-246",
+      "verification_method": "did:example:bench-agent-246#key-1",
+      "public_key": "ae328a1d60433aed3e772dc02eeb64f6f8c16ad74b0ab0d5a576d945449f9bd8"
+    },
+    {
+      "id": "did:example:bench-agent-247",
+      "verification_method": "did:example:bench-agent-247#key-1",
+      "public_key": "68fe6f1760a525e2fb4fe8b5ec6ed86d6700e860cdf3796e43aeb63ab7c03968"
+    },
+    {
+      "id": "did:example:bench-agent-248",
+      "verification_method": "did:example:bench-agent-248#key-1",
+      "public_key": "95abcd79d24311d1ba310b0b595fec0d1a51ce38ac70ed1ead96b3bc2477b337"
+    },
+    {
+      "id": "did:example:bench-agent-249",
+      "verification_method": "did:example:bench-agent-249#key-1",
+      "public_key": "62def4579a3a76c1621a564047e89da1837a4963016b1649e2fb96d2775a3288"
+    },
+    {
+      "id": "did:example:bench-agent-250",
+      "verification_method": "did:example:bench-agent-250#key-1",
+      "public_key": "482a1c6140fe32cbd098a5416b4bdbd1c89c7d41b8c76066394bb044d1c60915"
+    },
+    {
+      "id": "did:example:bench-agent-251",
+      "verification_method": "did:example:bench-agent-251#key-1",
+      "public_key": "9d64b4468be6d35259b3a33762a565ce2feb4b76440fdeb9872a66fe5e36f10c"
+    },
+    {
+      "id": "did:example:bench-agent-252",
+      "verification_method": "did:example:bench-agent-252#key-1",
+      "public_key": "762fa24000a282256d6d35739ac173c0d43015e175bf690edf67f72cccd2a29e"
+    },
+    {
+      "id": "did:example:bench-agent-253",
+      "verification_method": "did:example:bench-agent-253#key-1",
+      "public_key": "1df12104aaa51ea8dcbebed2a5031f3f1caeec6bb76040aadd8f487947e38036"
+    },
+    {
+      "id": "did:example:bench-agent-254",
+      "verification_method": "did:example:bench-agent-254#key-1",
+      "public_key": "92f0136759939a76474af7f2ea14c05e9110cc38da834b6cacbbabb8aa7af3f6"
+    },
+    {
+      "id": "did:example:bench-agent-255",
+      "verification_method": "did:example:bench-agent-255#key-1",
+      "public_key": "68539a6965e9a6caf02f1b9f368d0b2edf09c730bdc053d4225437c8ea30ca72"
+    },
+    {
+      "id": "did:example:bench-agent-256",
+      "verification_method": "did:example:bench-agent-256#key-1",
+      "public_key": "78ad128840604bb9534ab16fa23877853605efe4c78e671190be7eb82ad99088"
     }
   ]
 }

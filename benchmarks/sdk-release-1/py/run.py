@@ -179,6 +179,24 @@ for _ in range(10000):
     a = pc(); b = pc(); overhead.append(b - a)
 
 
+# Empty operation: the same timed loop around a call that does nothing.
+def noop(k):
+    return k
+
+
+for _i in range(20000):
+    noop(_i)
+empty = []
+for _i in range(10000):
+    a = pc(); noop(_i & 63); b = pc(); empty.append(b - a)
+
+# Operations for which parsing JSON bytes is not a meaningful boundary.
+PARSE_NOT_APPLICABLE = {
+    "O1a": "a bare signature check takes key, message and signature bytes, not a JSON record",
+    "O3a": "store access takes an identifier already held by the caller, not a JSON record",
+}
+
+
 def git(*args):
     try:
         return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
@@ -199,11 +217,16 @@ out = {
         "command": " ".join(sys.argv),
     },
     "clock_overhead_ns": stats(overhead),
+    "empty_operation_ns": stats(empty),
     "points": [],
 }
 
 for cp in config["points"]:
     point = next(p for p in manifest["points"] if p["id"] == cp["id"])
+    if boundary == "parse" and point["op"] in PARSE_NOT_APPLICABLE:
+        out["points"].append({"id": point["id"], "op": point["op"], "params": point["params"],
+                              "boundary_not_applicable": PARSE_NOT_APPLICABLE[point["op"]]})
+        continue
     inst = json.loads((ROOT / "fixtures" / point["id"] / "instances.json").read_text())
     raw = [json.dumps(i, separators=(",", ":")) for i in inst]
     ctx = setup(point, raw, inst)
@@ -211,9 +234,9 @@ for cp in config["points"]:
     W, M = point["warmup_instances"], point["measured_instances"]
     expected = point["expected"]
     tw = pc(); w = 0
-    while w < config["warmup_calls_py"] or (pc() - tw) < config["warmup_ms"] * 1_000_000:
+    while w < cp.get("warmup_calls_py", config["warmup_calls_py"]) or (pc() - tw) < config["warmup_ms"] * 1_000_000:
         call(w % W); w += 1
-    n = config["samples"]
+    n = cp.get("samples", config["samples"])
     samples = [0] * n; results = [None] * n; which = [0] * n
     kc = [0] * n if DIAG else None; rc = [0] * n if DIAG else None
     g0 = gc_events[0]; t_start = pc()
@@ -253,6 +276,6 @@ for cp in config["points"]:
 
 out["environment"]["loadavg_end"] = os.getloadavg()
 Path(out_path).write_text(json.dumps(out, indent=1) + "\n")
-bad = [p["id"] for p in out["points"] if not p["correctness"]["valid_run"]]
+bad = [p["id"] for p in out["points"] if "correctness" in p and not p["correctness"]["valid_run"]]
 print(f"{mode}/{boundary}: {len(out['points'])} points, invalid runs: {', '.join(bad) if bad else 'none'}")
 sys.exit(1 if bad else 0)

@@ -1,4 +1,7 @@
-795fed587b310e75ad9cec160b8c7c2fd0fbdc3a2524cdcb585078ec8a54ac53  ./manifest.json
+7664aa1a3a7f818189ca13fc79e2042157aa19fecec62c5197c73335c8c45449  ./cal-o2-d16-g10/instances.json
+817d2ad364bb6b36e4d44150e1b73163dd62c2d292be8c78ab2b0a0265381a04  ./cal-o2-d256/instances.json
+697a0d666b8de686f9f5983fa3f0aee9420c0a2edfc055bb23e1c352440e6040  ./cal-o4-result-decision-16k/instances.json
+e589f2ac748bcda425579d757be8a270b938139dc7f515dfa62845057c2a0203  ./manifest.json
 5a9e0922dd90adadaa7261ccc74c0e0a4c7a60292fc773463294b6e9375d2eb8  ./o1a/instances.json
 7d1cfbb683689c2b52eb608e3cfa6c46011b0fe8a33f2ad468b649aba21493e4  ./o1b-decision/instances.json
 2b7a5f1206822ed123eefaee29f4379f7e8c8a1c1ba5e7b6ac5461794e6cab24  ./o1b-intent/instances.json

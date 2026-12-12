@@ -141,6 +141,20 @@ new PerformanceObserver((list) => { gcEvents += list.getEntries().length }).obse
 const overhead = []
 for (let i = 0; i < 10000; i++) { const a = process.hrtime.bigint(); const b = process.hrtime.bigint(); overhead.push(Number(b - a)) }
 
+// Empty operation: the same timed loop around a call that does nothing, so its cost is
+// the harness's own per-call cost, as distinct from the cost of two clock reads.
+const noop = (k) => k
+for (let i = 0; i < 20000; i++) noop(i)
+const empty = []
+for (let i = 0; i < 10000; i++) { const a = process.hrtime.bigint(); const r = noop(i & 63); const b = process.hrtime.bigint(); empty.push(Number(b - a) + (r & 0)) }
+
+// Operations for which parsing JSON bytes is not a meaningful boundary: they take no
+// record as input, so no parse is added to fill the matrix.
+const PARSE_NOT_APPLICABLE = {
+  O1a: 'a bare signature check takes key, message and signature bytes, not a JSON record',
+  O3a: 'store access takes an identifier already held by the caller, not a JSON record',
+}
+
 const out = {
   runner: 'ts/run.mjs', mode, boundary, config: config.name,
   environment: {
@@ -155,11 +169,16 @@ const out = {
     command: process.argv.join(' '),
   },
   clock_overhead_ns: stats(overhead),
+  empty_operation_ns: stats(empty),
   points: [],
 }
 
 for (const cp of config.points) {
   const point = manifest.points.find(p => p.id === cp.id)
+  if (boundary === 'parse' && PARSE_NOT_APPLICABLE[point.op]) {
+    out.points.push({ id: point.id, op: point.op, params: point.params, boundary_not_applicable: PARSE_NOT_APPLICABLE[point.op] })
+    continue
+  }
   const text = readFileSync(join(root, 'fixtures', point.id, 'instances.json'), 'utf8')
   const instances = JSON.parse(text)
   const raw = instances.map(i => JSON.stringify(i))
@@ -172,9 +191,9 @@ for (const cp of config.points) {
   // is their first use in this process with an already optimized runtime.
   const tw = process.hrtime.bigint()
   let w = 0
-  while (w < config.warmup_calls || Number(process.hrtime.bigint() - tw) < config.warmup_ms * 1e6) { call(w % W); w++ }
+  while (w < (cp.warmup_calls ?? config.warmup_calls) || Number(process.hrtime.bigint() - tw) < config.warmup_ms * 1e6) { call(w % W); w++ }
 
-  const target = config.samples
+  const target = cp.samples ?? config.samples
   const samples = new Float64Array(target)
   const results = new Array(target)
   const instanceOf = new Uint32Array(target)
@@ -218,6 +237,6 @@ for (const cp of config.points) {
 }
 out.environment.loadavg_end = os.loadavg()
 writeFileSync(outPath, JSON.stringify(out, null, 1) + '\n')
-const bad = out.points.filter(p => !p.correctness.valid_run).map(p => p.id)
+const bad = out.points.filter(p => p.correctness && !p.correctness.valid_run).map(p => p.id)
 console.log(`${mode}/${boundary}: ${out.points.length} points, invalid runs: ${bad.length ? bad.join(', ') : 'none'}`)
 process.exit(bad.length ? 1 : 0)
