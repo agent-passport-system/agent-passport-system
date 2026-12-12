@@ -110,7 +110,9 @@ for (const fp of round.points) {
     for (const r of reps) {
       if (r.valid_run !== true || r.mismatches !== 0) fail(`${tag} repetition ${r.rep}: verification results did not all match`)
       if (r.n !== wantN) fail(`${tag} repetition ${r.rep}: ${r.n} samples, the calibration configuration asks for ${wantN}`)
-      for (const k of ['median', 'p95', 'min']) if (!finitePositive(r[k])) fail(`${tag} repetition ${r.rep}: ${k} is ${r[k]}, not a finite positive value`)
+      for (const k of ['median', 'p95']) if (!finitePositive(r[k])) fail(`${tag} repetition ${r.rep}: ${k} is ${r[k]}, not a finite positive value`)
+      // A minimum of 0 is a real observation: a call that finished within one timer step.
+      if (typeof r.min !== 'number' || !Number.isFinite(r.min) || r.min < 0) fail(`${tag} repetition ${r.rep}: min is ${r.min}, not a finite value of at least 0`)
     }
     if (!Array.isArray(row.repetition_medians_ns) || row.repetition_medians_ns.length !== R || !row.repetition_medians_ns.every(finitePositive)) fail(`${tag}: repetition medians incomplete or not finite positive values`)
   }
