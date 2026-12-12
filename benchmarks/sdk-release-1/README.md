@@ -16,3 +16,10 @@ Runs (one process is one repetition):
     .venv/bin/python py/run.py pilot.json timing warm out/py-timing-warm-1.json
 
 Use `parse` in place of `warm` for the boundary that includes JSON parsing. A runner exits with status 1 if any point's results did not match its expectation in cases.json.
+
+Pilot timing runs, three repetitions of both languages and both boundaries:
+
+    ./run-pilot.sh pilot-2                   # writes out/pilot-2/, with machine state in runs.log
+    node summarize.mjs out/pilot-2 full-round-1.json
+
+summarize.mjs writes summary.json (per repetition statistics, repetition medians and their range, nothing pooled) and budget.json (estimated measurement time for the proposed full round in full-round-1.json, from the pilot on the machine that ran it).

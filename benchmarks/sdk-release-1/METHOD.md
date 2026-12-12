@@ -1,12 +1,12 @@
-# Benchmark method r2: agent-passport-system 9.0.5 (npm) and 5.0.1 (PyPI)
+# Benchmark method r3: agent-passport-system 9.0.5 (npm) and 5.0.1 (PyPI)
 
-Revised after review, 2026-12-11. The runner, fixture generator, cases and pilot configuration in this directory implement it. No timing run has been reported. Nothing here is a target.
+Revised after two reviews, 2026-12-11. The runner, fixture generator, cases and pilot configuration in this directory implement it. The pilot results are calibration evidence and are not published. Nothing here is a target.
 
 ## 1. Purpose and scope
 
 The Evidence page reports performance only for the Runtime Passport prototype. This method measures the released SDKs so that each published number states its operation, input, boundary and machine, and so that a faster number cannot come from doing less verification.
 
-In scope for round 1: verification only, on prepared objects (B2) and from JSON bytes (B2p), in TypeScript and Python, reported separately. Out of round 1, each a later round: issuance, cold start (B1), a storage adapter (B3), network fetches (B4), and the extended matrix in section 4.
+In scope for round 1: verification only, on prepared objects (B2) and from JSON bytes (B2p), in TypeScript and Python, reported separately. B2p applies to the operations that take a record as input (O1b, O2, O3b, O3c, O4). It is reported as not applicable for the bare signature check (O1a), which takes key, message and signature bytes, and for store access (O3a), which takes an identifier the caller already holds. No parsing is added to those two to fill the matrix. Out of round 1, each a later round: issuance, cold start (B1), a storage adapter (B3), network fetches (B4), and the extended matrix in section 4.
 
 Both packages are installed from their registries and their digests are recorded: npm `agent-passport-system@9.0.5` integrity `sha512-NHiiB2ND8Ub91GN4DswUPBtUbPlfVuBzyK9DC6SRQ7K+T4KhTNtWTFuQNGaftFLmp3MXhAO4loJ4Tm6C9ulpbA==`, PyPI `agent-passport-system==5.0.1`. The two languages are never compared: they use different Ed25519 backends (Node's `crypto.verify`, PyNaCl over libsodium) and different runtimes.
 
@@ -59,6 +59,8 @@ The full round is sized from the pilot (section 8) before it is authorized.
 
 Expected results are written in `cases.json` from the draft and the released documentation, each with its source named: the authority page's result table and phase order, the receipt verification page, the documented axis values in the docs example, and the 9.0.5 and 5.0.1 security changelog for stage continuity. They are not produced by running either SDK. For O4 the expectation names each relevant axis, not only the overall status.
 
+Comparable configurations assert the same properties. A valid composite configuration asserts every axis the call reports and an empty error list, so that adding a predecessor can be seen to change `predecessor_bound` and nothing else. A refusal asserts the overall status, the failing axis, the axes the documentation places before the failing stage, and a documented reason where one exists. The receipt verification page states that the composite stops at the first stage that does not pass, so a later axis can read false without having run. Axes after the stop, or whose order relative to the failing stage the documentation does not state, are listed in `not_asserted` in cases.json with that reason instead of being given a value.
+
 Two run modes use the same fixtures and SDK configuration:
 
 - Diagnostic: every call's result is checked against the expectation, and the runner records how many times each resolver was called per call. Its timings are not reported.
@@ -73,7 +75,7 @@ Diagnostic run on the pilot fixtures, recorded before any timing review: all 20 
 ## 6. Measurement procedure
 
 - Warmup on the warmup instances only: TypeScript at least 2,000 calls and 2 seconds, Python at least 500 calls and 2 seconds.
-- Each call is timed on its own with `process.hrtime.bigint()` or `time.perf_counter_ns()`. The cost of two consecutive clock reads is measured and reported, not subtracted.
+- Each call is timed on its own with `process.hrtime.bigint()` or `time.perf_counter_ns()`. Two harness costs are measured in every process and reported, never subtracted: clock overhead (two consecutive clock reads) and empty operation overhead (the same timed loop around a call that does nothing). They are different measurements, and the second is the floor below which no operation's number means anything.
 - One process is one repetition. Garbage collection stays on and GC events are counted.
 - Sample count per point and repetition count are set in the configuration and sized from the pilot.
 
@@ -82,20 +84,22 @@ Diagnostic run on the pilot fixtures, recorded before any timing review: all 20 
 - Per repetition and point: median (primary measure), p95, p99 when the repetition has at least 1,000 samples, minimum and maximum, sample count. Percentiles use the nearest-rank method on that repetition's samples.
 - Across repetitions: all repetition medians and their range. Percentiles from different repetitions are never averaged or pooled.
 - No confidence interval is computed from individual calls, since calls in one process are not independent. If an interval is reported, it is computed from repetition medians, with enough repetitions to support it.
-- First use and repeated use are reported separately.
+- First use and repeated use are reported separately. First use has one observation per measured instance (64 in round 1), so its sample count is always shown and no p99 is reported for it.
 - Every published number names package and version, operation, input point, boundary and machine. Correctness counts sit in the same table.
 - TypeScript and Python are separate tables and separate charts, each on one labeled logarithmic scale.
 - No comparison with the prototype numbers.
 
 ## 8. Pilot
 
-`pilot.json`: the 20 baseline and refusal points (one per configuration in section 2), 2,000 samples per point, 3 repetitions, both languages, both boundaries, raw samples kept. Its purpose is to measure clock overhead, the real per-call cost of each operation and run-to-run variation, so that the full round's sample counts, repetitions and total time can be set from data. The pilot's numbers are not published.
+`pilot.json` (pilot-2): the 20 baseline and refusal points, 2,000 samples per point, plus three calibration points for the expensive inputs (O2 depth 16 with 10 grants, O2 depth 256, O4 with predecessor at 16 KB evidence) with fewer instances and samples. 3 repetitions, both languages, both boundaries, raw samples kept. Its purpose is to check the runner and instrumentation, and to measure clock and empty operation overhead, per-call cost and run-to-run variation, so that the full round's sample counts and total time can be set from data. The pilot's numbers are not published.
+
+The pilot runs on a developer Mac. Its results are calibration evidence: they size the run and find instrumentation problems, and do not estimate performance or variability on the primary Linux host. The Mac's model, power source, low power mode and thermal state are recorded before and after every process. Before the full round, a short calibration runs on the primary host itself.
 
 From the pilot the full-round configuration is computed as: samples per point so that each repetition lasts at least a few seconds and holds at least 1,000 samples, at least 5 repetitions, and the total time stated before the run is authorized.
 
 ## 9. Reproducibility and publication
 
-Each run writes the runtime and backend versions (Node, V8, OpenSSL; Python, PyNaCl, libsodium where exposed), the package version and digest, CPU, platform and load, the runner commit and whether the tree was clean, the manifest digest and the full command. The runner, generator, cases, manifest, fixtures, raw samples, environment records, and every failed or excluded run with its reason are published together in this directory.
+Each run writes the runtime and backend versions (Node, V8, OpenSSL; Python, PyNaCl, and libsodium where the binding exposes it, otherwise recorded as unavailable, never assumed), the package version and digest, CPU, platform and load, the runner commit and whether the tree was clean, the manifest digest and the full command. The runner, generator, cases, manifest, fixtures, raw samples, environment records, and every failed or excluded run with its reason are published together in this directory.
 
 ## 10. Limits
 

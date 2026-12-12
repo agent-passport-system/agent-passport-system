@@ -211,7 +211,7 @@ out = {
         "platform": platform.platform(), "machine": platform.machine(), "processor": platform.processor(),
         "cpus": os.cpu_count(), "loadavg_start": os.getloadavg(),
         "package": {"name": "agent-passport-system", "version": md.version("agent-passport-system")},
-        "pynacl": md.version("pynacl"), "libsodium": nacl.bindings.sodium_version_string().decode() if hasattr(nacl.bindings, "sodium_version_string") else None,
+        "pynacl": md.version("pynacl"), "libsodium": nacl.bindings.sodium_version_string().decode() if hasattr(nacl.bindings, "sodium_version_string") else "unavailable: not exposed by this PyNaCl binding",
         "runner_commit": git("rev-parse", "HEAD"), "runner_dirty": bool(git("status", "--porcelain", "--", ".")),
         "manifest_sha256": hashlib.sha256((ROOT / "fixtures/manifest.json").read_bytes()).hexdigest(),
         "command": " ".join(sys.argv),
