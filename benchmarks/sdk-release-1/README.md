@@ -2,24 +2,25 @@
 
 Measures verification in the released agent-passport-system packages: 9.0.5 on npm and 5.0.1 on PyPI. The method is in METHOD.md. All keys and fixtures here are test material derived from a published label and authorize nothing.
 
-Setup:
+Setup on the measuring host:
 
-    npm ci                                   # installs agent-passport-system 9.0.5 from npm
-    python3.12 -m venv .venv && .venv/bin/pip install -r py/requirements.txt
-    node gen/generate.mjs pilot.json         # regenerates fixtures/, same bytes every time
+    npm ci                                   # agent-passport-system 9.0.5 from npm, integrity pinned in package-lock.json
+    py/install.sh .venv                      # 5.0.1 and dependencies from PyPI under the hash lock py/requirements.lock
+    node gen/generate.mjs full-round-1.json  # fixtures/, the same bytes every time
 
-Runs (one process is one repetition):
+Host calibration, then executable configurations:
 
-    node ts/run.mjs pilot.json diagnostic warm out/ts-diag-warm.json
-    node ts/run.mjs pilot.json timing warm out/ts-timing-warm-1.json
-    .venv/bin/python py/run.py pilot.json diagnostic warm out/py-diag-warm.json
-    .venv/bin/python py/run.py pilot.json timing warm out/py-timing-warm-1.json
+    node gen/make-configs.mjs calibration full-round-1.json calibration.json
+    ./run-round.sh out/calibration 2 calibration.json calibration.json calibration.json calibration.json
+    node summarize.mjs out/calibration
+    node gen/make-configs.mjs run full-round-1.json out/calibration/summary.json out/calibration/configs
 
-Use `parse` in place of `warm` for the boundary that includes JSON parsing. A runner exits with status 1 if any point's results did not match its expectation in cases.json.
+The last step writes run-ts-warm.json, run-ts-parse.json, run-py-warm.json and run-py-parse.json, each with a concrete sample count and batch setting for every point, and budget.json. The full round then runs as:
 
-Pilot timing runs, three repetitions of both languages and both boundaries:
+    C=out/calibration/configs
+    ./run-round.sh out/round-1 5 $C/run-ts-warm.json $C/run-ts-parse.json $C/run-py-warm.json $C/run-py-parse.json
+    node summarize.mjs out/round-1
 
-    ./run-pilot.sh pilot-2                   # writes out/pilot-2/, with machine state in runs.log
-    node summarize.mjs out/pilot-2 full-round-1.json
+run-round.sh runs one diagnostic process per configuration first, then the timing repetitions, and records machine state before and after every process. A runner exits with status 1 if any result did not match its expectation in cases.json, and with status 2 if its configuration lacks a concrete sample count for any point.
 
-summarize.mjs writes summary.json (per repetition statistics, repetition medians and their range, nothing pooled) and budget.json (estimated measurement time for the proposed full round in full-round-1.json, from the pilot on the machine that ran it).
+The pilot (pilot.json, run-pilot.sh) ran at commit 159acc1 against that commit's fixtures. It is kept as a record and does not run against the current fixtures.
