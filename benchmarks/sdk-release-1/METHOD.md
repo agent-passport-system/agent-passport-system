@@ -1,0 +1,113 @@
+# Benchmark method r5: agent-passport-system 9.0.5 (npm) and 5.0.1 (PyPI)
+
+Revised after four reviews, 2026-12-11. The runner, fixture generator, cases and configurations in this directory implement it. Pilot and calibration results are not published. Nothing here is a target.
+
+## 1. Purpose and scope
+
+The Evidence page reports performance only for the Runtime Passport prototype. This method measures the released SDKs so that each published number states its operation, input, boundary and machine, and so that a faster number cannot come from doing less verification.
+
+In scope for round 1: verification only, on prepared objects (B2) and from UTF-8 JSON bytes (B2p, decoding and parsing inside the timed call), in TypeScript and Python, reported separately. B2p applies to the operations that take a record as input (O1b, O2, O3b, O3c, O4). It is reported as not applicable for the bare signature check (O1a), which takes key, message and signature bytes, and for store access (O3a), which takes an identifier the caller already holds. No parsing is added to those two to fill the matrix. Out of round 1, each a later round: issuance, cold start (B1), a storage adapter (B3), network fetches (B4), and the extended matrix in section 4.
+
+Both packages are installed from their registries and their digests are recorded: npm `agent-passport-system@9.0.5` integrity `sha512-NHiiB2ND8Ub91GN4DswUPBtUbPlfVuBzyK9DC6SRQ7K+T4KhTNtWTFuQNGaftFLmp3MXhAO4loJ4Tm6C9ulpbA==`, PyPI `agent-passport-system==5.0.1`. The two languages are never compared: they use different Ed25519 backends (Node's `crypto.verify`, PyNaCl over libsodium) and different runtimes.
+
+Machine: round 1 runs on a MacBook Air M3 (Mac15,12, fanless, 8 cores, 16 GB), on mains power, as a documented developer machine. Every published number names that machine and its runtimes. The results are not extrapolated to server hardware and are not compared with the Runtime Passport prototype measurements, which remain historical evidence unchanged. A dedicated Linux server is a separate, later replication round with its own calibration.
+
+## 2. Operations, configuration and what each call establishes
+
+| Id | Call | Configuration | Established by a matching result |
+|---|---|---|---|
+| O1a | `crypto.verify(null, msg, key, sig)` / `VerifyKey.verify(msg, sig)` | Ed25519, 64-hex message, key object prepared outside the timing in B2 | A cryptographic baseline for one signature check in that language's backend. Not an SDK number and not a floor the SDK is guaranteed to reach. |
+| O1b | `verifyReceiptV1(receipt, resolveKey, stage)` / `verify_receipt_v1(receipt, resolve_key, ...)` | `boundaryIdentity` set for boundary-issued receipts, none for the action-intent | Receipt envelope, `receipt_id` recomputation, the issuer's signature with its key resolved by `(signer, key_id)`, the stage rules for that receipt type, and the boundary identity where given. |
+| O2 | `verifyAuthorityDelegationChain` / `verify_authority_delegation_chain` | `now` fixed at the evaluation time, key resolver from the test key table, trust root accepts the test principal, revocation resolver over an in-memory store holding every member | The SDK's phase-ordered chain check (schema, `delegation_id`, key and signature, duplicates, root trust, parent links, continuity, issuance time, seven facet comparisons, validity at `now`, revocation of every member). |
+| O3a | `store.tracks(id)` and `store.get(id)` | In-memory store of the stated size | Store access only. No signature is checked. |
+| O3b | `verifyAuthorityRevocation` / `verify_authority_revocation` | One signed revocation against the delegation it names | Verification of stored revocation evidence, without the store. |
+| O3c | the resolver from `createAuthorityRevocationResolver` | Same store as O3a | The SDK's whole lookup: recompute `delegation_id`, store access, and for a revoked delegation the O3b verification. |
+| O4 | `verifyReceiptWithDecisionV1` / `verify_receipt_with_decision_v1` | `boundaryIdentity` set. Four configurations: policy-decision alone, policy-decision with its action-intent as predecessor, action-result alone, action-result with its policy-decision as predecessor | The axes the call reports: receipt status, signer authority, boundary identity, `decision_ref` binding, decision output binding, temporal relation, and when a predecessor is supplied the stage continuity checks added in 9.0.5 and 5.0.1 for both stages. It does not verify the predecessor's own signatures, which the diagnostic counts show (one key lookup per call). |
+
+Chain depth means the number of delegation records in the chain, root included. A chain of depth d has d records and d issuers, and the root's `depth.remaining` is d minus 1.
+
+No step cost is derived by subtracting one operation's time from another's. O3 and O2 are measured on different inputs and with different call paths, so the difference between them is not the cost of anything.
+
+## 3. Inputs
+
+Fixtures are generated by `gen/generate.mjs` from Ed25519 seeds derived from the published label `aps-sdk-bench-release-1:TEST-ONLY`. They are test material and authorize nothing. Every timestamp, nonce and the evaluation time (`2026-12-11T12:00:00.000Z`) are fixed, so a regeneration produces the same files. Records are issued with the npm package; issuance is not measured.
+
+Each input point has a set of warmup instances and a separate set of measured instances, each record distinct (different nonces, so different identifiers and signatures). The measured set is a repeatable working set, not a guard against caching: an implementation could cache verified records after the first pass. The runner therefore reports the first pass over the measured set (first use in a process whose runtime has already been warmed on other records) separately from repeated use.
+
+Each point's instances are stored one per line in `instances.jsonl`, and both runners read those exact bytes, so B2p decodes and parses the same input in both languages. The generator records each instance's actual serialized size, and the evidence size where evidence is present, in `fixtures/manifest.json`. Sizes named in this method are targets for the generator; the manifest holds the real numbers.
+
+For O3, the store holds the measured and warmup delegations that are tracked plus filler identifiers up to the stated size. A store smaller than the working set (size 10) uses 5 warmup and 5 measured instances, so the store holds exactly the tracked instances.
+
+## 4. Workload: baseline, single-variable sweeps, selected interactions
+
+Round 1 varies one dimension at a time against a declared baseline.
+
+| Operation | Baseline | Sweeps in round 1 | Extended, later round |
+|---|---|---|---|
+| O2 | depth 4, 1 grant, valid | depth 1, 2, 4, 8, 16; grants 1, 10; outcomes valid, revoked leaf (the whole chain is checked, failure in the last phase), bad signature at the leaf (failure in the signature phase) | depth 64; grants 100; complete negative matrix |
+| O2 ceiling | | depth 256, valid, reported apart from the ordinary workload as the implementation ceiling of both SDKs | |
+| O3 | store 10,000, active | store 10 and 10,000; states active, revoked, unknown | store 1,000,000 |
+| O4 | action-result with predecessor, 1 KB evidence | the four configurations; evidence 1 KB and 16 KB; refusals: stage continuity mismatch, `decision_ref` mismatch, bad signature | evidence 64 KB and 256 KB |
+| O1b | | action-intent, policy-decision, action-result | |
+| O1a | one point | | |
+
+Selected interactions in round 1: O2 depth 16 with 10 grants, and O4 with predecessor at 16 KB evidence. Valid and refused results are always separate rows.
+
+The full round is sized from the pilot (section 8) before it is authorized.
+
+## 5. Expected results and correctness
+
+Expected results are written in `cases.json` from the draft and the released documentation, each with its source named: the authority page's result table and phase order, the receipt verification page, the documented axis values in the docs example, and the 9.0.5 and 5.0.1 security changelog for stage continuity. They are not produced by running either SDK. For O4 the expectation names each relevant axis, not only the overall status.
+
+Comparable configurations assert the same properties. A valid composite configuration asserts every axis the call reports and an empty error list, so that adding a predecessor can be seen to change `predecessor_bound` and nothing else. A refusal asserts the overall status, the failing axis, the axes the documentation places before the failing stage, and a documented reason where one exists. The receipt verification page states that the composite stops at the first stage that does not pass, so a later axis can read false without having run. Axes after the stop, or whose order relative to the failing stage the documentation does not state, are listed in `not_asserted` in cases.json with that reason instead of being given a value.
+
+Before any measurement, every fixture file is checked against its digest in the manifest, by `run-round.sh` for the whole set and by each runner for every point it loads.
+
+Two run modes use the same fixtures and SDK configuration:
+
+- Diagnostic: every call's result is checked against the expectation, and the runner records how many times each resolver was called per call. Its timings are not reported.
+- Timing: only the clock is inside the timed interval. Every result is kept and checked against the expectation after the loop.
+
+A single mismatch in either mode marks that point's run invalid. Invalid runs are reported with their mismatches, never dropped or rerun silently.
+
+Resolver call counts are diagnostic assertions about each implementation, not proof that every step ran correctly, and a different count is not by itself proof of a skipped step. They are recorded, compared between languages, and explained when they differ.
+
+Diagnostic run on the pilot fixtures, recorded before any timing review: all 20 points matched their expectations in both SDKs, in both boundaries, and the resolver counts were identical across the two languages (for example depth 4 valid: 4 key and 4 revocation lookups per call; revoked leaf: 5 key lookups, the fifth for the revocation record; bad signature at the leaf: 4 key and 0 revocation lookups, because the chain stops in the signature phase).
+
+## 6. Measurement procedure
+
+- Warmup on the warmup instances only: TypeScript at least 2,000 calls and 2 seconds, Python at least 500 calls and 2 seconds.
+- Each call is timed on its own with `process.hrtime.bigint()` or `time.perf_counter_ns()`. Two harness costs are measured in every process and reported, never subtracted: clock overhead (two consecutive clock reads) and empty operation overhead (the same timed loop around a call that does nothing). They are different measurements, and the second is the floor below which no operation's number means anything.
+- Round orchestration. `run-round.sh` requires a new output directory, records every process with its exit status in `processes.jsonl`, keeps the output of a failed process, starts no timing process if any diagnostic fails, and stops at the first failed timing process. `summarize.mjs` checks the expected matrix from the round record, not whatever files exist, and the round is eligible only when every expected process succeeded on one commit, one clean tree, one manifest and one host, and, for the full round, with bound configurations.
+- Machine state. Power source, low power mode and the operating system's thermal and performance warnings are recorded before and after every process and every 30 seconds during the round, with load averages and the processes using the most CPU at start and end. A fanless machine can slow under sustained load without any warning being reported, so repetition medians are examined in execution order for systematic drift.
+- One process is one repetition. Garbage collection stays on and GC events are counted. Python counts them synchronously with a `gc.callbacks` hook. TypeScript's `PerformanceObserver` delivers GC entries asynchronously, so each measured loop records its start and end on the performance clock, the runner yields to the event loop after the loop, and only entries that started inside the loop are counted for that point.
+- Batch timing. A point whose per-call median in the host calibration is under 100 timer steps of that host is timed in batches of 1,000 consecutive calls per sample. The sample is the batch duration divided by 1,000. Batches have their own sampling budget (about 3 seconds per repetition, 200 to 2,000 batches), separate from the per-call budget, so the per-call ceiling never multiplies into batch counts. For every batched point, the runner also times an empty batch reference right after the point's loop: the same number of batches, the same loop, the same index computation and the same store of each result, around a call that does nothing. It is reported beside the point and never subtracted. The timer step is the smallest nonzero difference between two consecutive clock reads, measured in every process.
+- Executable configurations. The round definition (`full-round-1.json`) holds the workload and the sampling policy. `gen/make-configs.mjs` first builds a short calibration configuration over every point, which runs on the measuring host. It then validates that calibration completely, and writes nothing if any check fails: every expected process present once with exit 0, every point and repetition present with matching results and the configured sample count, finite positive timings, one configuration digest, one round definition digest, one fixture manifest digest, one runner commit that is the current one on a clean tree, and one complete host identity (host name, CPU model, operating system, architecture). The configurations it writes, one per language and boundary, carry a concrete sample count and batch setting for every point and are bound to that language, boundary, runner commit and host. A runner refuses a configuration bound to anything else, and refuses to start if any point lacks a concrete sample count. Medians and p95 must be positive. A minimum of 0 is accepted, because a call can finish within one timer step. `tests/test-make-configs.mjs` keeps two valid and fourteen defective calibrations as regression cases.
+- Sample count per point and repetition count are set in the configuration and sized from the pilot.
+
+## 7. Statistics and reporting
+
+- Per repetition and point: median (primary measure), p95, p99 when the repetition has at least 1,000 samples, minimum and maximum, sample count. Percentiles use the nearest-rank method on that repetition's samples.
+- Across repetitions: all repetition medians and their range. Percentiles from different repetitions are never averaged or pooled.
+- No confidence interval is computed from individual calls, since calls in one process are not independent. If an interval is reported, it is computed from repetition medians, with enough repetitions to support it.
+- First use and repeated use are reported separately. First use has one observation per measured instance (64 in round 1), so its sample count is always shown and no p99 is reported for it.
+- A batch point's numbers are the distribution of batch mean latency per call, labeled as such, never the distribution of individual call latencies. First use is not separable for a batch point, because the first batch contains the first use of every measured instance.
+- Every published number names package and version, operation, input point, boundary and machine. Correctness counts sit in the same table.
+- TypeScript and Python are separate tables and separate charts, each on one labeled logarithmic scale.
+- No comparison with the prototype numbers.
+
+## 8. Pilot
+
+`pilot.json` (pilot-2): the 20 baseline and refusal points, 2,000 samples per point, plus three calibration points for the expensive inputs (O2 depth 16 with 10 grants, O2 depth 256, O4 with predecessor at 16 KB evidence) with fewer instances and samples. 3 repetitions, both languages, both boundaries, raw samples kept. Its purpose is to check the runner and instrumentation, and to measure clock and empty operation overhead, per-call cost and run-to-run variation, so that the full round's sample counts and total time can be set from data. The pilot's numbers are not published.
+
+The pilot runs on a developer Mac. Its results are calibration evidence: they size the run and find instrumentation problems, and do not estimate performance or variability on the primary Linux host. The Mac's model, power source, low power mode and thermal state are recorded before and after every process. Before the full round, the calibration configuration runs on the primary host itself, and the executable configurations and budget for the round are generated from that run.
+
+From the pilot the full-round configuration is computed as: samples per point so that each repetition lasts at least a few seconds and holds at least 1,000 samples, at least 5 repetitions, and the total time stated before the run is authorized.
+
+## 9. Reproducibility and publication
+
+Each run writes the digest of the configuration it ran and its host identity, and for each language the installed package's provenance. TypeScript refuses to run unless `node_modules` matches `package-lock.json` (version and integrity), as `npm ci` installs it. Python refuses to run unless its environment was built fresh by `py/install.sh`, which only creates a new environment, installs with no package index from the wheels it downloaded under the hash lock `py/requirements.lock`, checks that the installed distributions are exactly the locked versions and records the lock digest and every wheel's sha256. Each run writes that record and the list of installed distributions. Each run also writes the runtime and backend versions (Node, V8, OpenSSL; Python, PyNaCl, and libsodium where the binding exposes it, otherwise recorded as unavailable, never assumed), the package version and digest, CPU, platform and load, the runner commit and whether the tree was clean, the manifest digest and the full command. The runner, generator, cases, manifest, fixtures, raw samples, environment records, and every failed or excluded run with its reason are published together in this directory.
+
+## 10. Limits
+
+These are single-threaded measurements of verification calls on the stated inputs. They do not establish throughput under concurrency, gateway latency, network latency, behavior on other hardware, or any security property.

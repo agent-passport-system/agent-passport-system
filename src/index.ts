@@ -2245,11 +2245,11 @@ export type {
   ReceiptWithDecisionVerificationV1,
   ReceiptWithDecisionOptionsV1,
 } from './v2/receipt-core/composite.js'
-// Section 5.3.3 predecessor binding for an action-result record: prev must name the
-// policy-decision record it follows, recomputed from that record's body rather than read
-// off its claimed receipt_id. OPT-IN HARDENING, not a draft-03 conformance check — the
-// draft states the prev linkage without a BCP 14 keyword. It does not verify the
-// predecessor's signatures; callers verify the predecessor separately.
+// Stage continuity of draft-pidlisnyi-aps-06 section 7.6 step 9, for an action-result and a
+// policy-decision record. The SDK runs it only when a predecessor is supplied, but the
+// specification requires it, so omitting it does not establish stage continuity. It does
+// not verify the predecessor's signatures. Callers verify the receipt, and the predecessor
+// if they rely on it, separately.
 export { verifyReceiptPredecessorV1 } from './v2/receipt-core/predecessor.js'
 export type {
   ReceiptPredecessorVerificationV1,

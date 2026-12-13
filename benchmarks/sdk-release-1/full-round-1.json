@@ -1,0 +1,303 @@
+{
+  "name": "full-round-1",
+  "description": "Round 1 workload from METHOD.md section 4. Not executable as written: gen/make-configs.mjs turns it into one executable configuration per language and boundary, with concrete sample counts and batching set from a calibration on the measuring host.",
+  "warmup_calls": 2000,
+  "warmup_calls_py": 500,
+  "warmup_ms": 2000,
+  "repetitions": 5,
+  "keep_raw": true,
+  "sampling": {
+    "target_seconds_per_repetition": 3,
+    "min_samples": 1000,
+    "max_samples": 50000
+  },
+  "points": [
+    {
+      "id": "o1a",
+      "case": "O1a-verify",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o1b-intent",
+      "case": "O1b-intent",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o1b-decision",
+      "case": "O1b-decision",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o1b-result",
+      "case": "O1b-result",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o2-d1-valid",
+      "case": "O2-valid",
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "params": {
+        "depth": 1,
+        "grants": 1
+      }
+    },
+    {
+      "id": "o2-d2-valid",
+      "case": "O2-valid",
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "params": {
+        "depth": 2,
+        "grants": 1
+      }
+    },
+    {
+      "id": "o2-d4-valid",
+      "case": "O2-valid",
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "params": {
+        "depth": 4,
+        "grants": 1
+      }
+    },
+    {
+      "id": "o2-d8-valid",
+      "case": "O2-valid",
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "params": {
+        "depth": 8,
+        "grants": 1
+      }
+    },
+    {
+      "id": "o2-d16-valid",
+      "case": "O2-valid",
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "params": {
+        "depth": 16,
+        "grants": 1
+      }
+    },
+    {
+      "id": "o2-d4-g10-valid",
+      "case": "O2-valid",
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "params": {
+        "depth": 4,
+        "grants": 10
+      }
+    },
+    {
+      "id": "o2-d4-revoked",
+      "case": "O2-revoked-leaf",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o2-d4-badsig",
+      "case": "O2-bad-signature-leaf",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o2-d16-g10-valid",
+      "case": "O2-valid",
+      "warmup_instances": 16,
+      "measured_instances": 16,
+      "params": {
+        "depth": 16,
+        "grants": 10
+      }
+    },
+    {
+      "id": "o3a-tracked-s10",
+      "case": "O3a-store-tracked",
+      "warmup_instances": 5,
+      "measured_instances": 5,
+      "params": {
+        "store_size": 10
+      }
+    },
+    {
+      "id": "o3a-untracked-s10",
+      "case": "O3a-store-untracked",
+      "warmup_instances": 5,
+      "measured_instances": 5,
+      "params": {
+        "store_size": 10
+      }
+    },
+    {
+      "id": "o3c-active-s10",
+      "case": "O3c-resolver-active",
+      "warmup_instances": 5,
+      "measured_instances": 5,
+      "params": {
+        "store_size": 10
+      }
+    },
+    {
+      "id": "o3c-revoked-s10",
+      "case": "O3c-resolver-revoked",
+      "warmup_instances": 5,
+      "measured_instances": 5,
+      "params": {
+        "store_size": 10
+      }
+    },
+    {
+      "id": "o3c-unknown-s10",
+      "case": "O3c-resolver-unknown",
+      "warmup_instances": 5,
+      "measured_instances": 5,
+      "params": {
+        "store_size": 10
+      }
+    },
+    {
+      "id": "o3a-tracked-s10000",
+      "case": "O3a-store-tracked",
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "params": {
+        "store_size": 10000
+      }
+    },
+    {
+      "id": "o3a-untracked-s10000",
+      "case": "O3a-store-untracked",
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "params": {
+        "store_size": 10000
+      }
+    },
+    {
+      "id": "o3c-active-s10000",
+      "case": "O3c-resolver-active",
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "params": {
+        "store_size": 10000
+      }
+    },
+    {
+      "id": "o3c-revoked-s10000",
+      "case": "O3c-resolver-revoked",
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "params": {
+        "store_size": 10000
+      }
+    },
+    {
+      "id": "o3c-unknown-s10000",
+      "case": "O3c-resolver-unknown",
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "params": {
+        "store_size": 10000
+      }
+    },
+    {
+      "id": "o3b",
+      "case": "O3b-revocation-evidence",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o4-decision",
+      "case": "O4-decision",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o4-decision-intent",
+      "case": "O4-decision-with-intent",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o4-result",
+      "case": "O4-result",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o4-result-decision",
+      "case": "O4-result-with-decision",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o4-stage-mismatch",
+      "case": "O4-result-stage-mismatch",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o4-decision-ref-mismatch",
+      "case": "O4-decision-ref-mismatch",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o4-decision-badsig",
+      "case": "O4-decision-bad-signature",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o4-result-decision-16k",
+      "case": "O4-result-with-decision",
+      "warmup_instances": 64,
+      "measured_instances": 64,
+      "params": {
+        "evidence_bytes": 16384
+      }
+    },
+    {
+      "id": "ceiling-o2-d256",
+      "case": "O2-valid",
+      "warmup_instances": 8,
+      "measured_instances": 8,
+      "params": {
+        "depth": 256,
+        "grants": 1
+      },
+      "reported_separately": "implementation ceiling of both SDKs, not part of the ordinary workload",
+      "samples": 200,
+      "warmup_calls": 20,
+      "warmup_calls_py": 10,
+      "calibration_samples": 20,
+      "calibration_warmup_calls": 3,
+      "calibration_warmup_calls_py": 2
+    }
+  ],
+  "diagnostic_max_samples": 2000,
+  "batch_rule": {
+    "ticks": 100,
+    "size": 1000
+  },
+  "batch_sampling": {
+    "target_seconds_per_repetition": 3,
+    "min_batches": 200,
+    "max_batches": 2000
+  },
+  "calibration": {
+    "samples": 300,
+    "repetitions": 2,
+    "warmup_ms": 1000,
+    "warmup_calls": 200,
+    "warmup_calls_py": 50
+  }
+}
