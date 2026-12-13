@@ -1,0 +1,299 @@
+{
+  "description": "Benchmark cases with expected verification results. Each expectation is written from the draft and the released documentation, never from running a verifier. TEST MATERIAL ONLY.",
+  "evaluation_time": "2026-12-11T12:00:00.000Z",
+  "sources": {
+    "AUTH": "agent-passport.org/docs/authority/, result table and phase order (9.0.5), draft-pidlisnyi-aps-06 section 3.3 order of checks",
+    "RECV": "agent-passport.org/docs/receipt-verification/, axes and the 'Where 9.0.5 differs from the draft' section",
+    "AXES": "aps-web docs-src/examples/governed-action/expected-receipt-axes.txt, documented axis values for these option sets",
+    "SEC": "CHANGELOG 9.0.5 / 5.0.1 Security section and GHSA-57qq-v96c-gwgm, GHSA-mcp4-j4vr-hmxm (stage continuity)",
+    "REV": "agent-passport.org/docs/authority/ (revocation store, resolver), draft-06 section 4.5",
+    "ED": "RFC 8032 Ed25519",
+    "STOP": "agent-passport.org/docs/receipt-verification/: the composite stops at the first stage that does not pass, so a later flag can read false without that check having run; signer authority is reported before boundary identity, and boundary identity before decision binding"
+  },
+  "cases": {
+    "O1a-verify": {
+      "op": "O1a",
+      "params": {},
+      "expected": {
+        "verified": true
+      },
+      "source": "ED"
+    },
+    "O1b-intent": {
+      "op": "O1b",
+      "params": {
+        "receipt": "intent"
+      },
+      "expected": {
+        "status": "valid"
+      },
+      "source": "RECV"
+    },
+    "O1b-decision": {
+      "op": "O1b",
+      "params": {
+        "receipt": "decision"
+      },
+      "expected": {
+        "status": "valid"
+      },
+      "source": "RECV"
+    },
+    "O1b-result": {
+      "op": "O1b",
+      "params": {
+        "receipt": "result"
+      },
+      "expected": {
+        "status": "valid"
+      },
+      "source": "RECV"
+    },
+    "O2-valid": {
+      "op": "O2",
+      "params": {
+        "depth": 4,
+        "grants": 1,
+        "outcome": "valid"
+      },
+      "expected": {
+        "state": "valid",
+        "first_failure": null
+      },
+      "source": "AUTH"
+    },
+    "O2-bad-signature-leaf": {
+      "op": "O2",
+      "params": {
+        "depth": 4,
+        "grants": 1,
+        "outcome": "bad_signature_leaf"
+      },
+      "expected": {
+        "state": "invalid",
+        "first_failure": {
+          "code": "SIGNATURE_INVALID",
+          "index": "leaf"
+        }
+      },
+      "source": "AUTH"
+    },
+    "O2-revoked-leaf": {
+      "op": "O2",
+      "params": {
+        "depth": 4,
+        "grants": 1,
+        "outcome": "revoked_leaf"
+      },
+      "expected": {
+        "state": "invalid",
+        "first_failure": {
+          "code": "REVOKED",
+          "index": "leaf"
+        }
+      },
+      "source": "AUTH"
+    },
+    "O3a-store-tracked": {
+      "op": "O3a",
+      "params": {
+        "state": "active",
+        "store_size": 10000
+      },
+      "expected": {
+        "tracks": true,
+        "has_record": false
+      },
+      "source": "REV"
+    },
+    "O3a-store-untracked": {
+      "op": "O3a",
+      "params": {
+        "state": "unknown",
+        "store_size": 10000
+      },
+      "expected": {
+        "tracks": false,
+        "has_record": false
+      },
+      "source": "REV"
+    },
+    "O3b-revocation-evidence": {
+      "op": "O3b",
+      "params": {
+        "state": "revoked",
+        "store_size": 10000
+      },
+      "expected": {
+        "state": "valid"
+      },
+      "source": "REV"
+    },
+    "O3c-resolver-active": {
+      "op": "O3c",
+      "params": {
+        "state": "active",
+        "store_size": 10000
+      },
+      "expected": {
+        "resolution": "active"
+      },
+      "source": "REV"
+    },
+    "O3c-resolver-revoked": {
+      "op": "O3c",
+      "params": {
+        "state": "revoked",
+        "store_size": 10000
+      },
+      "expected": {
+        "resolution": "revoked"
+      },
+      "source": "REV"
+    },
+    "O3c-resolver-unknown": {
+      "op": "O3c",
+      "params": {
+        "state": "unknown",
+        "store_size": 10000
+      },
+      "expected": {
+        "resolution": "unknown"
+      },
+      "source": "REV"
+    },
+    "O4-decision": {
+      "op": "O4",
+      "params": {
+        "receipt": "decision",
+        "evidence_bytes": 1024
+      },
+      "expected": {
+        "status": "valid",
+        "receipt_status": "valid",
+        "boundary_identity": "verified",
+        "signer_authority": "verified",
+        "decision_ref_bound": true,
+        "decision_output_bound": true,
+        "temporal_relation_valid": true,
+        "predecessor_bound": "not_checked",
+        "errors": []
+      },
+      "source": "AXES"
+    },
+    "O4-decision-with-intent": {
+      "op": "O4",
+      "params": {
+        "receipt": "decision",
+        "predecessor": "intent",
+        "evidence_bytes": 1024
+      },
+      "expected": {
+        "status": "valid",
+        "receipt_status": "valid",
+        "boundary_identity": "verified",
+        "signer_authority": "verified",
+        "decision_ref_bound": true,
+        "decision_output_bound": true,
+        "temporal_relation_valid": true,
+        "predecessor_bound": true,
+        "errors": []
+      },
+      "source": "AXES+SEC"
+    },
+    "O4-result": {
+      "op": "O4",
+      "params": {
+        "receipt": "result",
+        "evidence_bytes": 1024
+      },
+      "expected": {
+        "status": "valid",
+        "receipt_status": "valid",
+        "boundary_identity": "verified",
+        "signer_authority": "verified",
+        "decision_ref_bound": true,
+        "decision_output_bound": "not_applicable",
+        "temporal_relation_valid": "not_applicable",
+        "predecessor_bound": "not_checked",
+        "errors": []
+      },
+      "source": "AXES"
+    },
+    "O4-result-with-decision": {
+      "op": "O4",
+      "params": {
+        "receipt": "result",
+        "predecessor": "decision",
+        "evidence_bytes": 1024
+      },
+      "expected": {
+        "status": "valid",
+        "receipt_status": "valid",
+        "boundary_identity": "verified",
+        "signer_authority": "verified",
+        "decision_ref_bound": true,
+        "decision_output_bound": "not_applicable",
+        "temporal_relation_valid": "not_applicable",
+        "predecessor_bound": true,
+        "errors": []
+      },
+      "source": "AXES"
+    },
+    "O4-result-stage-mismatch": {
+      "op": "O4",
+      "params": {
+        "receipt": "result_stage_mismatch",
+        "predecessor": "decision_other_subject",
+        "evidence_bytes": 1024
+      },
+      "expected": {
+        "status": "invalid",
+        "signer_authority": "verified",
+        "boundary_identity": "verified",
+        "predecessor_bound": false,
+        "errors_include": "predecessor_subject_agent_mismatch"
+      },
+      "source": "SEC+STOP",
+      "not_asserted": {
+        "decision_ref_bound, decision_output_bound, temporal_relation_valid, receipt_status": "the documentation does not state whether decision binding runs before or after stage continuity"
+      }
+    },
+    "O4-decision-ref-mismatch": {
+      "op": "O4",
+      "params": {
+        "receipt": "decision",
+        "evidence": "tampered",
+        "evidence_bytes": 1024
+      },
+      "expected": {
+        "status": "invalid",
+        "signer_authority": "verified",
+        "boundary_identity": "verified",
+        "decision_ref_bound": false
+      },
+      "source": "RECV+STOP",
+      "not_asserted": {
+        "decision_output_bound, temporal_relation_valid, predecessor_bound": "placed after the decision binding stop",
+        "receipt_status, errors": "no documented value or reason code for this refusal"
+      }
+    },
+    "O4-decision-bad-signature": {
+      "op": "O4",
+      "params": {
+        "receipt": "decision_bad_signature",
+        "evidence_bytes": 1024
+      },
+      "expected": {
+        "status": "invalid",
+        "receipt_status": "invalid"
+      },
+      "source": "RECV+STOP",
+      "not_asserted": {
+        "signer_authority, errors": "no documented value or reason code for a signature that does not verify",
+        "boundary_identity and every later axis": "placed after the signature stop"
+      }
+    }
+  },
+  "assertion_policy": "Comparable configurations assert the same axes. A valid configuration asserts every axis the composite reports, plus an empty error list, so that adding a predecessor can be seen to change predecessor_bound and nothing else. A refusal asserts the overall status, the failing axis, the axes the documentation places before the failing stage, and a documented reason where one exists. Axes the documentation places after the stop, or whose order relative to the failing stage it does not state, are listed in not_asserted with that reason rather than given a value."
+}

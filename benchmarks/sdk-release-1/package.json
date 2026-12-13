@@ -1,0 +1,7 @@
+{
+  "name": "aps-sdk-release-1-bench",
+  "private": true,
+  "type": "module",
+  "description": "Benchmark runner and fixture generator for agent-passport-system 9.0.5, installed from npm.",
+  "dependencies": { "agent-passport-system": "9.0.5" }
+}
