@@ -1,0 +1,40 @@
+points 122, rep 5 outside the range of reps 1-4: 57
+largest rep-5 excursion beyond that range: 3.61%
+median of repetition medians, 1-5 vs 1-4: shift over 1% in 3 points, largest 18.13%
+  outside: ts|warm|o3a-tracked-s10000 by -3.61%
+  outside: py|warm|o3b by -3.42%
+  outside: py|warm|o3c-revoked-s10000 by -3.26%
+  outside: py|warm|o3c-revoked-s10 by -2.14%
+  outside: py|warm|o4-decision-badsig by -2.10%
+  outside: py|warm|o2-d4-badsig by -2.09%
+  outside: py|warm|o4-result by -1.95%
+  outside: py|warm|o2-d2-valid by -1.88%
+  outside: py|warm|o4-decision-ref-mismatch by -1.73%
+  outside: py|warm|o4-decision by -1.61%
+  outside: py|warm|o1b-intent by -1.56%
+  outside: py|warm|o4-decision-intent by -1.46%
+  shift>1%: ts|warm|o3a-tracked-s10 1.95%
+  shift>1%: ts|warm|o3a-untracked-s10 -18.13%
+  shift>1%: ts|warm|o3a-untracked-s10000 -1.60%
+paired Python/TypeScript ratio points: 61; range end moved over 1% by adding rep 5: 20
+  warm|o1b-intent: 1-4 2.75 to 2.81, 1-5 2.71 to 2.81
+  warm|o1b-decision: 1-4 3.20 to 3.24, 1-5 3.15 to 3.24
+  warm|o2-d1-valid: 1-4 2.45 to 2.52, 1-5 2.41 to 2.52
+  warm|o2-d2-valid: 1-4 2.49 to 2.53, 1-5 2.43 to 2.53
+  warm|o2-d8-valid: 1-4 2.48 to 2.52, 1-5 2.44 to 2.52
+  warm|o2-d4-g10-valid: 1-4 2.58 to 2.63, 1-5 2.55 to 2.63
+  warm|o2-d4-badsig: 1-4 2.36 to 2.39, 1-5 2.31 to 2.39
+  warm|o2-d16-g10-valid: 1-4 2.59 to 2.64, 1-5 2.56 to 2.64
+  warm|o3c-revoked-s10: 1-4 2.49 to 2.52, 1-5 2.42 to 2.52
+  warm|o3a-tracked-s10000: 1-4 15.39 to 16.21, 1-5 15.39 to 16.58
+  warm|o3c-revoked-s10000: 1-4 2.51 to 2.54, 1-5 2.43 to 2.54
+  warm|o3b: 1-4 2.36 to 2.36, 1-5 2.28 to 2.36
+  warm|o4-decision: 1-4 3.78 to 3.80, 1-5 3.71 to 3.80
+  warm|o4-decision-intent: 1-4 4.10 to 4.17, 1-5 4.04 to 4.17
+  warm|o4-result: 1-4 3.54 to 3.58, 1-5 3.48 to 3.58
+  warm|o4-result-decision: 1-4 4.03 to 4.06, 1-5 3.99 to 4.06
+  warm|o4-decision-ref-mismatch: 1-4 3.69 to 3.70, 1-5 3.62 to 3.70
+  warm|o4-decision-badsig: 1-4 3.22 to 3.24, 1-5 3.14 to 3.24
+  warm|o4-result-decision-16k: 1-4 5.56 to 5.88, 1-5 5.50 to 5.88
+  warm|ceiling-o2-d256: 1-4 2.51 to 2.52, 1-5 2.47 to 2.52
+Python/TypeScript ratio over all paired points and reps 1-5: 2.28 to 24.44

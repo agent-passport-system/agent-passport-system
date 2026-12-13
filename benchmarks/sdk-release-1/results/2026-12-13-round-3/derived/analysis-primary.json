@@ -1,0 +1,1835 @@
+{
+ "drift": [
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o1a",
+   "medians_ns": [
+    67291,
+    67625,
+    67875,
+    67709,
+    67875
+   ],
+   "spearman": 0.9,
+   "monotonic": "no",
+   "last_over_first": 1.009
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o1b-intent",
+   "medians_ns": [
+    305250,
+    303875,
+    304708,
+    305208,
+    305041
+   ],
+   "spearman": -0.1,
+   "monotonic": "no",
+   "last_over_first": 0.999
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o1b-decision",
+   "medians_ns": [
+    318708,
+    317250,
+    317417,
+    317375,
+    318917
+   ],
+   "spearman": 0.3,
+   "monotonic": "no",
+   "last_over_first": 1.001
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o1b-result",
+   "medians_ns": [
+    313042,
+    312417,
+    312334,
+    312958,
+    313708
+   ],
+   "spearman": 0.3,
+   "monotonic": "no",
+   "last_over_first": 1.002
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o2-d1-valid",
+   "medians_ns": [
+    329208,
+    327042,
+    328208,
+    327542,
+    330459
+   ],
+   "spearman": 0.3,
+   "monotonic": "no",
+   "last_over_first": 1.004
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o2-d2-valid",
+   "medians_ns": [
+    655416,
+    651250,
+    652041,
+    651500,
+    655042
+   ],
+   "spearman": -0.1,
+   "monotonic": "no",
+   "last_over_first": 0.999
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o2-d4-valid",
+   "medians_ns": [
+    1307500,
+    1298959,
+    1303417,
+    1300250,
+    1300750
+   ],
+   "spearman": -0.3,
+   "monotonic": "no",
+   "last_over_first": 0.995
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o2-d8-valid",
+   "medians_ns": [
+    2601292,
+    2597667,
+    2605041,
+    2596500,
+    2619041
+   ],
+   "spearman": 0.3,
+   "monotonic": "no",
+   "last_over_first": 1.007
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o2-d16-valid",
+   "medians_ns": [
+    5206750,
+    5207833,
+    5210958,
+    5206834,
+    5207583
+   ],
+   "spearman": 0.2,
+   "monotonic": "no",
+   "last_over_first": 1
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o2-d4-g10-valid",
+   "medians_ns": [
+    1338334,
+    1336167,
+    1339917,
+    1333292,
+    1341125
+   ],
+   "spearman": 0.3,
+   "monotonic": "no",
+   "last_over_first": 1.002
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o2-d4-revoked",
+   "medians_ns": [
+    1627375,
+    1621791,
+    1625625,
+    1630208,
+    1620000
+   ],
+   "spearman": -0.3,
+   "monotonic": "no",
+   "last_over_first": 0.995
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o2-d4-badsig",
+   "medians_ns": [
+    1243417,
+    1238208,
+    1242167,
+    1238041,
+    1241625
+   ],
+   "spearman": -0.5,
+   "monotonic": "no",
+   "last_over_first": 0.999
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o2-d16-g10-valid",
+   "medians_ns": [
+    5351875,
+    5325625,
+    5329375,
+    5320417,
+    5343750
+   ],
+   "spearman": -0.3,
+   "monotonic": "no",
+   "last_over_first": 0.998
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o3a-tracked-s10",
+   "medians_ns": [
+    10.167,
+    9.417,
+    9.209,
+    9.792,
+    9.959
+   ],
+   "spearman": -0.1,
+   "monotonic": "no",
+   "last_over_first": 0.98
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o3a-untracked-s10",
+   "medians_ns": [
+    28.5,
+    14.375,
+    19.75,
+    29.833,
+    16.917
+   ],
+   "spearman": 0,
+   "monotonic": "no",
+   "last_over_first": 0.594
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o3c-active-s10",
+   "medians_ns": [
+    6583,
+    6542,
+    6542,
+    6625,
+    6542
+   ],
+   "spearman": 0.2,
+   "monotonic": "no",
+   "last_over_first": 0.994
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o3c-revoked-s10",
+   "medians_ns": [
+    318458,
+    317541,
+    318750,
+    318167,
+    319833
+   ],
+   "spearman": 0.5,
+   "monotonic": "no",
+   "last_over_first": 1.004
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o3c-unknown-s10",
+   "medians_ns": [
+    6584,
+    6542,
+    6542,
+    6584,
+    6542
+   ],
+   "spearman": 0.2,
+   "monotonic": "no",
+   "last_over_first": 0.994
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o3a-tracked-s10000",
+   "medians_ns": [
+    14.125,
+    13.833,
+    14.167,
+    13.917,
+    13.333
+   ],
+   "spearman": -0.5,
+   "monotonic": "no",
+   "last_over_first": 0.944
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o3a-untracked-s10000",
+   "medians_ns": [
+    28.833,
+    28.625,
+    31.041,
+    34.167,
+    29.459
+   ],
+   "spearman": 0.6,
+   "monotonic": "no",
+   "last_over_first": 1.022
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o3c-active-s10000",
+   "medians_ns": [
+    6625,
+    6583,
+    6542,
+    6584,
+    6541
+   ],
+   "spearman": -0.7,
+   "monotonic": "no",
+   "last_over_first": 0.987
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o3c-revoked-s10000",
+   "medians_ns": [
+    322083,
+    319500,
+    320708,
+    319750,
+    320167
+   ],
+   "spearman": -0.3,
+   "monotonic": "no",
+   "last_over_first": 0.994
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o3c-unknown-s10000",
+   "medians_ns": [
+    6625,
+    6542,
+    6667,
+    6625,
+    6583
+   ],
+   "spearman": 0.1,
+   "monotonic": "no",
+   "last_over_first": 0.994
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o3b",
+   "medians_ns": [
+    314292,
+    312458,
+    313417,
+    314542,
+    312625
+   ],
+   "spearman": 0,
+   "monotonic": "no",
+   "last_over_first": 0.995
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o4-decision",
+   "medians_ns": [
+    340208,
+    339250,
+    339917,
+    340000,
+    340333
+   ],
+   "spearman": 0.4,
+   "monotonic": "no",
+   "last_over_first": 1
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o4-decision-intent",
+   "medians_ns": [
+    355708,
+    355333,
+    355542,
+    355792,
+    355917
+   ],
+   "spearman": 0.7,
+   "monotonic": "no",
+   "last_over_first": 1.001
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o4-result",
+   "medians_ns": [
+    334250,
+    331334,
+    331750,
+    331875,
+    333041
+   ],
+   "spearman": 0,
+   "monotonic": "no",
+   "last_over_first": 0.996
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o4-result-decision",
+   "medians_ns": [
+    352542,
+    352708,
+    352166,
+    352292,
+    352000
+   ],
+   "spearman": -0.8,
+   "monotonic": "no",
+   "last_over_first": 0.998
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o4-stage-mismatch",
+   "medians_ns": [
+    350500,
+    350333,
+    351958,
+    350833,
+    350625
+   ],
+   "spearman": 0.5,
+   "monotonic": "no",
+   "last_over_first": 1
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o4-decision-ref-mismatch",
+   "medians_ns": [
+    336167,
+    335417,
+    335542,
+    335041,
+    336041
+   ],
+   "spearman": -0.3,
+   "monotonic": "no",
+   "last_over_first": 1
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o4-decision-badsig",
+   "medians_ns": [
+    318208,
+    317417,
+    316625,
+    318541,
+    319000
+   ],
+   "spearman": 0.6,
+   "monotonic": "no",
+   "last_over_first": 1.002
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "o4-result-decision-16k",
+   "medians_ns": [
+    406292,
+    404292,
+    404583,
+    405833,
+    405542
+   ],
+   "spearman": -0.1,
+   "monotonic": "no",
+   "last_over_first": 0.998
+  },
+  {
+   "lang": "ts",
+   "boundary": "warm",
+   "id": "ceiling-o2-d256",
+   "medians_ns": [
+    83951417,
+    83544166,
+    83604750,
+    83459834,
+    84037916
+   ],
+   "spearman": 0.1,
+   "monotonic": "no",
+   "last_over_first": 1.001
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o1b-intent",
+   "medians_ns": [
+    307583,
+    308333,
+    308458,
+    311625,
+    311000
+   ],
+   "spearman": 0.9,
+   "monotonic": "no",
+   "last_over_first": 1.011
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o1b-decision",
+   "medians_ns": [
+    319958,
+    321708,
+    321584,
+    322750,
+    323000
+   ],
+   "spearman": 0.9,
+   "monotonic": "no",
+   "last_over_first": 1.01
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o1b-result",
+   "medians_ns": [
+    316042,
+    317541,
+    316667,
+    317334,
+    318958
+   ],
+   "spearman": 0.7,
+   "monotonic": "no",
+   "last_over_first": 1.009
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o2-d1-valid",
+   "medians_ns": [
+    331417,
+    332542,
+    332375,
+    332875,
+    333125
+   ],
+   "spearman": 0.9,
+   "monotonic": "no",
+   "last_over_first": 1.005
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o2-d2-valid",
+   "medians_ns": [
+    658334,
+    658792,
+    659542,
+    664625,
+    662667
+   ],
+   "spearman": 0.9,
+   "monotonic": "no",
+   "last_over_first": 1.007
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o2-d4-valid",
+   "medians_ns": [
+    1313417,
+    1316542,
+    1315542,
+    1321167,
+    1320625
+   ],
+   "spearman": 0.8,
+   "monotonic": "no",
+   "last_over_first": 1.005
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o2-d8-valid",
+   "medians_ns": [
+    2622792,
+    2620417,
+    2623916,
+    2635917,
+    2641959
+   ],
+   "spearman": 0.9,
+   "monotonic": "no",
+   "last_over_first": 1.007
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o2-d16-valid",
+   "medians_ns": [
+    5273500,
+    5259208,
+    5243667,
+    5289417,
+    5284750
+   ],
+   "spearman": 0.5,
+   "monotonic": "no",
+   "last_over_first": 1.002
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o2-d4-g10-valid",
+   "medians_ns": [
+    1351125,
+    1350375,
+    1350958,
+    1357750,
+    1357375
+   ],
+   "spearman": 0.6,
+   "monotonic": "no",
+   "last_over_first": 1.005
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o2-d4-revoked",
+   "medians_ns": [
+    1638709,
+    1635708,
+    1635416,
+    1644916,
+    1654041
+   ],
+   "spearman": 0.6,
+   "monotonic": "no",
+   "last_over_first": 1.009
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o2-d4-badsig",
+   "medians_ns": [
+    1251166,
+    1249667,
+    1253333,
+    1256958,
+    1260625
+   ],
+   "spearman": 0.9,
+   "monotonic": "no",
+   "last_over_first": 1.008
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o2-d16-g10-valid",
+   "medians_ns": [
+    5394791,
+    5383750,
+    5379708,
+    5409625,
+    5420000
+   ],
+   "spearman": 0.6,
+   "monotonic": "no",
+   "last_over_first": 1.005
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o3c-active-s10",
+   "medians_ns": [
+    8458,
+    8459,
+    8459,
+    8458,
+    8458
+   ],
+   "spearman": 0.2,
+   "monotonic": "no",
+   "last_over_first": 1
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o3c-revoked-s10",
+   "medians_ns": [
+    321917,
+    322458,
+    322459,
+    325041,
+    324708
+   ],
+   "spearman": 0.9,
+   "monotonic": "no",
+   "last_over_first": 1.009
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o3c-unknown-s10",
+   "medians_ns": [
+    8459,
+    8500,
+    8458,
+    8500,
+    8458
+   ],
+   "spearman": -0.1,
+   "monotonic": "no",
+   "last_over_first": 1
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o3c-active-s10000",
+   "medians_ns": [
+    8584,
+    8584,
+    8458,
+    8584,
+    8541
+   ],
+   "spearman": -0.1,
+   "monotonic": "no",
+   "last_over_first": 0.995
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o3c-revoked-s10000",
+   "medians_ns": [
+    325125,
+    324000,
+    325041,
+    327542,
+    326042
+   ],
+   "spearman": 0.6,
+   "monotonic": "no",
+   "last_over_first": 1.003
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o3c-unknown-s10000",
+   "medians_ns": [
+    8500,
+    8500,
+    8459,
+    8541,
+    8458
+   ],
+   "spearman": -0.3,
+   "monotonic": "no",
+   "last_over_first": 0.995
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o3b",
+   "medians_ns": [
+    316875,
+    317834,
+    317416,
+    317875,
+    318209
+   ],
+   "spearman": 0.9,
+   "monotonic": "no",
+   "last_over_first": 1.004
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o4-decision",
+   "medians_ns": [
+    343625,
+    344041,
+    344542,
+    345750,
+    345291
+   ],
+   "spearman": 0.9,
+   "monotonic": "no",
+   "last_over_first": 1.005
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o4-decision-intent",
+   "medians_ns": [
+    360458,
+    360208,
+    360125,
+    363375,
+    362209
+   ],
+   "spearman": 0.5,
+   "monotonic": "no",
+   "last_over_first": 1.005
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o4-result",
+   "medians_ns": [
+    335959,
+    335708,
+    336083,
+    338542,
+    337625
+   ],
+   "spearman": 0.8,
+   "monotonic": "no",
+   "last_over_first": 1.005
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o4-result-decision",
+   "medians_ns": [
+    358375,
+    357834,
+    358042,
+    359542,
+    358917
+   ],
+   "spearman": 0.6,
+   "monotonic": "no",
+   "last_over_first": 1.002
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o4-stage-mismatch",
+   "medians_ns": [
+    355708,
+    356500,
+    356291,
+    359625,
+    359209
+   ],
+   "spearman": 0.8,
+   "monotonic": "no",
+   "last_over_first": 1.01
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o4-decision-ref-mismatch",
+   "medians_ns": [
+    338500,
+    339000,
+    338958,
+    340416,
+    342000
+   ],
+   "spearman": 0.9,
+   "monotonic": "no",
+   "last_over_first": 1.01
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o4-decision-badsig",
+   "medians_ns": [
+    319875,
+    320709,
+    321542,
+    322542,
+    322625
+   ],
+   "spearman": 1,
+   "monotonic": "rising",
+   "last_over_first": 1.009
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "o4-result-decision-16k",
+   "medians_ns": [
+    414542,
+    416375,
+    415667,
+    417583,
+    418542
+   ],
+   "spearman": 0.9,
+   "monotonic": "no",
+   "last_over_first": 1.01
+  },
+  {
+   "lang": "ts",
+   "boundary": "parse",
+   "id": "ceiling-o2-d256",
+   "medians_ns": [
+    84586792,
+    84540042,
+    84433917,
+    84572375,
+    85320708
+   ],
+   "spearman": 0.3,
+   "monotonic": "no",
+   "last_over_first": 1.009
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o1a",
+   "medians_ns": [
+    482917,
+    482750,
+    483958,
+    479333,
+    483125
+   ],
+   "spearman": 0.1,
+   "monotonic": "no",
+   "last_over_first": 1
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o1b-intent",
+   "medians_ns": [
+    856916,
+    854959,
+    856875,
+    840666,
+    827583
+   ],
+   "spearman": -0.9,
+   "monotonic": "no",
+   "last_over_first": 0.966
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o1b-decision",
+   "medians_ns": [
+    1027917,
+    1026000,
+    1027000,
+    1017041,
+    1005084
+   ],
+   "spearman": -0.9,
+   "monotonic": "no",
+   "last_over_first": 0.978
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o1b-result",
+   "medians_ns": [
+    970875,
+    962667,
+    965458,
+    946125,
+    941542
+   ],
+   "spearman": -0.9,
+   "monotonic": "no",
+   "last_over_first": 0.97
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o2-d1-valid",
+   "medians_ns": [
+    823334,
+    822542,
+    824167,
+    802500,
+    797458
+   ],
+   "spearman": -0.7,
+   "monotonic": "no",
+   "last_over_first": 0.969
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o2-d2-valid",
+   "medians_ns": [
+    1647500,
+    1647500,
+    1649500,
+    1624916,
+    1594334
+   ],
+   "spearman": -0.6,
+   "monotonic": "no",
+   "last_over_first": 0.968
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o2-d4-valid",
+   "medians_ns": [
+    3286292,
+    3282042,
+    3301666,
+    3210041,
+    3188166
+   ],
+   "spearman": -0.7,
+   "monotonic": "no",
+   "last_over_first": 0.97
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o2-d8-valid",
+   "medians_ns": [
+    6548625,
+    6553000,
+    6568708,
+    6441917,
+    6384458
+   ],
+   "spearman": -0.6,
+   "monotonic": "no",
+   "last_over_first": 0.975
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o2-d16-valid",
+   "medians_ns": [
+    13148042,
+    13122583,
+    13142917,
+    12835334,
+    12768500
+   ],
+   "spearman": -0.9,
+   "monotonic": "no",
+   "last_over_first": 0.971
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o2-d4-g10-valid",
+   "medians_ns": [
+    3517250,
+    3520542,
+    3523875,
+    3443542,
+    3425000
+   ],
+   "spearman": -0.6,
+   "monotonic": "no",
+   "last_over_first": 0.974
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o2-d4-revoked",
+   "medians_ns": [
+    4051791,
+    4044167,
+    4052292,
+    3935708,
+    3947958
+   ],
+   "spearman": -0.6,
+   "monotonic": "no",
+   "last_over_first": 0.974
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o2-d4-badsig",
+   "medians_ns": [
+    2976125,
+    2959792,
+    2963291,
+    2926250,
+    2865167
+   ],
+   "spearman": -0.9,
+   "monotonic": "no",
+   "last_over_first": 0.963
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o2-d16-g10-valid",
+   "medians_ns": [
+    14044542,
+    13985417,
+    14082167,
+    13792792,
+    13681209
+   ],
+   "spearman": -0.7,
+   "monotonic": "no",
+   "last_over_first": 0.974
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o3a-tracked-s10",
+   "medians_ns": [
+    214.916,
+    220.917,
+    225.041,
+    217.542,
+    221.083
+   ],
+   "spearman": 0.5,
+   "monotonic": "no",
+   "last_over_first": 1.029
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o3a-untracked-s10",
+   "medians_ns": [
+    219.083,
+    221.542,
+    218.875,
+    219.834,
+    220.042
+   ],
+   "spearman": 0.2,
+   "monotonic": "no",
+   "last_over_first": 1.004
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o3c-active-s10",
+   "medians_ns": [
+    59875,
+    60834,
+    60042,
+    60084,
+    60542
+   ],
+   "spearman": 0.4,
+   "monotonic": "no",
+   "last_over_first": 1.011
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o3c-revoked-s10",
+   "medians_ns": [
+    800125,
+    801083,
+    801250,
+    791584,
+    774666
+   ],
+   "spearman": -0.6,
+   "monotonic": "no",
+   "last_over_first": 0.968
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o3c-unknown-s10",
+   "medians_ns": [
+    60041,
+    60666,
+    60166,
+    59959,
+    60917
+   ],
+   "spearman": 0.3,
+   "monotonic": "no",
+   "last_over_first": 1.015
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o3a-tracked-s10000",
+   "medians_ns": [
+    217.333,
+    224.291,
+    221.291,
+    219.5,
+    221.041
+   ],
+   "spearman": 0.1,
+   "monotonic": "no",
+   "last_over_first": 1.017
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o3a-untracked-s10000",
+   "medians_ns": [
+    215.375,
+    224.833,
+    221.958,
+    215.833,
+    220.333
+   ],
+   "spearman": 0.1,
+   "monotonic": "no",
+   "last_over_first": 1.023
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o3c-active-s10000",
+   "medians_ns": [
+    60375,
+    60416,
+    60459,
+    61750,
+    60542
+   ],
+   "spearman": 0.9,
+   "monotonic": "no",
+   "last_over_first": 1.003
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o3c-revoked-s10000",
+   "medians_ns": [
+    809208,
+    805500,
+    807958,
+    812792,
+    779250
+   ],
+   "spearman": -0.3,
+   "monotonic": "no",
+   "last_over_first": 0.963
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o3c-unknown-s10000",
+   "medians_ns": [
+    59583,
+    60708,
+    59458,
+    61416,
+    60333
+   ],
+   "spearman": 0.3,
+   "monotonic": "no",
+   "last_over_first": 1.013
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o3b",
+   "medians_ns": [
+    742875,
+    738458,
+    739333,
+    741625,
+    713167
+   ],
+   "spearman": -0.6,
+   "monotonic": "no",
+   "last_over_first": 0.96
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o4-decision",
+   "medians_ns": [
+    1285458,
+    1287375,
+    1283333,
+    1291292,
+    1262625
+   ],
+   "spearman": -0.3,
+   "monotonic": "no",
+   "last_over_first": 0.982
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o4-decision-intent",
+   "medians_ns": [
+    1457750,
+    1457625,
+    1466541,
+    1482333,
+    1436416
+   ],
+   "spearman": -0.1,
+   "monotonic": "no",
+   "last_over_first": 0.985
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o4-result",
+   "medians_ns": [
+    1182959,
+    1184583,
+    1183666,
+    1185500,
+    1159875
+   ],
+   "spearman": -0.1,
+   "monotonic": "no",
+   "last_over_first": 0.98
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o4-result-decision",
+   "medians_ns": [
+    1420708,
+    1421625,
+    1429708,
+    1426291,
+    1403959
+   ],
+   "spearman": -0.1,
+   "monotonic": "no",
+   "last_over_first": 0.988
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o4-stage-mismatch",
+   "medians_ns": [
+    1423625,
+    1419500,
+    1423458,
+    1404209,
+    1403417
+   ],
+   "spearman": -0.9,
+   "monotonic": "no",
+   "last_over_first": 0.986
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o4-decision-ref-mismatch",
+   "medians_ns": [
+    1241125,
+    1239708,
+    1241959,
+    1236500,
+    1215125
+   ],
+   "spearman": -0.7,
+   "monotonic": "no",
+   "last_over_first": 0.979
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o4-decision-badsig",
+   "medians_ns": [
+    1025041,
+    1026917,
+    1024708,
+    1032250,
+    1003209
+   ],
+   "spearman": -0.3,
+   "monotonic": "no",
+   "last_over_first": 0.979
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "o4-result-decision-16k",
+   "medians_ns": [
+    2257958,
+    2255042,
+    2255167,
+    2385042,
+    2230917
+   ],
+   "spearman": -0.3,
+   "monotonic": "no",
+   "last_over_first": 0.988
+  },
+  {
+   "lang": "py",
+   "boundary": "warm",
+   "id": "ceiling-o2-d256",
+   "medians_ns": [
+    210564625,
+    210267750,
+    210447333,
+    209498042,
+    207289125
+   ],
+   "spearman": -0.9,
+   "monotonic": "no",
+   "last_over_first": 0.984
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o1b-intent",
+   "medians_ns": [
+    865792,
+    861750,
+    865208,
+    865375,
+    869792
+   ],
+   "spearman": 0.4,
+   "monotonic": "no",
+   "last_over_first": 1.005
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o1b-decision",
+   "medians_ns": [
+    1034375,
+    1034542,
+    1035458,
+    1046459,
+    1043125
+   ],
+   "spearman": 0.9,
+   "monotonic": "no",
+   "last_over_first": 1.008
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o1b-result",
+   "medians_ns": [
+    974833,
+    975542,
+    977125,
+    980959,
+    980084
+   ],
+   "spearman": 0.9,
+   "monotonic": "no",
+   "last_over_first": 1.005
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o2-d1-valid",
+   "medians_ns": [
+    828708,
+    825667,
+    830333,
+    833375,
+    832209
+   ],
+   "spearman": 0.8,
+   "monotonic": "no",
+   "last_over_first": 1.004
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o2-d2-valid",
+   "medians_ns": [
+    1653334,
+    1646083,
+    1655292,
+    1659958,
+    1659834
+   ],
+   "spearman": 0.8,
+   "monotonic": "no",
+   "last_over_first": 1.004
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o2-d4-valid",
+   "medians_ns": [
+    3298458,
+    3285500,
+    3299292,
+    3313166,
+    3322458
+   ],
+   "spearman": 0.9,
+   "monotonic": "no",
+   "last_over_first": 1.007
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o2-d8-valid",
+   "medians_ns": [
+    6602625,
+    6577792,
+    6578333,
+    6629000,
+    6600584
+   ],
+   "spearman": 0.2,
+   "monotonic": "no",
+   "last_over_first": 1
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o2-d16-valid",
+   "medians_ns": [
+    13189708,
+    13156042,
+    13150334,
+    13225125,
+    13204583
+   ],
+   "spearman": 0.5,
+   "monotonic": "no",
+   "last_over_first": 1.001
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o2-d4-g10-valid",
+   "medians_ns": [
+    3552750,
+    3536833,
+    3529625,
+    3539041,
+    3544209
+   ],
+   "spearman": -0.1,
+   "monotonic": "no",
+   "last_over_first": 0.998
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o2-d4-revoked",
+   "medians_ns": [
+    4063500,
+    4072458,
+    4062584,
+    4071375,
+    4077167
+   ],
+   "spearman": 0.5,
+   "monotonic": "no",
+   "last_over_first": 1.003
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o2-d4-badsig",
+   "medians_ns": [
+    2972791,
+    2973791,
+    2977125,
+    2977291,
+    2976083
+   ],
+   "spearman": 0.7,
+   "monotonic": "no",
+   "last_over_first": 1.001
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o2-d16-g10-valid",
+   "medians_ns": [
+    14111375,
+    14051708,
+    14069583,
+    14097792,
+    14124875
+   ],
+   "spearman": 0.4,
+   "monotonic": "no",
+   "last_over_first": 1.001
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o3c-active-s10",
+   "medians_ns": [
+    64875,
+    64250,
+    64500,
+    64959,
+    64458
+   ],
+   "spearman": 0,
+   "monotonic": "no",
+   "last_over_first": 0.994
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o3c-revoked-s10",
+   "medians_ns": [
+    810292,
+    805708,
+    811208,
+    809834,
+    809333
+   ],
+   "spearman": -0.2,
+   "monotonic": "no",
+   "last_over_first": 0.999
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o3c-unknown-s10",
+   "medians_ns": [
+    64417,
+    64166,
+    64709,
+    65000,
+    64458
+   ],
+   "spearman": 0.6,
+   "monotonic": "no",
+   "last_over_first": 1.001
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o3c-active-s10000",
+   "medians_ns": [
+    64500,
+    63500,
+    65000,
+    64667,
+    64375
+   ],
+   "spearman": 0.1,
+   "monotonic": "no",
+   "last_over_first": 0.998
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o3c-revoked-s10000",
+   "medians_ns": [
+    813291,
+    808750,
+    810834,
+    816375,
+    813000
+   ],
+   "spearman": 0.2,
+   "monotonic": "no",
+   "last_over_first": 1
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o3c-unknown-s10000",
+   "medians_ns": [
+    65167,
+    63833,
+    64333,
+    64750,
+    64708
+   ],
+   "spearman": -0.1,
+   "monotonic": "no",
+   "last_over_first": 0.993
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o3b",
+   "medians_ns": [
+    748250,
+    743459,
+    744833,
+    745625,
+    746833
+   ],
+   "spearman": 0,
+   "monotonic": "no",
+   "last_over_first": 0.998
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o4-decision",
+   "medians_ns": [
+    1296500,
+    1290209,
+    1299625,
+    1297292,
+    1298542
+   ],
+   "spearman": 0.6,
+   "monotonic": "no",
+   "last_over_first": 1.002
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o4-decision-intent",
+   "medians_ns": [
+    1469500,
+    1461542,
+    1473625,
+    1479375,
+    1472125
+   ],
+   "spearman": 0.6,
+   "monotonic": "no",
+   "last_over_first": 1.002
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o4-result",
+   "medians_ns": [
+    1192542,
+    1186875,
+    1191958,
+    1196792,
+    1197125
+   ],
+   "spearman": 0.7,
+   "monotonic": "no",
+   "last_over_first": 1.004
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o4-result-decision",
+   "medians_ns": [
+    1438875,
+    1429292,
+    1435292,
+    1442000,
+    1438125
+   ],
+   "spearman": 0.2,
+   "monotonic": "no",
+   "last_over_first": 0.999
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o4-stage-mismatch",
+   "medians_ns": [
+    1440000,
+    1429584,
+    1436500,
+    1441208,
+    1438625
+   ],
+   "spearman": 0.2,
+   "monotonic": "no",
+   "last_over_first": 0.999
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o4-decision-ref-mismatch",
+   "medians_ns": [
+    1255333,
+    1245125,
+    1248916,
+    1253666,
+    1252833
+   ],
+   "spearman": -0.1,
+   "monotonic": "no",
+   "last_over_first": 0.998
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o4-decision-badsig",
+   "medians_ns": [
+    1036417,
+    1031250,
+    1038042,
+    1037333,
+    1037334
+   ],
+   "spearman": 0.6,
+   "monotonic": "no",
+   "last_over_first": 1.001
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "o4-result-decision-16k",
+   "medians_ns": [
+    2277667,
+    2270708,
+    2280875,
+    2290375,
+    2282458
+   ],
+   "spearman": 0.8,
+   "monotonic": "no",
+   "last_over_first": 1.002
+  },
+  {
+   "lang": "py",
+   "boundary": "parse",
+   "id": "ceiling-o2-d256",
+   "medians_ns": [
+    211456667,
+    210934541,
+    211285542,
+    211687458,
+    212180250
+   ],
+   "spearman": 0.7,
+   "monotonic": "no",
+   "last_over_first": 1.003
+  }
+ ],
+ "thermal_warning_lines": []
+}
