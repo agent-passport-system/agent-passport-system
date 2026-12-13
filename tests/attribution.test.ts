@@ -342,3 +342,97 @@ describe('Merkle Tree', () => {
     assert.ok(root.length === 64, 'Empty tree returns hash of "empty"')
   })
 })
+
+// ── Merkle proof index semantics (characterization of the current contract) ──
+// MerkleProof.index is the first matching position in the generator's sorted
+// leaf array. verifyMerkleProof recomputes the sibling path and compares it
+// with proof.root. It does not read or authenticate index and does not
+// establish that proof.root is trusted. These tests pin that behaviour; they
+// do not establish authenticated positional membership.
+describe('Merkle proof index semantics', () => {
+  const A = 'a'.repeat(64)
+  const B = 'b'.repeat(64)
+  const C = 'c'.repeat(64)
+
+  it('generates a normal proof and verifies it', () => {
+    const proof = generateMerkleProof([A, B, C, 'd'.repeat(64)], B)
+    assert.ok(proof)
+    assert.equal(proof.index, 1)
+    assert.equal(verifyMerkleProof(proof), true)
+  })
+
+  it('changing only index to another nonnegative integer leaves the membership result true', () => {
+    const proof = generateMerkleProof([A, B, C, 'd'.repeat(64)], B)
+    assert.ok(proof)
+    for (const other of [0, 2, 3, 99]) {
+      const copy = { ...proof, proof: proof.proof.map(n => ({ ...n })), index: other }
+      assert.equal(verifyMerkleProof(copy), true, `index ${other}`)
+    }
+    assert.equal(proof.index, 1, 'original proof is not mutated')
+  })
+
+  it('verifies an odd-promoted leaf with a valid path, and changing only its index changes nothing', () => {
+    const proof = generateMerkleProof([A, B, C], C)
+    assert.ok(proof)
+    assert.equal(proof.index, 2)
+    assert.equal(proof.proof.length, 1, 'promoted leaf has a sibling only at the first level')
+    assert.equal(verifyMerkleProof(proof), true)
+    for (const other of [0, 1, 7]) {
+      assert.equal(verifyMerkleProof({ ...proof, index: other }), true, `index ${other}`)
+    }
+  })
+
+  it('duplicate receipt hashes: the generator returns the first matching sorted index', () => {
+    const leaves = [A, B, B, C]
+    const proof = generateMerkleProof(leaves, B)
+    assert.ok(proof)
+    assert.equal(proof.index, 1, 'first of the two sorted B positions (1 and 2)')
+    assert.equal(verifyMerkleProof(proof), true)
+    const shuffled = generateMerkleProof([C, B, A, B], B)
+    assert.ok(shuffled)
+    assert.equal(shuffled.index, 1, 'input order does not change the sorted first-match index')
+    assert.deepEqual(shuffled, proof)
+  })
+
+  it('verifies a valid single-leaf proof with an empty path', () => {
+    const proof = generateMerkleProof([A], A)
+    assert.ok(proof)
+    assert.deepEqual(proof.proof, [])
+    assert.equal(proof.index, 0)
+    assert.equal(proof.root, buildMerkleRoot([A]))
+    assert.equal(verifyMerkleProof(proof), true)
+    assert.equal(verifyMerkleProof({ ...proof, index: 5 }), true)
+  })
+
+  it('negative controls: tampering with the path, receipt hash or root is detected', () => {
+    const proof = generateMerkleProof([A, B, C, 'd'.repeat(64)], B)
+    assert.ok(proof)
+    const flippedSide = { ...proof, proof: proof.proof.map((n, i) => i === 0 ? { ...n, position: n.position === 'left' ? 'right' as const : 'left' as const } : n) }
+    assert.equal(verifyMerkleProof(flippedSide), false)
+    assert.equal(verifyMerkleProof({ ...proof, receiptHash: C }), false)
+    assert.equal(verifyMerkleProof({ ...proof, root: buildMerkleRoot([A, B, C]) }), false)
+    assert.equal(verifyMerkleProof({ ...proof, proof: [] }), false)
+  })
+
+  it('verification checks membership against the root supplied in the proof: a proof from a different tree also verifies', () => {
+    const committed = buildMerkleRoot([A, B, C])
+    const other = generateMerkleProof([A, B, 'd'.repeat(64)], B)
+    assert.ok(other)
+    assert.equal(verifyMerkleProof(other), true)
+    assert.notEqual(other.root, committed, 'callers must compare proof.root with an independently established root')
+  })
+
+  it('historical roots are unchanged (known answers recorded from main de61088)', () => {
+    assert.equal(buildMerkleRoot([]), '2e1cfa82b035c26cbbbdae632cea070514eb8b773f616aaeaf668e2f0be8f10d')
+    assert.equal(buildMerkleRoot([A]), '88df0645999a1bc9dec19086e862403750a069436d7ecf7775256f78279b3fcb')
+    assert.equal(buildMerkleRoot([A, B]), '0213bc5332c31aab3d5a53644449e5b54d6f74acfb722a8f9eaea7c248cb8d95')
+    assert.equal(buildMerkleRoot([A, B, C]), '5cc9a9352350c5a30daf9d4472af4e25dbd38ec249c9ca79dc27689580a43ee6')
+    assert.equal(buildMerkleRoot([A, B, B, C]), 'f5f00d02ecbcf3caa4c089e3b40d0871e49157e139c88f9b55d8396a3cbbd5e4')
+    assert.deepEqual(generateMerkleProof([A, B, C], C), {
+      receiptHash: C,
+      root: '5cc9a9352350c5a30daf9d4472af4e25dbd38ec249c9ca79dc27689580a43ee6',
+      proof: [{ hash: '0213bc5332c31aab3d5a53644449e5b54d6f74acfb722a8f9eaea7c248cb8d95', position: 'left' }],
+      index: 2,
+    })
+  })
+})
