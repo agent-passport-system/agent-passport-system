@@ -116,12 +116,27 @@ export function proveInclusion(batch: ReceiptBatch, receiptHash: string): Receip
  * `merkleRoot`. Callers requiring membership in a committed batch must
  * independently establish that root (for example by comparing it with the
  * batch's signed root). `leafIndex` is informational and is read only for the
- * -1 absent-hash sentinel. A proof with an empty path returns false here.
+ * -1 absent-hash sentinel and for the empty-path case below.
+ *
+ * An empty path is the inclusion proof for a batch with exactly one receipt:
+ * the root of that batch is the domain-separated leaf hash itself. Leaves are
+ * hashed under 0x00 and internal nodes under 0x01, so without a SHA-256
+ * collision the root of a batch with two or more receipts cannot equal a leaf
+ * hash, and an empty path verifies only against a one-receipt root. It is accepted only with leafIndex 0.
+ * Success establishes membership against the supplied root. It does not by
+ * itself establish the size of the committed batch beyond what that root
+ * commits to. Returns false for invalid inclusion paths and for verification
+ * errors thrown by the underlying Merkle verifier.
  */
 export function verifyInclusion(proof: ReceiptInclusionProof): boolean {
-  if (proof.leafIndex === -1 || proof.proof.length === 0) return false
+  if (!proof || !Array.isArray(proof.proof) || proof.leafIndex === -1) return false
+  if (proof.proof.length === 0 && proof.leafIndex !== 0) return false
   const merkleProof: MerkleProof = { receiptHash: proof.receiptHash, root: proof.merkleRoot, proof: proof.proof, index: proof.leafIndex }
-  return verifyMerkleProof(merkleProof)
+  try {
+    return verifyMerkleProof(merkleProof)
+  } catch {
+    return false
+  }
 }
 
 // ══════════════════════════════════════
