@@ -12,7 +12,7 @@
 import { verify } from '../crypto/keys.js'
 import { canonicalize } from './canonical.js'
 import {
-  buildMerkleRoot, generateMerkleProof, verifyMerkleProof,
+  buildMerkleRoot, generateMerkleProof, verifyMerkleProof, verifyMerkleProofAgainstRoot,
 } from './attribution.js'
 import type { MerkleProof, MerkleProofNode } from '../types/passport.js'
 
@@ -137,6 +137,67 @@ export function verifyInclusion(proof: ReceiptInclusionProof): boolean {
   } catch {
     return false
   }
+}
+
+/** What the caller expects, established independently of the proof. */
+export interface ExpectedInclusion {
+  /** Root of the batch the caller trusts, such as the root in a batch whose signature the caller verified. */
+  expectedRoot: string
+  /** Hash of the receipt the caller intends to verify. */
+  expectedReceiptHash: string
+}
+
+/**
+ * Verify that the receipt the caller names is a leaf of the batch whose root
+ * the caller supplies. The proof is untrusted input: its `receiptHash` must
+ * equal `expectedReceiptHash`, its claimed `merkleRoot` must equal
+ * `expectedRoot` (a proof that claims another root is refused, not
+ * reinterpreted), and its path must recompute `expectedRoot`. The ledger
+ * rules of verifyInclusion apply: the -1 absent sentinel is refused and an
+ * empty path is accepted only with `leafIndex` 0. The supplied `verified`
+ * flag is not read.
+ *
+ * Success establishes that the expected receipt hash is a leaf of the tree
+ * with the expected root. It does not authenticate `batchId`, `leafIndex` or
+ * the batch size, and it cannot tell whether the caller obtained
+ * `expectedRoot` from a trusted source. The caller must independently compute
+ * or establish the expected receipt hash. This function verifies inclusion of
+ * that value, not the authenticity or contents of the underlying receipt.
+ * Filling both expectations from the proof itself recreates the problem this
+ * function exists to avoid. Returns false for missing or empty expectations,
+ * invalid inclusion paths (including a sibling position other than 'left' or
+ * 'right') and verification errors thrown by the underlying Merkle verifier.
+ * verifyInclusion is unchanged.
+ *
+ * Example:
+ *
+ *   // The root comes from a batch you verified yourself. verifyBatch checks
+ *   // the signature against batch.committedBy, so also compare that key with
+ *   // the committer key you trust.
+ *   const batchCheck = verifyBatch(batch)
+ *   if (!batchCheck.valid || batch.committedBy !== trustedCommitterPublicKey) {
+ *     throw new Error('batch not verified')
+ *   }
+ *   // The receipt hash comes from the receipt you hold, not from the proof.
+ *   const expectedReceiptHash = hashOfTheReceiptYouHold
+ *   const ok = verifyInclusionAgainstRoot(untrustedProof, {
+ *     expectedRoot: batch.merkleRoot,
+ *     expectedReceiptHash,
+ *   })
+ */
+export function verifyInclusionAgainstRoot(proof: ReceiptInclusionProof, expected: ExpectedInclusion): boolean {
+  if (!expected) return false
+  const { expectedRoot, expectedReceiptHash } = expected
+  if (typeof expectedRoot !== 'string' || expectedRoot.length === 0) return false
+  if (typeof expectedReceiptHash !== 'string' || expectedReceiptHash.length === 0) return false
+  if (!proof || !Array.isArray(proof.proof) || proof.leafIndex === -1) return false
+  if (proof.receiptHash !== expectedReceiptHash) return false
+  if (proof.merkleRoot !== expectedRoot) return false
+  if (proof.proof.length === 0 && proof.leafIndex !== 0) return false
+  return verifyMerkleProofAgainstRoot(
+    { receiptHash: expectedReceiptHash, root: expectedRoot, proof: proof.proof, index: proof.leafIndex },
+    expectedRoot,
+  )
 }
 
 // ══════════════════════════════════════
