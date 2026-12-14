@@ -142,7 +142,7 @@ export {
   hashReceipt,
   traceBeneficiary,
   verifyAttributionReport,
-  buildMerkleRoot, generateMerkleProof, verifyMerkleProof,
+  buildMerkleRoot, generateMerkleProof, verifyMerkleProof, verifyMerkleProofAgainstRoot,
 } from './core/attribution.js'
 
 // ── Layer 4: Agent Agora (Communication) ──
@@ -909,12 +909,12 @@ export type {
 
 export {
   createReceiptLedger, addReceipt, commitBatch,
-  proveInclusion, verifyInclusion,
+  proveInclusion, verifyInclusion, verifyInclusionAgainstRoot,
   verifyBatch, verifyBatchChain,
 } from './core/receipt-ledger.js'
 
 export type {
-  ReceiptBatch, ReceiptInclusionProof, ReceiptLedger,
+  ReceiptBatch, ReceiptInclusionProof, ReceiptLedger, ExpectedInclusion,
   BatchVerification, BatchChainVerification,
 } from './core/receipt-ledger.js'
 
