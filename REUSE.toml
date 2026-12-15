@@ -71,7 +71,11 @@ SPDX-License-Identifier = "Apache-2.0"
 # tests/inference-session-fixtures.test.ts is a separate later contribution and
 # is not covered by this entry.
 [[annotations]]
-path = ["fixtures/inference-session/*"]
+path = [
+  "fixtures/inference-session/README.md",
+  "fixtures/inference-session/generate-fixtures.py",
+  "fixtures/inference-session/inference-session-fixtures.json",
+]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 lawcontinue, CTEF inference-session fixture contributor"
 SPDX-License-Identifier = "Apache-2.0"
