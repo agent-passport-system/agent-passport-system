@@ -165,6 +165,58 @@ describe('NanoPaymentRail — checkStatus', () => {
     const status = await rail.checkStatus(inv.invoice_id)
     assert.equal(status.status, 'expired')
   })
+
+  it('one receive confirms one invoice when two invoices expect the same raw amount', async () => {
+    // offsetBound 1 makes the offset always 1, so both invoices
+    // expect the same raw amount, as two invoices can by chance.
+    let history: { hash: string; type: string; account: string; amount: string }[] = []
+    const rail = createNanoRail({
+      receivingAddress: ADDR,
+      fetchHistory: async () => history,
+      fetchBlockInfo: noopBlockInfo,
+      offsetBound: 1,
+    })
+    const a = await rail.createInvoice({ amount_base_units: xnoToRaw('0.001') })
+    const b = await rail.createInvoice({ amount_base_units: xnoToRaw('0.001') })
+    assert.equal(a.amount_base_units, b.amount_base_units)
+    history = [
+      { hash: 'block-one', type: 'receive', account: 'nano_3sender', amount: a.amount_base_units },
+    ]
+
+    const first = await rail.checkStatus(a.invoice_id)
+    assert.equal(first.status, 'confirmed')
+    assert.equal((first.metadata as Record<string, unknown>).block_hash, 'block-one')
+
+    const second = await rail.checkStatus(b.invoice_id)
+    assert.equal(second.status, 'pending')
+
+    // A second payment of the same amount confirms the second invoice.
+    history = [
+      { hash: 'block-two', type: 'receive', account: 'nano_3sender', amount: a.amount_base_units },
+      ...history,
+    ]
+    const third = await rail.checkStatus(b.invoice_id)
+    assert.equal(third.status, 'confirmed')
+    assert.equal((third.metadata as Record<string, unknown>).block_hash, 'block-two')
+  })
+
+  it('a receive that confirmed an invoice does not confirm a later one', async () => {
+    let history: { hash: string; type: string; account: string; amount: string }[] = []
+    const rail = createNanoRail({
+      receivingAddress: ADDR,
+      fetchHistory: async () => history,
+      fetchBlockInfo: noopBlockInfo,
+      offsetBound: 1,
+    })
+    const a = await rail.createInvoice({ amount_base_units: xnoToRaw('0.001') })
+    history = [
+      { hash: 'block-old', type: 'receive', account: 'nano_3sender', amount: a.amount_base_units },
+    ]
+    assert.equal((await rail.checkStatus(a.invoice_id)).status, 'confirmed')
+
+    const later = await rail.createInvoice({ amount_base_units: xnoToRaw('0.001') })
+    assert.equal((await rail.checkStatus(later.invoice_id)).status, 'pending')
+  })
 })
 
 describe('NanoPaymentRail — verifyTransaction', () => {
