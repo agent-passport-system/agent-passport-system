@@ -64,6 +64,45 @@ precedence = "override"
 SPDX-FileCopyrightText = "2026 kevinkaylie, AgentNexus interop contributor"
 SPDX-License-Identifier = "Apache-2.0"
 
+# CTEF v0.3.1 inference-session fixtures and generator, contributed by an
+# outside author in agent-passport-system#19 (commit 65ed6d5, author
+# lawcontinue). Apache-2.0 under the project's inbound=outbound DCO terms
+# (CONTRIBUTING.md), but the copyright is the contributor's, not the project's.
+# tests/inference-session-fixtures.test.ts is a separate later contribution and
+# is not covered by this entry.
+[[annotations]]
+path = [
+  "fixtures/inference-session/README.md",
+  "fixtures/inference-session/generate-fixtures.py",
+  "fixtures/inference-session/inference-session-fixtures.json",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 lawcontinue, CTEF inference-session fixture contributor"
+SPDX-License-Identifier = "Apache-2.0"
+
+# README for the oracle-safety-check upstream generator, contributed by an
+# outside author in agent-passport-system#119 (commit 06d3d14, author
+# imokokok) and revised in #144 (commit 54bb458). The generator sources carry
+# the in-file header "Copyright (c) 2026 Insight (oracleinsight.xyz)", and this
+# entry uses the same holder. Apache-2.0 under the project's inbound=outbound
+# DCO terms (CONTRIBUTING.md).
+[[annotations]]
+path = ["fixtures/oracle-safety-check/README.md"]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Insight (oracleinsight.xyz), oracle-safety-check generator contributor imokokok"
+SPDX-License-Identifier = "Apache-2.0"
+
+# Mycelium Trails companion fixture for permit-receipt-cross-rail, contributed
+# by an outside author in agent-passport-system#24 (commit 9f08fcc, author
+# giskard09). Two one-line metadata edits followed in commits 13fa4ed and
+# 24f5bdd. Apache-2.0 under the project's inbound=outbound DCO terms
+# (CONTRIBUTING.md), but the copyright is the contributor's, not the project's.
+[[annotations]]
+path = ["src/v2/payment-rails/stripe-issuing/fixtures/permit-receipt-cross-rail.mycelium-companion.json"]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 giskard09, Mycelium Trails companion fixture contributor"
+SPDX-License-Identifier = "Apache-2.0"
+
 # First-party documents that discuss third-party licensing in prose. Without an
 # override, REUSE scrapes those sentences and reports them as the file's
 # copyright holder ("Copyright Electronic Frontier Foundation,", "Copyright
