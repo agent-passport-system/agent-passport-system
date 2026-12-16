@@ -1,10 +1,23 @@
 # Changelog
 
-## Unreleased
+## 9.0.6 (2026-12-16)
 
 ### Fixed
 
-- The Nano reference rail's `verifyTransaction` now requires the block's destination (`contents.link_as_account`) to be the configured receiving address, comparing the `nano_` and `xrb_` spellings as one account. Before, a confirmed send of the expected amount to any other account verified, as did a block that names no destination. The block must also be a send (`subtype: 'send'`), and a destination that is missing, not a string or not shaped as a `nano_`/`xrb_` address fails without throwing. Such a block now returns `verified: false` with an error; `receiver` still reports what the block names when it is a string.
+- The Nano reference rail's `verifyTransaction` now requires the block's destination (`contents.link_as_account`) to be the configured receiving address, comparing the `nano_` and `xrb_` spellings as one account. Before, a confirmed send of the expected amount to any other account verified, as did a block that names no destination. The block must also be a send (`subtype: 'send'`), and a destination that is missing, not a string or not shaped as a `nano_`/`xrb_` address fails without throwing. Such a block now returns `verified: false` with an error; `receiver` still reports what the block names when it is a string. Reported and fixed by @dhyabi2 in #345.
+- `verifyInclusion` accepts the valid proof of a one-receipt batch. Its inclusion path is empty, and earlier releases refused every proof with an empty path, so the proof `proveInclusion` builds for such a batch failed verification. An empty path verifies only with `leafIndex` 0 and only against the one-receipt root. A malformed proof now returns `false` instead of throwing. Hashing, serialization and proof formats are unchanged.
+
+### Added
+
+- `verifyMerkleProofAgainstRoot(proof, expectedRoot)` and `verifyInclusionAgainstRoot(proof, { expectedRoot, expectedReceiptHash })` check a proof against values the caller supplies. `verifyMerkleProof` and `verifyInclusion` compare a proof only with the root it carries, so a consistent proof from any tree passes. The caller must establish the expected root and receipt hash independently of the proof. Success does not authenticate the receipt itself, `batchId`, `leafIndex` or the batch size.
+
+### Documentation
+
+- `MerkleProof.index` and `ReceiptInclusionProof.leafIndex` are documented as informational. They are not authenticated by verification.
+
+### Upgrade note
+
+- A `fetchBlockInfo` function passed to the Nano rail must now return `subtype` and `contents.link_as_account`, as a Nano node's `block_info` does with `json_block`. Without them, `verifyTransaction` returns `verified: false` for a genuine payment. The check does not bind a block to one invoice or stop one block from being presented twice. Both remain the caller's job.
 
 ## 9.0.5 (2026-12-11)
 
