@@ -309,6 +309,8 @@ describe('NanoPaymentRail — verifyTransaction', () => {
     const fetchBlockInfo: FetchBlockInfo = async () => ({
       confirmed: 'false',
       amount: '1000000000000000000000000000',
+      subtype: 'send',
+      contents: { link_as_account: ADDR },
     })
     const rail = createNanoRail({
       receivingAddress: ADDR,
@@ -317,12 +319,16 @@ describe('NanoPaymentRail — verifyTransaction', () => {
     })
     const result = await rail.verifyTransaction('block-hash')
     assert.equal(result.verified, false)
+    // No destination or subtype error, so confirmation alone refused it.
+    assert.equal(result.error, undefined)
   })
 
   it('returns verified=false when expected amount differs from on-chain amount', async () => {
     const fetchBlockInfo: FetchBlockInfo = async () => ({
       confirmed: 'true',
       amount: '500000000000000000000000000', // 0.0005 XNO
+      subtype: 'send',
+      contents: { link_as_account: ADDR },
     })
     const rail = createNanoRail({
       receivingAddress: ADDR,
@@ -334,6 +340,8 @@ describe('NanoPaymentRail — verifyTransaction', () => {
       '1000000000000000000000000000', // expected 0.001 XNO
     )
     assert.equal(result.verified, false)
+    // No destination or subtype error, so the amount alone refused it.
+    assert.equal(result.error, undefined)
   })
 
   it('returns verified=false on fetch error and surfaces error message', async () => {
