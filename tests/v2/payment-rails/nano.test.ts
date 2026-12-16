@@ -23,7 +23,8 @@ import type {
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const FIXTURE_DIR = join(__dirname, '..', '..', '..', 'src', 'v2', 'payment-rails', 'fixtures')
 
-const ADDR = 'nano_3test1f1xt7r3y6a7z9k1c0nv8d4yhfk93rcd6b1pmce8wkqf6kpunkfxnwd'
+const ADDR = 'nano_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3'
+const OTHER_ADDR = 'nano_1111111111111111111111111111111111111111111111111111hifc8npp'
 
 const noopHistory: FetchHistory = async () => []
 const noopBlockInfo: FetchBlockInfo = async () => ({ confirmed: 'true', amount: '0' })
@@ -172,7 +173,8 @@ describe('NanoPaymentRail — verifyTransaction', () => {
       confirmed: 'true',
       amount: '1000000000000000000000000000',
       block_account: 'nano_3sender',
-      contents: { link_as_account: 'nano_3receiver' },
+      subtype: 'send',
+      contents: { link_as_account: ADDR },
       local_timestamp: '1745000000',
     })
     const rail = createNanoRail({
@@ -186,8 +188,121 @@ describe('NanoPaymentRail — verifyTransaction', () => {
     )
     assert.equal(result.verified, true)
     assert.equal(result.sender, 'nano_3sender')
-    assert.equal(result.receiver, 'nano_3receiver')
+    assert.equal(result.receiver, ADDR)
     assert.ok(result.timestamp !== undefined)
+  })
+
+  it('returns verified=false when the block pays a different account', async () => {
+    // A confirmed send of the right amount to another account (the
+    // payer's own, say) is not a payment to this rail.
+    const fetchBlockInfo: FetchBlockInfo = async () => ({
+      confirmed: 'true',
+      amount: '1000000000000000000000000000',
+      block_account: 'nano_3sender',
+      subtype: 'send',
+      contents: { link_as_account: OTHER_ADDR },
+    })
+    const rail = createNanoRail({
+      receivingAddress: ADDR,
+      fetchHistory: noopHistory,
+      fetchBlockInfo,
+    })
+    const result = await rail.verifyTransaction(
+      'block-hash-abc',
+      '1000000000000000000000000000',
+    )
+    assert.equal(result.verified, false)
+    assert.equal(result.receiver, OTHER_ADDR)
+    assert.match(result.error ?? '', /receiving address/)
+  })
+
+  it('returns verified=false when block_info carries no destination', async () => {
+    const fetchBlockInfo: FetchBlockInfo = async () => ({
+      confirmed: 'true',
+      amount: '1000000000000000000000000000',
+      subtype: 'send',
+    })
+    const rail = createNanoRail({
+      receivingAddress: ADDR,
+      fetchHistory: noopHistory,
+      fetchBlockInfo,
+    })
+    const result = await rail.verifyTransaction(
+      'block-hash',
+      '1000000000000000000000000000',
+    )
+    assert.equal(result.verified, false)
+    assert.match(result.error ?? '', /not a valid Nano address/)
+  })
+
+  for (const [label, link] of [
+    ['too short', 'nano_xyz'],
+    ['a character outside the Nano alphabet', ADDR.slice(0, -1) + '0'],
+    ['an unknown prefix', ADDR.replace(/^nano_/, 'ban_')],
+    ['not a string', 12345],
+  ] as const) {
+    it(`fails cleanly when the destination is ${label}`, async () => {
+      const fetchBlockInfo: FetchBlockInfo = async () => ({
+        confirmed: 'true',
+        amount: '1000000000000000000000000000',
+        subtype: 'send',
+        contents: { link_as_account: link as unknown as string },
+      })
+      const rail = createNanoRail({
+        receivingAddress: ADDR,
+        fetchHistory: noopHistory,
+        fetchBlockInfo,
+      })
+      const result = await rail.verifyTransaction(
+        'block-hash',
+        '1000000000000000000000000000',
+      )
+      assert.equal(result.verified, false)
+      assert.match(result.error ?? '', /not a valid Nano address/)
+    })
+  }
+
+  for (const subtype of ['receive', 'change', 'open', 'epoch', undefined]) {
+    it(`fails cleanly when the block is not a send (subtype ${subtype})`, async () => {
+      // A receive block's link is the source hash; rendered as an
+      // account it can be any well-formed address, including ADDR.
+      const fetchBlockInfo: FetchBlockInfo = async () => ({
+        confirmed: 'true',
+        amount: '1000000000000000000000000000',
+        ...(subtype === undefined ? {} : { subtype }),
+        contents: { link_as_account: ADDR },
+      })
+      const rail = createNanoRail({
+        receivingAddress: ADDR,
+        fetchHistory: noopHistory,
+        fetchBlockInfo,
+      })
+      const result = await rail.verifyTransaction(
+        'block-hash',
+        '1000000000000000000000000000',
+      )
+      assert.equal(result.verified, false)
+      assert.match(result.error ?? '', /not a send/)
+    })
+  }
+
+  it('accepts the xrb_ spelling of the receiving address', async () => {
+    const fetchBlockInfo: FetchBlockInfo = async () => ({
+      confirmed: 'true',
+      amount: '1000000000000000000000000000',
+      subtype: 'send',
+      contents: { link_as_account: ADDR.replace(/^nano_/, 'xrb_') },
+    })
+    const rail = createNanoRail({
+      receivingAddress: ADDR,
+      fetchHistory: noopHistory,
+      fetchBlockInfo,
+    })
+    const result = await rail.verifyTransaction(
+      'block-hash',
+      '1000000000000000000000000000',
+    )
+    assert.equal(result.verified, true)
   })
 
   it('returns verified=false when block is unconfirmed', async () => {
