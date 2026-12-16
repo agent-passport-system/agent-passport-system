@@ -469,6 +469,12 @@ export function proveDataAccessInclusion(
   return generateMerkleProof(hashes, targetHash)
 }
 
+/**
+ * Verify a data-access inclusion proof with verifyMerkleProof. The check
+ * compares the recomputed path with proof.root and does not authenticate
+ * proof.index or establish that proof.root is trusted. Callers requiring
+ * membership in a committed tree must independently establish the expected root.
+ */
 export function verifyDataAccessInclusionProof(proof: MerkleProof): boolean {
   return verifyMerkleProof(proof)
 }

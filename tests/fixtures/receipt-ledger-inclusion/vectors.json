@@ -1,0 +1,633 @@
+{
+  "description": "Merkle inclusion vectors for the receipt ledger. expected is the result of recomputing the root from receiptHash and proof and comparing it with root. index is informational and not read by Merkle-level verification. Generated from buildMerkleRoot and generateMerkleProof at origin/main dc97b17.",
+  "vectors": [
+    {
+      "name": "singleton-empty-path-correct-root",
+      "receiptHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": "88df0645999a1bc9dec19086e862403750a069436d7ecf7775256f78279b3fcb",
+      "proof": [],
+      "index": 0,
+      "expected": true
+    },
+    {
+      "name": "singleton-modified-receipt",
+      "receiptHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "root": "88df0645999a1bc9dec19086e862403750a069436d7ecf7775256f78279b3fcb",
+      "proof": [],
+      "index": 0,
+      "expected": false
+    },
+    {
+      "name": "singleton-modified-root",
+      "receiptHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": "a2665a1b9f0ab724574a558b6fbd6b6ea9e74f0e1766fdf9cd8842659a8dff06",
+      "proof": [],
+      "index": 0,
+      "expected": false
+    },
+    {
+      "name": "singleton-raw-leaf-as-root",
+      "receiptHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "proof": [],
+      "index": 0,
+      "expected": false
+    },
+    {
+      "name": "empty-ledger-root-with-empty-path",
+      "receiptHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": "2e1cfa82b035c26cbbbdae632cea070514eb8b773f616aaeaf668e2f0be8f10d",
+      "proof": [],
+      "index": 0,
+      "expected": false
+    },
+    {
+      "name": "empty-path-against-2-member-root-a",
+      "receiptHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": "0213bc5332c31aab3d5a53644449e5b54d6f74acfb722a8f9eaea7c248cb8d95",
+      "proof": [],
+      "index": 0,
+      "expected": false
+    },
+    {
+      "name": "valid-2-member-proof-a",
+      "receiptHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": "0213bc5332c31aab3d5a53644449e5b54d6f74acfb722a8f9eaea7c248cb8d95",
+      "proof": [
+        {
+          "hash": "a2665a1b9f0ab724574a558b6fbd6b6ea9e74f0e1766fdf9cd8842659a8dff06",
+          "position": "right"
+        }
+      ],
+      "index": 0,
+      "expected": true
+    },
+    {
+      "name": "valid-2-member-proof-a-index-modified",
+      "receiptHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": "0213bc5332c31aab3d5a53644449e5b54d6f74acfb722a8f9eaea7c248cb8d95",
+      "proof": [
+        {
+          "hash": "a2665a1b9f0ab724574a558b6fbd6b6ea9e74f0e1766fdf9cd8842659a8dff06",
+          "position": "right"
+        }
+      ],
+      "index": 7,
+      "expected": true
+    },
+    {
+      "name": "empty-path-against-2-member-root-b",
+      "receiptHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "root": "0213bc5332c31aab3d5a53644449e5b54d6f74acfb722a8f9eaea7c248cb8d95",
+      "proof": [],
+      "index": 0,
+      "expected": false
+    },
+    {
+      "name": "valid-2-member-proof-b",
+      "receiptHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "root": "0213bc5332c31aab3d5a53644449e5b54d6f74acfb722a8f9eaea7c248cb8d95",
+      "proof": [
+        {
+          "hash": "88df0645999a1bc9dec19086e862403750a069436d7ecf7775256f78279b3fcb",
+          "position": "left"
+        }
+      ],
+      "index": 1,
+      "expected": true
+    },
+    {
+      "name": "valid-2-member-proof-b-index-modified",
+      "receiptHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "root": "0213bc5332c31aab3d5a53644449e5b54d6f74acfb722a8f9eaea7c248cb8d95",
+      "proof": [
+        {
+          "hash": "88df0645999a1bc9dec19086e862403750a069436d7ecf7775256f78279b3fcb",
+          "position": "left"
+        }
+      ],
+      "index": 8,
+      "expected": true
+    },
+    {
+      "name": "empty-path-against-3-member-root-a",
+      "receiptHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": "5cc9a9352350c5a30daf9d4472af4e25dbd38ec249c9ca79dc27689580a43ee6",
+      "proof": [],
+      "index": 0,
+      "expected": false
+    },
+    {
+      "name": "valid-3-member-proof-a",
+      "receiptHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": "5cc9a9352350c5a30daf9d4472af4e25dbd38ec249c9ca79dc27689580a43ee6",
+      "proof": [
+        {
+          "hash": "a2665a1b9f0ab724574a558b6fbd6b6ea9e74f0e1766fdf9cd8842659a8dff06",
+          "position": "right"
+        },
+        {
+          "hash": "ae768c16228c1a2066e9502da4b5fe18beee6abdefb80f620e40c7c1bd9392fb",
+          "position": "right"
+        }
+      ],
+      "index": 0,
+      "expected": true
+    },
+    {
+      "name": "valid-3-member-proof-a-index-modified",
+      "receiptHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": "5cc9a9352350c5a30daf9d4472af4e25dbd38ec249c9ca79dc27689580a43ee6",
+      "proof": [
+        {
+          "hash": "a2665a1b9f0ab724574a558b6fbd6b6ea9e74f0e1766fdf9cd8842659a8dff06",
+          "position": "right"
+        },
+        {
+          "hash": "ae768c16228c1a2066e9502da4b5fe18beee6abdefb80f620e40c7c1bd9392fb",
+          "position": "right"
+        }
+      ],
+      "index": 7,
+      "expected": true
+    },
+    {
+      "name": "empty-path-against-3-member-root-b",
+      "receiptHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "root": "5cc9a9352350c5a30daf9d4472af4e25dbd38ec249c9ca79dc27689580a43ee6",
+      "proof": [],
+      "index": 0,
+      "expected": false
+    },
+    {
+      "name": "valid-3-member-proof-b",
+      "receiptHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "root": "5cc9a9352350c5a30daf9d4472af4e25dbd38ec249c9ca79dc27689580a43ee6",
+      "proof": [
+        {
+          "hash": "88df0645999a1bc9dec19086e862403750a069436d7ecf7775256f78279b3fcb",
+          "position": "left"
+        },
+        {
+          "hash": "ae768c16228c1a2066e9502da4b5fe18beee6abdefb80f620e40c7c1bd9392fb",
+          "position": "right"
+        }
+      ],
+      "index": 1,
+      "expected": true
+    },
+    {
+      "name": "valid-3-member-proof-b-index-modified",
+      "receiptHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "root": "5cc9a9352350c5a30daf9d4472af4e25dbd38ec249c9ca79dc27689580a43ee6",
+      "proof": [
+        {
+          "hash": "88df0645999a1bc9dec19086e862403750a069436d7ecf7775256f78279b3fcb",
+          "position": "left"
+        },
+        {
+          "hash": "ae768c16228c1a2066e9502da4b5fe18beee6abdefb80f620e40c7c1bd9392fb",
+          "position": "right"
+        }
+      ],
+      "index": 8,
+      "expected": true
+    },
+    {
+      "name": "empty-path-against-3-member-root-c",
+      "receiptHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "root": "5cc9a9352350c5a30daf9d4472af4e25dbd38ec249c9ca79dc27689580a43ee6",
+      "proof": [],
+      "index": 0,
+      "expected": false
+    },
+    {
+      "name": "valid-3-member-proof-c",
+      "receiptHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "root": "5cc9a9352350c5a30daf9d4472af4e25dbd38ec249c9ca79dc27689580a43ee6",
+      "proof": [
+        {
+          "hash": "0213bc5332c31aab3d5a53644449e5b54d6f74acfb722a8f9eaea7c248cb8d95",
+          "position": "left"
+        }
+      ],
+      "index": 2,
+      "expected": true
+    },
+    {
+      "name": "valid-3-member-proof-c-index-modified",
+      "receiptHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "root": "5cc9a9352350c5a30daf9d4472af4e25dbd38ec249c9ca79dc27689580a43ee6",
+      "proof": [
+        {
+          "hash": "0213bc5332c31aab3d5a53644449e5b54d6f74acfb722a8f9eaea7c248cb8d95",
+          "position": "left"
+        }
+      ],
+      "index": 9,
+      "expected": true
+    },
+    {
+      "name": "empty-path-against-4-member-root-a",
+      "receiptHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": "d42560fa321273c35a4b5154f63d3c1920f0251f6b3c3392e4218c151424c02a",
+      "proof": [],
+      "index": 0,
+      "expected": false
+    },
+    {
+      "name": "valid-4-member-proof-a",
+      "receiptHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": "d42560fa321273c35a4b5154f63d3c1920f0251f6b3c3392e4218c151424c02a",
+      "proof": [
+        {
+          "hash": "a2665a1b9f0ab724574a558b6fbd6b6ea9e74f0e1766fdf9cd8842659a8dff06",
+          "position": "right"
+        },
+        {
+          "hash": "c03c41588cfca28c5358079ce96a823d06a9de56f3626db523ec2aab5ddc97ad",
+          "position": "right"
+        }
+      ],
+      "index": 0,
+      "expected": true
+    },
+    {
+      "name": "valid-4-member-proof-a-index-modified",
+      "receiptHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": "d42560fa321273c35a4b5154f63d3c1920f0251f6b3c3392e4218c151424c02a",
+      "proof": [
+        {
+          "hash": "a2665a1b9f0ab724574a558b6fbd6b6ea9e74f0e1766fdf9cd8842659a8dff06",
+          "position": "right"
+        },
+        {
+          "hash": "c03c41588cfca28c5358079ce96a823d06a9de56f3626db523ec2aab5ddc97ad",
+          "position": "right"
+        }
+      ],
+      "index": 7,
+      "expected": true
+    },
+    {
+      "name": "empty-path-against-4-member-root-b",
+      "receiptHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "root": "d42560fa321273c35a4b5154f63d3c1920f0251f6b3c3392e4218c151424c02a",
+      "proof": [],
+      "index": 0,
+      "expected": false
+    },
+    {
+      "name": "valid-4-member-proof-b",
+      "receiptHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "root": "d42560fa321273c35a4b5154f63d3c1920f0251f6b3c3392e4218c151424c02a",
+      "proof": [
+        {
+          "hash": "88df0645999a1bc9dec19086e862403750a069436d7ecf7775256f78279b3fcb",
+          "position": "left"
+        },
+        {
+          "hash": "c03c41588cfca28c5358079ce96a823d06a9de56f3626db523ec2aab5ddc97ad",
+          "position": "right"
+        }
+      ],
+      "index": 1,
+      "expected": true
+    },
+    {
+      "name": "valid-4-member-proof-b-index-modified",
+      "receiptHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "root": "d42560fa321273c35a4b5154f63d3c1920f0251f6b3c3392e4218c151424c02a",
+      "proof": [
+        {
+          "hash": "88df0645999a1bc9dec19086e862403750a069436d7ecf7775256f78279b3fcb",
+          "position": "left"
+        },
+        {
+          "hash": "c03c41588cfca28c5358079ce96a823d06a9de56f3626db523ec2aab5ddc97ad",
+          "position": "right"
+        }
+      ],
+      "index": 8,
+      "expected": true
+    },
+    {
+      "name": "empty-path-against-4-member-root-c",
+      "receiptHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "root": "d42560fa321273c35a4b5154f63d3c1920f0251f6b3c3392e4218c151424c02a",
+      "proof": [],
+      "index": 0,
+      "expected": false
+    },
+    {
+      "name": "valid-4-member-proof-c",
+      "receiptHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "root": "d42560fa321273c35a4b5154f63d3c1920f0251f6b3c3392e4218c151424c02a",
+      "proof": [
+        {
+          "hash": "f09f6b2c4e55a5f05e76b4484d6976ab68b37824a7e710540f26fa0b215a0278",
+          "position": "right"
+        },
+        {
+          "hash": "0213bc5332c31aab3d5a53644449e5b54d6f74acfb722a8f9eaea7c248cb8d95",
+          "position": "left"
+        }
+      ],
+      "index": 2,
+      "expected": true
+    },
+    {
+      "name": "valid-4-member-proof-c-index-modified",
+      "receiptHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "root": "d42560fa321273c35a4b5154f63d3c1920f0251f6b3c3392e4218c151424c02a",
+      "proof": [
+        {
+          "hash": "f09f6b2c4e55a5f05e76b4484d6976ab68b37824a7e710540f26fa0b215a0278",
+          "position": "right"
+        },
+        {
+          "hash": "0213bc5332c31aab3d5a53644449e5b54d6f74acfb722a8f9eaea7c248cb8d95",
+          "position": "left"
+        }
+      ],
+      "index": 9,
+      "expected": true
+    },
+    {
+      "name": "empty-path-against-4-member-root-d",
+      "receiptHash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "root": "d42560fa321273c35a4b5154f63d3c1920f0251f6b3c3392e4218c151424c02a",
+      "proof": [],
+      "index": 0,
+      "expected": false
+    },
+    {
+      "name": "valid-4-member-proof-d",
+      "receiptHash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "root": "d42560fa321273c35a4b5154f63d3c1920f0251f6b3c3392e4218c151424c02a",
+      "proof": [
+        {
+          "hash": "ae768c16228c1a2066e9502da4b5fe18beee6abdefb80f620e40c7c1bd9392fb",
+          "position": "left"
+        },
+        {
+          "hash": "0213bc5332c31aab3d5a53644449e5b54d6f74acfb722a8f9eaea7c248cb8d95",
+          "position": "left"
+        }
+      ],
+      "index": 3,
+      "expected": true
+    },
+    {
+      "name": "valid-4-member-proof-d-index-modified",
+      "receiptHash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "root": "d42560fa321273c35a4b5154f63d3c1920f0251f6b3c3392e4218c151424c02a",
+      "proof": [
+        {
+          "hash": "ae768c16228c1a2066e9502da4b5fe18beee6abdefb80f620e40c7c1bd9392fb",
+          "position": "left"
+        },
+        {
+          "hash": "0213bc5332c31aab3d5a53644449e5b54d6f74acfb722a8f9eaea7c248cb8d95",
+          "position": "left"
+        }
+      ],
+      "index": 10,
+      "expected": true
+    },
+    {
+      "name": "empty-path-against-5-member-root-a",
+      "receiptHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": "395c1261273e7d793eb85976b0539c74ae8ccd3ead997f99681ba271c0d0220e",
+      "proof": [],
+      "index": 0,
+      "expected": false
+    },
+    {
+      "name": "valid-5-member-proof-a",
+      "receiptHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": "395c1261273e7d793eb85976b0539c74ae8ccd3ead997f99681ba271c0d0220e",
+      "proof": [
+        {
+          "hash": "a2665a1b9f0ab724574a558b6fbd6b6ea9e74f0e1766fdf9cd8842659a8dff06",
+          "position": "right"
+        },
+        {
+          "hash": "c03c41588cfca28c5358079ce96a823d06a9de56f3626db523ec2aab5ddc97ad",
+          "position": "right"
+        },
+        {
+          "hash": "895014891bd79fc309b3fe935522bbc4523d0b362e04c5e13cece80b6eca7a93",
+          "position": "right"
+        }
+      ],
+      "index": 0,
+      "expected": true
+    },
+    {
+      "name": "valid-5-member-proof-a-index-modified",
+      "receiptHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "root": "395c1261273e7d793eb85976b0539c74ae8ccd3ead997f99681ba271c0d0220e",
+      "proof": [
+        {
+          "hash": "a2665a1b9f0ab724574a558b6fbd6b6ea9e74f0e1766fdf9cd8842659a8dff06",
+          "position": "right"
+        },
+        {
+          "hash": "c03c41588cfca28c5358079ce96a823d06a9de56f3626db523ec2aab5ddc97ad",
+          "position": "right"
+        },
+        {
+          "hash": "895014891bd79fc309b3fe935522bbc4523d0b362e04c5e13cece80b6eca7a93",
+          "position": "right"
+        }
+      ],
+      "index": 7,
+      "expected": true
+    },
+    {
+      "name": "empty-path-against-5-member-root-b",
+      "receiptHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "root": "395c1261273e7d793eb85976b0539c74ae8ccd3ead997f99681ba271c0d0220e",
+      "proof": [],
+      "index": 0,
+      "expected": false
+    },
+    {
+      "name": "valid-5-member-proof-b",
+      "receiptHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "root": "395c1261273e7d793eb85976b0539c74ae8ccd3ead997f99681ba271c0d0220e",
+      "proof": [
+        {
+          "hash": "88df0645999a1bc9dec19086e862403750a069436d7ecf7775256f78279b3fcb",
+          "position": "left"
+        },
+        {
+          "hash": "c03c41588cfca28c5358079ce96a823d06a9de56f3626db523ec2aab5ddc97ad",
+          "position": "right"
+        },
+        {
+          "hash": "895014891bd79fc309b3fe935522bbc4523d0b362e04c5e13cece80b6eca7a93",
+          "position": "right"
+        }
+      ],
+      "index": 1,
+      "expected": true
+    },
+    {
+      "name": "valid-5-member-proof-b-index-modified",
+      "receiptHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "root": "395c1261273e7d793eb85976b0539c74ae8ccd3ead997f99681ba271c0d0220e",
+      "proof": [
+        {
+          "hash": "88df0645999a1bc9dec19086e862403750a069436d7ecf7775256f78279b3fcb",
+          "position": "left"
+        },
+        {
+          "hash": "c03c41588cfca28c5358079ce96a823d06a9de56f3626db523ec2aab5ddc97ad",
+          "position": "right"
+        },
+        {
+          "hash": "895014891bd79fc309b3fe935522bbc4523d0b362e04c5e13cece80b6eca7a93",
+          "position": "right"
+        }
+      ],
+      "index": 8,
+      "expected": true
+    },
+    {
+      "name": "empty-path-against-5-member-root-c",
+      "receiptHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "root": "395c1261273e7d793eb85976b0539c74ae8ccd3ead997f99681ba271c0d0220e",
+      "proof": [],
+      "index": 0,
+      "expected": false
+    },
+    {
+      "name": "valid-5-member-proof-c",
+      "receiptHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "root": "395c1261273e7d793eb85976b0539c74ae8ccd3ead997f99681ba271c0d0220e",
+      "proof": [
+        {
+          "hash": "f09f6b2c4e55a5f05e76b4484d6976ab68b37824a7e710540f26fa0b215a0278",
+          "position": "right"
+        },
+        {
+          "hash": "0213bc5332c31aab3d5a53644449e5b54d6f74acfb722a8f9eaea7c248cb8d95",
+          "position": "left"
+        },
+        {
+          "hash": "895014891bd79fc309b3fe935522bbc4523d0b362e04c5e13cece80b6eca7a93",
+          "position": "right"
+        }
+      ],
+      "index": 2,
+      "expected": true
+    },
+    {
+      "name": "valid-5-member-proof-c-index-modified",
+      "receiptHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "root": "395c1261273e7d793eb85976b0539c74ae8ccd3ead997f99681ba271c0d0220e",
+      "proof": [
+        {
+          "hash": "f09f6b2c4e55a5f05e76b4484d6976ab68b37824a7e710540f26fa0b215a0278",
+          "position": "right"
+        },
+        {
+          "hash": "0213bc5332c31aab3d5a53644449e5b54d6f74acfb722a8f9eaea7c248cb8d95",
+          "position": "left"
+        },
+        {
+          "hash": "895014891bd79fc309b3fe935522bbc4523d0b362e04c5e13cece80b6eca7a93",
+          "position": "right"
+        }
+      ],
+      "index": 9,
+      "expected": true
+    },
+    {
+      "name": "empty-path-against-5-member-root-d",
+      "receiptHash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "root": "395c1261273e7d793eb85976b0539c74ae8ccd3ead997f99681ba271c0d0220e",
+      "proof": [],
+      "index": 0,
+      "expected": false
+    },
+    {
+      "name": "valid-5-member-proof-d",
+      "receiptHash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "root": "395c1261273e7d793eb85976b0539c74ae8ccd3ead997f99681ba271c0d0220e",
+      "proof": [
+        {
+          "hash": "ae768c16228c1a2066e9502da4b5fe18beee6abdefb80f620e40c7c1bd9392fb",
+          "position": "left"
+        },
+        {
+          "hash": "0213bc5332c31aab3d5a53644449e5b54d6f74acfb722a8f9eaea7c248cb8d95",
+          "position": "left"
+        },
+        {
+          "hash": "895014891bd79fc309b3fe935522bbc4523d0b362e04c5e13cece80b6eca7a93",
+          "position": "right"
+        }
+      ],
+      "index": 3,
+      "expected": true
+    },
+    {
+      "name": "valid-5-member-proof-d-index-modified",
+      "receiptHash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "root": "395c1261273e7d793eb85976b0539c74ae8ccd3ead997f99681ba271c0d0220e",
+      "proof": [
+        {
+          "hash": "ae768c16228c1a2066e9502da4b5fe18beee6abdefb80f620e40c7c1bd9392fb",
+          "position": "left"
+        },
+        {
+          "hash": "0213bc5332c31aab3d5a53644449e5b54d6f74acfb722a8f9eaea7c248cb8d95",
+          "position": "left"
+        },
+        {
+          "hash": "895014891bd79fc309b3fe935522bbc4523d0b362e04c5e13cece80b6eca7a93",
+          "position": "right"
+        }
+      ],
+      "index": 10,
+      "expected": true
+    },
+    {
+      "name": "empty-path-against-5-member-root-e",
+      "receiptHash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "root": "395c1261273e7d793eb85976b0539c74ae8ccd3ead997f99681ba271c0d0220e",
+      "proof": [],
+      "index": 0,
+      "expected": false
+    },
+    {
+      "name": "valid-5-member-proof-e",
+      "receiptHash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "root": "395c1261273e7d793eb85976b0539c74ae8ccd3ead997f99681ba271c0d0220e",
+      "proof": [
+        {
+          "hash": "d42560fa321273c35a4b5154f63d3c1920f0251f6b3c3392e4218c151424c02a",
+          "position": "left"
+        }
+      ],
+      "index": 4,
+      "expected": true
+    },
+    {
+      "name": "valid-5-member-proof-e-index-modified",
+      "receiptHash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "root": "395c1261273e7d793eb85976b0539c74ae8ccd3ead997f99681ba271c0d0220e",
+      "proof": [
+        {
+          "hash": "d42560fa321273c35a4b5154f63d3c1920f0251f6b3c3392e4218c151424c02a",
+          "position": "left"
+        }
+      ],
+      "index": 11,
+      "expected": true
+    }
+  ]
+}

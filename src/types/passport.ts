@@ -525,7 +525,7 @@ export interface MerkleProof {
   receiptHash: string          // hash of the receipt being proven
   root: string                 // merkle root
   proof: MerkleProofNode[]     // path from leaf to root
-  index: number                // leaf position
+  index: number                // Position of the first matching receipt hash in the generator's sorted leaf array. Informational metadata, not a position authenticated by verifyMerkleProof.
   verified?: boolean
 }
 

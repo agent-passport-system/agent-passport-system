@@ -94,7 +94,16 @@ export interface ActivationVerificationInput {
    *  module does not own. Which bytes a signature covers is a property of a record type, and
    *  an SDK cannot dictate the signing convention of a record type it did not define. A caller
    *  using it must also declare `acceptedAttestationRecordTypes`, or the module has no stated
-   *  basis for accepting the record at all. */
+   *  basis for accepting the record at all.
+   *
+   *  The preimage has to cover every member the finding depends on: record_type, attestor,
+   *  verification_method, attested_at, attestor_role, condition_id, event_type, event_id,
+   *  assertion, occurred_at and not_occurred_through. A member it leaves out is not
+   *  authenticated by the signature, and whoever presents the record can change it. The module
+   *  cannot see which members a caller's preimage covers, so this is the caller's obligation.
+   *  What the module does guarantee is narrower: one set of signed bytes counts once, and if it
+   *  is presented with members that lead to different findings, the verdict is
+   *  CONDITION_EVIDENCE_CONFLICT rather than whichever presentation came first. */
   readonly attestationPreimage?: (attestation: ActivationAttestationV0) => string
   /** Which attestation record types the model accepts as evidence for this condition.
    *  Required when `attestationPreimage` is supplied. Membership is exact string equality. */
@@ -191,8 +200,25 @@ export function validateActivationCondition(
 }
 
 type Classification =
-  | { readonly ok: true; readonly finding: ActivationFindingKind }
+  | { readonly ok: true; readonly finding: ActivationFindingKind; readonly identity: string }
   | { readonly ok: false; readonly reason: ActivationReasonCode }
+
+/** What makes two presented records the same attestation: the same signed bytes.
+ *  draft-pidlisnyi-aps-05, Section 8.3.1: "a record with the same signed content as one already
+ *  counted is the same attestation". Counting this identity rather than each presentation is
+ *  what stops one signed attestation, presented twice, from meeting a threshold of two.
+ *
+ *  Only signed bytes enter it. A member the signature does not cover, such as the record type
+ *  under a caller's preimage that leaves it out, cannot make one signed record count twice by
+ *  being relabelled. The default preimage covers every member except attestation_id and
+ *  signature, so there the record type and the attestor are already part of these bytes.
+ *
+ *  `preimage` is the one the signature was just verified over, never a second call to a
+ *  caller's preimage function, and it enters as the UTF-8 bytes the signature covers, because
+ *  two strings that encode to the same bytes carry the same signed content. */
+function attestationIdentity(preimage: string): string {
+  return Buffer.from(preimage, 'utf8').toString('base64')
+}
 
 function classify(
   attestation: ActivationAttestationV0,
@@ -309,6 +335,7 @@ function classify(
     return {
       ok: true,
       finding: parsed.ms <= actionMs ? 'occurred_by_action' : 'occurred_after_action',
+      identity: attestationIdentity(preimage),
     }
   }
 
@@ -320,7 +347,11 @@ function classify(
     // A negative that stops short of the action instant says nothing about the interval
     // between where it stops and the action. That is the coverage limb, not a source problem.
     if (parsed.ms < actionMs) return { ok: false, reason: 'ATTESTATION_DOES_NOT_REACH_ACTION' }
-    return { ok: true, finding: 'not_occurred_through_action' }
+    return {
+      ok: true,
+      finding: 'not_occurred_through_action',
+      identity: attestationIdentity(preimage),
+    }
   }
 
   return { ok: false, reason: 'ATTESTATION_UNKNOWN_ASSERTION' }
@@ -353,7 +384,8 @@ function notEstablishedFor(code: ActivationReasonCode): LifecycleStateResult {
  *
  * NO RETROACTIVE ACTIVATION, KEYED ON THE CONDITION'S OWN INSTANT. A record putting the
  * condition's first occurrence after the action instant leaves that action
- * `not_yet_effective`, and the SAME record establishes the condition for any later action.
+ * `not_yet_effective`, and the SAME record counts toward the condition for any later action,
+ * subject to the threshold and conflict rules below.
  * What the rule keys on is the condition's instant, not the instant someone wrote the record:
  * learning on Thursday that a condition was met on Monday is the normal case for any model
  * built around an after-the-fact determination, and under
@@ -368,6 +400,11 @@ function notEstablishedFor(code: ActivationReasonCode): LifecycleStateResult {
  *   4. `threshold` records say occurred after  `not_yet_effective`
  *   5. some accepted, fewer than `threshold`   `not_established`, `ACTIVATION_THRESHOLD_NOT_MET`
  *   6. none accepted                           `not_established`, furthest rejection reason
+ *
+ * Every count is of DISTINCT accepted attestations. A record presented again with the same
+ * signed bytes is the same attestation and counts once, though it still appears in `findings`
+ * once per presentation, so the result keeps one entry per presented record. Counts of
+ * different finding kinds are never added together.
  *
  * Contradiction is evaluated on PRESENCE, not on counts. Two acceptable records that disagree
  * leave the verifier unable to tell which holds, and neither is discarded in favour of the
@@ -446,6 +483,11 @@ export function verifyActivation(input: ActivationVerificationInput): Activation
     not_occurred_through_action: 0,
   }
 
+  // Each distinct set of signed bytes, with the finding its first presentation gave. The same
+  // bytes giving a different finding later means members outside the signature changed the
+  // finding, and that is treated as a conflict, so the verdict does not depend on order.
+  const counted = new Map<string, ActivationFindingKind>()
+  let signedContentDisagrees = false
   for (const attestation of presented) {
     if (attestation === null || typeof attestation !== 'object') {
       throw new ActivationError('ATTESTATION_MALFORMED', 'an attestation is not an object')
@@ -454,7 +496,13 @@ export function verifyActivation(input: ActivationVerificationInput): Activation
     const attestor = typeof attestation.attestor === 'string' ? attestation.attestor : ''
     const outcome = classify(attestation, condition, actionMs, input)
     if (outcome.ok) {
-      counts[outcome.finding] += 1
+      const first = counted.get(outcome.identity)
+      if (first === undefined) {
+        counted.set(outcome.identity, outcome.finding)
+        counts[outcome.finding] += 1
+      } else if (first !== outcome.finding) {
+        signedContentDisagrees = true
+      }
       findings.push(Object.freeze({ attestation_id: id, attestor, finding: outcome.finding }))
     } else {
       rejections.push(Object.freeze({ attestation_id: id, attestor, reason_code: outcome.reason }))
@@ -468,7 +516,10 @@ export function verifyActivation(input: ActivationVerificationInput): Activation
     rejections: Object.freeze([...rejections]),
   }
 
-  if (counts.occurred_by_action > 0 && counts.not_occurred_through_action > 0) {
+  if (
+    signedContentDisagrees ||
+    (counts.occurred_by_action > 0 && counts.not_occurred_through_action > 0)
+  ) {
     return Object.freeze({ ...frozen, state: notEstablishedFor('CONDITION_EVIDENCE_CONFLICT') })
   }
   if (counts.occurred_by_action >= condition.threshold) {

@@ -1,0 +1,173 @@
+{
+  "name": "pilot-2",
+  "description": "Pilot: one baseline point per operation, the refusal cases, and three calibration points for the expensive inputs (depth 16 with 10 grants, depth 256, composite verification with 16 KB evidence), to measure clock and empty-operation overhead, per-call cost and run-to-run variation before the full round is sized. Not for publication.",
+  "warmup_calls": 2000,
+  "warmup_ms": 2000,
+  "samples": 2000,
+  "repetitions": 3,
+  "keep_raw": true,
+  "points": [
+    {
+      "id": "o1a",
+      "case": "O1a-verify",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o1b-intent",
+      "case": "O1b-intent",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o1b-decision",
+      "case": "O1b-decision",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o1b-result",
+      "case": "O1b-result",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o2-d4-valid",
+      "case": "O2-valid",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o2-d4-badsig",
+      "case": "O2-bad-signature-leaf",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o2-d4-revoked",
+      "case": "O2-revoked-leaf",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o3a-tracked",
+      "case": "O3a-store-tracked",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o3a-untracked",
+      "case": "O3a-store-untracked",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o3b-evidence",
+      "case": "O3b-revocation-evidence",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o3c-active",
+      "case": "O3c-resolver-active",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o3c-revoked",
+      "case": "O3c-resolver-revoked",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o3c-unknown",
+      "case": "O3c-resolver-unknown",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o4-decision",
+      "case": "O4-decision",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o4-decision-intent",
+      "case": "O4-decision-with-intent",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o4-result",
+      "case": "O4-result",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o4-result-decision",
+      "case": "O4-result-with-decision",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o4-stage-mismatch",
+      "case": "O4-result-stage-mismatch",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o4-decision-ref-mismatch",
+      "case": "O4-decision-ref-mismatch",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "o4-decision-badsig",
+      "case": "O4-decision-bad-signature",
+      "warmup_instances": 64,
+      "measured_instances": 64
+    },
+    {
+      "id": "cal-o2-d16-g10",
+      "case": "O2-valid",
+      "params": {
+        "depth": 16,
+        "grants": 10
+      },
+      "warmup_instances": 16,
+      "measured_instances": 16,
+      "samples": 500,
+      "warmup_calls": 100,
+      "warmup_calls_py": 50,
+      "calibration": true
+    },
+    {
+      "id": "cal-o2-d256",
+      "case": "O2-valid",
+      "params": {
+        "depth": 256,
+        "grants": 1
+      },
+      "warmup_instances": 8,
+      "measured_instances": 8,
+      "samples": 200,
+      "warmup_calls": 20,
+      "warmup_calls_py": 10,
+      "calibration": true
+    },
+    {
+      "id": "cal-o4-result-decision-16k",
+      "case": "O4-result-with-decision",
+      "params": {
+        "evidence_bytes": 16384
+      },
+      "warmup_instances": 16,
+      "measured_instances": 16,
+      "samples": 500,
+      "warmup_calls": 200,
+      "warmup_calls_py": 100,
+      "calibration": true
+    }
+  ],
+  "warmup_calls_py": 500
+}

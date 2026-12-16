@@ -146,7 +146,8 @@ export interface RecordedEventActivationConditionV0 extends ActivationConditionC
    *  which is a union and not a conjunction; a model needing every named role to attest needs
    *  a rule this module does not express. */
   readonly required_attestor_roles: readonly string[]
-  /** How many acceptable attestations establish a finding. At least 1, and there is NO
+  /** How many DISTINCT acceptable attestations establish a finding. A record presented twice
+   *  counts once. At least 1, and there is NO
    *  DEFAULT for what it should be: how many determinations a model requires is a model
    *  decision. The same threshold applies in both directions, so a model wanting one record
    *  to establish an occurrence and two to establish a non-occurrence is not expressible

@@ -340,6 +340,11 @@ export function buildMerkleRoot(leafHashes: string[]): string {
 /**
  * Generate an inclusion proof for one receipt in the tree.
  * Returns the sibling hashes needed to recompute the root.
+ *
+ * The returned `index` is the position of the first matching receipt hash in
+ * the sorted leaf array (duplicates are preserved, so a repeated hash reports
+ * its first sorted position). It is informational metadata. The sibling path
+ * and `position` directions, not `index`, are what verifyMerkleProof uses.
  */
 export function generateMerkleProof(
   leafHashes: string[],
@@ -381,7 +386,10 @@ export function generateMerkleProof(
 
 /**
  * Verify a Merkle inclusion proof.
- * Recompute the root from the leaf + proof, compare against claimed root.
+ * Recomputes the membership path and compares it with proof.root. Does not
+ * authenticate the reported leaf index or establish that the embedded root is
+ * trusted. Callers requiring membership in a committed tree must independently
+ * establish the expected root.
  */
 export function verifyMerkleProof(proof: MerkleProof): boolean {
   let hash = hashLeafNode(proof.receiptHash)
@@ -393,6 +401,40 @@ export function verifyMerkleProof(proof: MerkleProof): boolean {
   }
 
   return hash === proof.root
+}
+
+/**
+ * Verify a Merkle inclusion proof against a root the caller supplies,
+ * ignoring the proof's own `root` field. On valid paths this matches Python
+ * verify_merkle_proof_against_root and Go VerifyMerkleProofAgainstRoot:
+ * recompute the path from `receiptHash` and compare it with `expectedRoot`.
+ * `index` is not read. Unlike those functions, a sibling position other than
+ * 'left' or 'right' is refused here (they treat any value other than 'left'
+ * as 'right', and Python raises when the position is missing).
+ *
+ * This function cannot tell whether the caller obtained `expectedRoot` from a
+ * trusted source. Success establishes that `receiptHash` is a leaf of the tree
+ * with that root. It does not establish which receipt the caller meant to
+ * check: compare `receiptHash` with the receipt you intend to verify, or use
+ * verifyInclusionAgainstRoot from the receipt ledger, which requires it.
+ * Returns false for a missing or empty expected root, an invalid path and
+ * verification errors thrown while recomputing the path.
+ */
+export function verifyMerkleProofAgainstRoot(proof: MerkleProof, expectedRoot: string): boolean {
+  if (typeof expectedRoot !== 'string' || expectedRoot.length === 0) return false
+  if (!proof || !Array.isArray(proof.proof)) return false
+  try {
+    let hash = hashLeafNode(proof.receiptHash)
+    for (const node of proof.proof) {
+      if (node.position !== 'left' && node.position !== 'right') return false
+      hash = node.position === 'left'
+        ? hashInternalNode(node.hash, hash)
+        : hashInternalNode(hash, node.hash)
+    }
+    return hash === expectedRoot
+  } catch {
+    return false
+  }
 }
 
 // ══════════════════════════════════════

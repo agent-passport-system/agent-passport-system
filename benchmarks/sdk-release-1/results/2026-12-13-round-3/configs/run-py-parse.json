@@ -1,0 +1,196 @@
+{
+  "name": "full-round-1-py-parse",
+  "description": "Executable configuration for Python, UTF-8 JSON bytes, generated from the host calibration. The runners refuse it for another language, boundary, runner commit or host.",
+  "language": "py",
+  "boundary": "parse",
+  "runner_commit": "d9988ebc87f286b5e8e024002e364939c13e4b12",
+  "host": {
+    "hostname": "redacted-host",
+    "cpu_model": "Apple M3",
+    "os": "Darwin",
+    "arch": "arm64"
+  },
+  "round_sha256": "db2799e2f9d670b8813945206d13590d19e1b3761250a71b020f70035711ebd4",
+  "calibration_config_sha256": "d56b7b5113824754201102a134600cf9946f28c9b708eed039ea300fa966f78a",
+  "calibration_summary_sha256": "3a97a9ff2eaf14a35ec6f31c0088bef2de82eb0fa7496e3ac0f2a29ab0fee911",
+  "timer_step_ns": 41,
+  "batch_rule": {
+    "ticks": 100,
+    "size": 1000
+  },
+  "warmup_ms": 2000,
+  "warmup_calls": 2000,
+  "warmup_calls_py": 500,
+  "repetitions": 5,
+  "keep_raw": true,
+  "diagnostic_max_samples": 2000,
+  "points": [
+    {
+      "id": "o1a",
+      "samples": 1,
+      "not_applicable_here": true
+    },
+    {
+      "id": "o1b-intent",
+      "samples": 3443,
+      "calibration_per_call_ns": 871541
+    },
+    {
+      "id": "o1b-decision",
+      "samples": 2894,
+      "calibration_per_call_ns": 1036916
+    },
+    {
+      "id": "o1b-result",
+      "samples": 3057,
+      "calibration_per_call_ns": 981459
+    },
+    {
+      "id": "o2-d1-valid",
+      "samples": 3597,
+      "calibration_per_call_ns": 834166
+    },
+    {
+      "id": "o2-d2-valid",
+      "samples": 1803,
+      "calibration_per_call_ns": 1664541
+    },
+    {
+      "id": "o2-d4-valid",
+      "samples": 1000,
+      "calibration_per_call_ns": 3326709
+    },
+    {
+      "id": "o2-d8-valid",
+      "samples": 1000,
+      "calibration_per_call_ns": 6613791
+    },
+    {
+      "id": "o2-d16-valid",
+      "samples": 1000,
+      "calibration_per_call_ns": 13233500
+    },
+    {
+      "id": "o2-d4-g10-valid",
+      "samples": 1000,
+      "calibration_per_call_ns": 3525459
+    },
+    {
+      "id": "o2-d4-revoked",
+      "samples": 1000,
+      "calibration_per_call_ns": 4060375
+    },
+    {
+      "id": "o2-d4-badsig",
+      "samples": 1008,
+      "calibration_per_call_ns": 2976625
+    },
+    {
+      "id": "o2-d16-g10-valid",
+      "samples": 1000,
+      "calibration_per_call_ns": 14104125
+    },
+    {
+      "id": "o3a-tracked-s10",
+      "samples": 1,
+      "not_applicable_here": true
+    },
+    {
+      "id": "o3a-untracked-s10",
+      "samples": 1,
+      "not_applicable_here": true
+    },
+    {
+      "id": "o3c-active-s10",
+      "samples": 46633,
+      "calibration_per_call_ns": 64333
+    },
+    {
+      "id": "o3c-revoked-s10",
+      "samples": 3703,
+      "calibration_per_call_ns": 810333
+    },
+    {
+      "id": "o3c-unknown-s10",
+      "samples": 46784,
+      "calibration_per_call_ns": 64125
+    },
+    {
+      "id": "o3a-tracked-s10000",
+      "samples": 1,
+      "not_applicable_here": true
+    },
+    {
+      "id": "o3a-untracked-s10000",
+      "samples": 1,
+      "not_applicable_here": true
+    },
+    {
+      "id": "o3c-active-s10000",
+      "samples": 46393,
+      "calibration_per_call_ns": 64666
+    },
+    {
+      "id": "o3c-revoked-s10000",
+      "samples": 3695,
+      "calibration_per_call_ns": 811916
+    },
+    {
+      "id": "o3c-unknown-s10000",
+      "samples": 46303,
+      "calibration_per_call_ns": 64791
+    },
+    {
+      "id": "o3b",
+      "samples": 4030,
+      "calibration_per_call_ns": 744459
+    },
+    {
+      "id": "o4-decision",
+      "samples": 2127,
+      "calibration_per_call_ns": 1410791
+    },
+    {
+      "id": "o4-decision-intent",
+      "samples": 2008,
+      "calibration_per_call_ns": 1494375
+    },
+    {
+      "id": "o4-result",
+      "samples": 2499,
+      "calibration_per_call_ns": 1200792
+    },
+    {
+      "id": "o4-result-decision",
+      "samples": 2073,
+      "calibration_per_call_ns": 1447625
+    },
+    {
+      "id": "o4-stage-mismatch",
+      "samples": 2068,
+      "calibration_per_call_ns": 1450958
+    },
+    {
+      "id": "o4-decision-ref-mismatch",
+      "samples": 2306,
+      "calibration_per_call_ns": 1301167
+    },
+    {
+      "id": "o4-decision-badsig",
+      "samples": 2791,
+      "calibration_per_call_ns": 1075125
+    },
+    {
+      "id": "o4-result-decision-16k",
+      "samples": 1315,
+      "calibration_per_call_ns": 2281625
+    },
+    {
+      "id": "ceiling-o2-d256",
+      "samples": 200,
+      "warmup_calls": 20,
+      "warmup_calls_py": 10,
+      "calibration_per_call_ns": 211420458
+    }
+  ]
+}

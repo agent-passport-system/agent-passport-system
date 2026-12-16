@@ -9,6 +9,10 @@ Thanks for your interest in contributing to the Agent Passport System! This proj
 3. Install dependencies with npm 10 (10.8.2 or a later 10.x): `npm install`. `devEngines` in `package.json` stops npm 11, which on macOS rewrites the lockfile without optional platform entries that CI needs. Node 20 and Node 22 ship npm 10. With npm 11 installed globally, put npm 10 first on your PATH, for example `npm install --prefix ~/.npm10 npm@10` and `export PATH=~/.npm10/node_modules/.bin:$PATH`.
 4. Run the test suite: `npm test`
 
+### Node versions for development
+
+The published SDK supports Node 18 and later (`engines` in `package.json`), and nothing below changes its runtime dependencies. The development tree is narrower. `package.json` overrides the `cmake-js` dependency of `@jazzer.js/fuzzer` to exactly 9.0.0, so that it uses tar 8 and not tar 7, which has open security advisories. Jazzer.js itself still asks for `cmake-js` ^8, so its authors have not tested this combination. cmake-js 9.0.0 declares Node ^22.22.2, ^24.15.0 or 26 and later, and tar 8 declares Node 22 or later. On older Node versions, Node 20 included, `npm install` prints EBADENGINE warnings for these two packages, and npm refuses to install them when `engine-strict` is set. The repository's install, test, fuzz and release steps do not run cmake-js, because Jazzer.js loads its prebuilt binaries. The override will be removed once a Jazzer.js release depends on a fixed cmake-js.
+
 ## Development
 
 The SDK is organized into 8 protocol layers plus 23 v2 constitutional modules. See `ARCHITECTURE.md` for the full layer-to-file-to-test mapping.

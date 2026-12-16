@@ -43,6 +43,7 @@ import {
   type AttestorRoleStanding,
 } from '../../src/v2/activation/index.js'
 import type { AuthorityValidationResult } from '../../src/v2/authority-delegation/types.js'
+import { sign } from '../../src/crypto/keys.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const vectorsPath = join(here, '..', '..', 'conformance', 'activation', 'v0', 'vectors.json')
@@ -65,6 +66,7 @@ interface Vectors {
   }
   record_types: { condition: string; attestation: string }
   verification_keys: Record<string, string>
+  seed_labels: Record<string, string>
   attestor_role_registry: Record<string, string[]>
   clock: Record<string, string>
   delegation_id: string
@@ -512,5 +514,232 @@ describe('composeActivation: reported alongside a chain result, never merged int
     )
     assert.equal(composite.lifecycle?.verdict, 'invalid')
     assert.equal(composite.lifecycle?.reason_code, 'REVOKED')
+  })
+})
+
+describe('verifyActivation: the threshold counts distinct attestations (draft-pidlisnyi-aps-05, 8.3.1)', () => {
+  function run(condition: string, presented: string[], at = 'T_ACTION'): ActivationResult {
+    return verifyActivation({
+      condition: conditionOf(condition),
+      delegationId: vectors.delegation_id,
+      actionInstant: vectors.clock[at],
+      attestations: presented.map(label => vectors.attestations[label]),
+      resolveAttestorRole,
+      resolveVerificationKey,
+    })
+  }
+
+  test('one attestation presented twice counts once and does not meet a threshold of two', () => {
+    const result = run('COND_EVENT_T2', ['ATT_OCCURRED_ON_TIME', 'ATT_OCCURRED_ON_TIME'])
+    assert.equal(result.state.verdict, 'not_established')
+    assert.equal(result.state.reason_code, 'ACTIVATION_THRESHOLD_NOT_MET')
+  })
+
+  test('a repeated presentation still appears once per presentation in findings', () => {
+    const result = run('COND_EVENT_T2', ['ATT_OCCURRED_ON_TIME', 'ATT_OCCURRED_ON_TIME'])
+    const record = vectors.attestations.ATT_OCCURRED_ON_TIME
+    assert.equal(result.rejections.length, 0)
+    assert.deepEqual(
+      result.findings.map(f => [f.attestation_id, f.attestor, f.finding]),
+      [
+        [record.attestation_id, record.attestor, 'occurred_by_action'],
+        [record.attestation_id, record.attestor, 'occurred_by_action'],
+      ],
+    )
+  })
+
+  test('two distinct valid attestations from the same attestor count as two', () => {
+    assert.equal(
+      vectors.attestations.ATT_OCCURRED_ON_TIME.attestor,
+      vectors.attestations.ATT_OCCURRED_NO_ROLE_CLAIM.attestor,
+    )
+    assert.notEqual(
+      activationAttestationSignatureInput(vectors.attestations.ATT_OCCURRED_ON_TIME),
+      activationAttestationSignatureInput(vectors.attestations.ATT_OCCURRED_NO_ROLE_CLAIM),
+    )
+    const result = run('COND_EVENT_T2', ['ATT_OCCURRED_ON_TIME', 'ATT_OCCURRED_NO_ROLE_CLAIM'])
+    assert.equal(result.state.verdict, 'valid')
+    assert.equal(result.state.reason_code, 'ACTIVATION_ESTABLISHED')
+  })
+
+  test('a repeat does not change a threshold that distinct attestations already meet', () => {
+    const result = run('COND_EVENT_T2', [
+      'ATT_OCCURRED_ON_TIME',
+      'ATT_OCCURRED_ON_TIME',
+      'ATT_MONITOR_C_OCCURRED',
+    ])
+    assert.equal(result.state.verdict, 'valid')
+  })
+
+  test('a repeated attestation still meets a threshold of one', () => {
+    const result = run('COND_EVENT', ['ATT_OCCURRED_ON_TIME', 'ATT_OCCURRED_ON_TIME'])
+    assert.equal(result.state.verdict, 'valid')
+  })
+
+  test('a negative finding needs the threshold as a positive one does', () => {
+    const result = run('COND_EVENT_T2', ['ATT_NOT_OCCURRED_THROUGH_ACTION'])
+    assert.equal(result.state.verdict, 'not_established')
+    assert.equal(result.state.reason_code, 'ACTIVATION_THRESHOLD_NOT_MET')
+  })
+
+  test('a negative presented twice does not meet a threshold of two', () => {
+    const result = run('COND_EVENT_T2', [
+      'ATT_NOT_OCCURRED_THROUGH_ACTION',
+      'ATT_NOT_OCCURRED_THROUGH_ACTION',
+    ])
+    assert.equal(result.state.reason_code, 'ACTIVATION_THRESHOLD_NOT_MET')
+  })
+
+  test('conflict is decided on presence, before any count reaches the threshold', () => {
+    const result = run('COND_EVENT_T2', ['ATT_OCCURRED_ON_TIME', 'ATT_NOT_OCCURRED_THROUGH_ACTION'])
+    assert.equal(result.state.verdict, 'not_established')
+    assert.equal(result.state.reason_code, 'CONDITION_EVIDENCE_CONFLICT')
+  })
+
+  test('repeating one side of a conflict does not resolve it', () => {
+    const result = run('COND_EVENT', [
+      'ATT_OCCURRED_ON_TIME',
+      'ATT_OCCURRED_ON_TIME',
+      'ATT_NOT_OCCURRED_THROUGH_ACTION',
+    ])
+    assert.equal(result.state.reason_code, 'CONDITION_EVIDENCE_CONFLICT')
+  })
+
+  test('findings of different kinds are not added together toward the threshold', () => {
+    const result = run('COND_EVENT_T2', ['ATT_OCCURRED_ON_TIME', 'ATT_OCCURRED_AFTER_ACTION'])
+    assert.equal(result.state.verdict, 'not_established')
+    assert.equal(result.state.reason_code, 'ACTIVATION_THRESHOLD_NOT_MET')
+  })
+
+  // Records whose signed bytes a caller's preimage function names. The keys follow the
+  // vectors' own seed convention, so no key material is added to the repository.
+  const FOREIGN = 'fixture:some-other-attestation:v0'
+  function seedKeyFor(method: string): string {
+    const label = vectors.seed_labels[method]
+    return createHash('sha256').update(`aps-conformance:activation-v0:${label}`).digest('hex')
+  }
+  function signedForeign(recordType: string, signedBytes: string): ActivationAttestationV0 {
+    const base = vectors.attestations.ATT_WRONG_RECORD_TYPE
+    return {
+      ...base,
+      record_type: recordType,
+      fixture_signed_bytes: signedBytes,
+      signature: sign(signedBytes, seedKeyFor(base.verification_method)),
+    } as unknown as ActivationAttestationV0
+  }
+  function runForeign(
+    attestations: ActivationAttestationV0[],
+    accepted: string[],
+    preimage: (a: ActivationAttestationV0) => string,
+  ): ActivationResult {
+    return verifyActivation({
+      condition: conditionOf('COND_EVENT_T2'),
+      delegationId: vectors.delegation_id,
+      actionInstant: vectors.clock.T_ACTION,
+      attestations,
+      resolveAttestorRole,
+      resolveVerificationKey,
+      acceptedAttestationRecordTypes: accepted,
+      attestationPreimage: preimage,
+    })
+  }
+  const signedBytesOf = (a: ActivationAttestationV0): string =>
+    (a as unknown as { fixture_signed_bytes: string }).fixture_signed_bytes
+
+  test('a caller preimage function is called once per presentation', () => {
+    let calls = 0
+    const record = vectors.attestations.ATT_WRONG_RECORD_TYPE
+    const result = runForeign([record, record], [FOREIGN], a => {
+      calls += 1
+      return activationAttestationSignatureInput(a)
+    })
+    assert.equal(calls, 2)
+    assert.equal(result.state.reason_code, 'ACTIVATION_THRESHOLD_NOT_MET')
+  })
+
+  test('records with different signed bytes count separately whatever their record types', () => {
+    const first = signedForeign(FOREIGN, 'extra\u0000body')
+    const second = signedForeign(`${FOREIGN}\u0000extra`, 'body')
+    const result = runForeign([first, second], [FOREIGN, `${FOREIGN}\u0000extra`], signedBytesOf)
+    assert.equal(result.rejections.length, 0)
+    assert.equal(result.state.verdict, 'valid')
+    assert.equal(result.state.reason_code, 'ACTIVATION_ESTABLISHED')
+  })
+
+  test('relabelling the record type of one signed record does not count it twice', () => {
+    // The caller's preimage leaves the record type out, so the type is not signed content.
+    const record = signedForeign(FOREIGN, 'one statement, signed once')
+    const relabelled = { ...record, record_type: `${FOREIGN}-relabelled` } as ActivationAttestationV0
+    const result = runForeign([record, relabelled], [FOREIGN, `${FOREIGN}-relabelled`], signedBytesOf)
+    assert.equal(result.rejections.length, 0)
+    assert.equal(result.findings.length, 2)
+    assert.equal(result.state.reason_code, 'ACTIVATION_THRESHOLD_NOT_MET')
+  })
+
+  test('two strings that encode to the same signed bytes are one attestation', () => {
+    // Lone surrogates encode to the same replacement bytes, so one signature covers both.
+    // (The Python SDK cannot encode such a preimage and rejects the record at signature
+    // verification, a difference that predates this rule.)
+    const first = signedForeign(FOREIGN, '\ud800')
+    const second = { ...first, fixture_signed_bytes: '\ud801' } as unknown as ActivationAttestationV0
+    const result = runForeign([first, second], [FOREIGN], signedBytesOf)
+    assert.equal(result.rejections.length, 0)
+    assert.equal(result.state.reason_code, 'ACTIVATION_THRESHOLD_NOT_MET')
+  })
+
+  // A caller's preimage that leaves decision members out of the signed bytes. The module
+  // cannot authenticate those members, but the verdict must not depend on presentation order.
+  function loose(overrides: Record<string, unknown>): ActivationAttestationV0 {
+    const base = vectors.attestations.ATT_OCCURRED_ON_TIME
+    const signed = 'a statement whose bytes leave the decision members out'
+    const record: Record<string, unknown> = {
+      ...base,
+      record_type: FOREIGN,
+      fixture_signed_bytes: signed,
+      signature: sign(signed, seedKeyFor(base.verification_method)),
+      ...overrides,
+    }
+    for (const [k, v] of Object.entries(record)) if (v === undefined) delete record[k]
+    return record as unknown as ActivationAttestationV0
+  }
+  function runLoose(order: ActivationAttestationV0[]): ActivationResult {
+    return verifyActivation({
+      condition: conditionOf('COND_EVENT'),
+      delegationId: vectors.delegation_id,
+      actionInstant: vectors.clock.T_ACTION,
+      attestations: order,
+      resolveAttestorRole,
+      resolveVerificationKey,
+      acceptedAttestationRecordTypes: [FOREIGN],
+      attestationPreimage: signedBytesOf,
+    })
+  }
+
+  test('one set of signed bytes shown as both positive and negative is a conflict in either order', () => {
+    const positive = loose({})
+    const negative = loose({
+      assertion: 'condition_not_occurred_through',
+      not_occurred_through: vectors.attestations.ATT_NOT_OCCURRED_THROUGH_ACTION.not_occurred_through,
+      occurred_at: undefined,
+    })
+    for (const order of [[positive, negative], [negative, positive]]) {
+      const result = runLoose(order)
+      assert.equal(result.rejections.length, 0)
+      assert.equal(result.findings.length, 2)
+      assert.equal(result.state.reason_code, 'CONDITION_EVIDENCE_CONFLICT')
+    }
+  })
+
+  test('one set of signed bytes shown with two occurrence instants is a conflict in either order', () => {
+    const onTime = loose({})
+    const late = loose({ occurred_at: vectors.attestations.ATT_OCCURRED_AFTER_ACTION.occurred_at })
+    for (const order of [[onTime, late], [late, onTime]]) {
+      const result = runLoose(order)
+      assert.deepEqual(
+        result.findings.map(f => f.finding).sort(),
+        ['occurred_after_action', 'occurred_by_action'],
+      )
+      assert.equal(result.state.reason_code, 'CONDITION_EVIDENCE_CONFLICT')
+    }
   })
 })

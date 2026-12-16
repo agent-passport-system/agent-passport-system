@@ -358,7 +358,12 @@ export function recordWork(
 export interface ContributionProof {
   attribution: AttributionReport
   merkleRoot: string
-  proofs: Map<string, MerkleProof>   // receiptId -> proof
+  /**
+   * receiptId -> proof. verifyMerkleProof checks each proof against the root
+   * supplied in it. Establish the expected root independently. MerkleProof.index
+   * is informational.
+   */
+  proofs: Map<string, MerkleProof>
   traces: BeneficiaryTrace[]
 }
 
