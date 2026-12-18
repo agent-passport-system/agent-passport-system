@@ -126,6 +126,9 @@ export class NanoPaymentRail implements PaymentRail {
   private readonly config: NanoRailConfig
   private readonly invoices = new Map<string, CachedInvoice>()
   private readonly revokedWallets = new Set<string>()
+  /** Receive block hash -> the invoice it confirmed. One payment
+   *  confirms one invoice. */
+  private readonly creditedBlocks = new Map<string, string>()
   private readonly offsetBound: number
 
   constructor(config: NanoRailConfig) {
@@ -197,9 +200,20 @@ export class NanoPaymentRail implements PaymentRail {
       return _stripExpected(cached)
     }
 
+    // Another check of this invoice may have confirmed it while the
+    // history read was in flight. Confirm an invoice once, with one block.
+    if (cached.status !== 'pending') return _stripExpected(cached)
+
     for (const block of history) {
       const isReceive = block.type === 'receive' || block.subtype === 'receive'
       if (isReceive && block.amount === cached.expected_raw) {
+        // Two pending invoices can carry the same expected_raw (the
+        // offset is random in [1, offsetBound]), and a receive stays in
+        // the history window after it confirmed an invoice. A block
+        // that already confirmed another invoice does not pay this one.
+        const creditedTo = this.creditedBlocks.get(block.hash)
+        if (creditedTo !== undefined && creditedTo !== invoiceId) continue
+        this.creditedBlocks.set(block.hash, invoiceId)
         cached.status = 'confirmed'
         cached.metadata = {
           ...cached.metadata,

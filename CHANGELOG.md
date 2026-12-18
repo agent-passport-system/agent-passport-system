@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The Nano reference rail's `checkStatus` credits each receive block to one invoice. Before, it matched a receive in the history window by amount alone, so one payment confirmed every pending invoice that expected the same raw amount (the uniqueness offset is random in `[1, offsetBound]`), and a receive that had confirmed an invoice also confirmed a later invoice of the same amount. Two checks of the same invoice running at the same time could also both confirm it, the second with a payment meant for another invoice. The record of credited blocks is in memory, like the invoice cache.
+
 ## 9.0.6 (2026-12-16)
 
 ### Fixed
