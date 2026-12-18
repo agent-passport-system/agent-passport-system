@@ -37,23 +37,51 @@ import type {
 
 const RAW_PER_XNO = BigInt('1000000000000000000000000000000') // 10^30
 
-/** Convert XNO (decimal string or number) to raw (integer string). */
+/** An optional sign, then digits with at most one decimal point. */
+const XNO_DECIMAL = /^([+-]?)(\d*)(?:\.(\d*))?$/
+
+/** Convert XNO (decimal string or number) to raw (integer string).
+ *  Digits past the 30th decimal place (below 1 raw) are dropped. */
 export function xnoToRaw(xno: string | number): string {
-  const parts = String(xno).split('.')
-  const whole = BigInt(parts[0] || '0') * RAW_PER_XNO
-  if (!parts[1]) return whole.toString()
-  const decStr = parts[1].padEnd(30, '0').slice(0, 30)
-  return (whole + BigInt(decStr)).toString()
+  const text = typeof xno === 'number' ? _numberToDecimal(xno) : String(xno).trim()
+  const m = XNO_DECIMAL.exec(text)
+  if (m === null || (m[2] === '' && (m[3] ?? '') === '')) {
+    throw new Error(`not a decimal XNO amount: ${String(xno)}`)
+  }
+  const [, sign, wholeStr, fracStr = ''] = m
+  const raw =
+    BigInt(wholeStr || '0') * RAW_PER_XNO +
+    BigInt(fracStr.padEnd(30, '0').slice(0, 30))
+  return (sign === '-' ? -raw : raw).toString()
 }
 
 /** Convert raw (integer string) to XNO (decimal string). */
 export function rawToXno(raw: string): string {
   const bigRaw = BigInt(raw)
-  const whole = bigRaw / RAW_PER_XNO
-  const frac = bigRaw % RAW_PER_XNO
-  if (frac === 0n) return whole.toString()
+  const sign = bigRaw < 0n ? '-' : ''
+  const abs = bigRaw < 0n ? -bigRaw : bigRaw
+  const whole = abs / RAW_PER_XNO
+  const frac = abs % RAW_PER_XNO
+  if (frac === 0n) return `${sign}${whole}`
   const fracStr = frac.toString().padStart(30, '0').replace(/0+$/, '')
-  return `${whole}.${fracStr}`
+  return `${sign}${whole}.${fracStr}`
+}
+
+/** A finite number as a plain decimal string. String() writes numbers
+ *  below 1e-6 and from 1e21 up in exponent form (1e-7, 1.5e+21). */
+function _numberToDecimal(n: number): string {
+  if (!Number.isFinite(n)) {
+    throw new Error(`not a decimal XNO amount: ${String(n)}`)
+  }
+  const text = String(n)
+  const m = /^(-?)(\d)(?:\.(\d+))?e([+-]\d+)$/.exec(text)
+  if (m === null) return text
+  const [, sign, lead, rest = '', exp] = m
+  const digits = lead + rest
+  const point = 1 + Number(exp)
+  if (point <= 0) return `${sign}0.${'0'.repeat(-point)}${digits}`
+  if (point >= digits.length) return `${sign}${digits}${'0'.repeat(point - digits.length)}`
+  return `${sign}${digits.slice(0, point)}.${digits.slice(point)}`
 }
 
 // ── Caller-injected I/O ───────────────────────────────────────────

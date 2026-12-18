@@ -47,6 +47,38 @@ describe('NanoPaymentRail — unit conversion', () => {
     // 5 * 10^29 raw = 0.5 XNO; output should be "0.5", not "0.500..."
     assert.equal(rawToXno('500000000000000000000000000000'), '0.5')
   })
+
+  it('xnoToRaw keeps the sign of a negative amount', () => {
+    assert.equal(xnoToRaw('-0.5'), '-500000000000000000000000000000')
+    assert.equal(xnoToRaw('-1.5'), '-1500000000000000000000000000000')
+    assert.equal(xnoToRaw(-0.5), '-500000000000000000000000000000')
+    assert.equal(xnoToRaw('-2'), '-2000000000000000000000000000000')
+  })
+
+  it('rawToXno writes a negative raw amount with one leading sign', () => {
+    assert.equal(rawToXno('-1'), '-0.000000000000000000000000000001')
+    assert.equal(rawToXno('-500000000000000000000000000000'), '-0.5')
+    assert.equal(rawToXno('-1500000000000000000000000000000'), '-1.5')
+    assert.equal(rawToXno(xnoToRaw('-123.456789')), '-123.456789')
+  })
+
+  it('xnoToRaw accepts numbers that String() writes in exponent form', () => {
+    // 1e-7 XNO = 10^23 raw
+    assert.equal(xnoToRaw(1e-7), '100000000000000000000000')
+    assert.equal(xnoToRaw(1.5e-7), '150000000000000000000000')
+    assert.equal(xnoToRaw(1e-30), '1')
+    assert.equal(xnoToRaw(1e21), '1' + '0'.repeat(51))
+    assert.equal(xnoToRaw(0.001), xnoToRaw('0.001'))
+  })
+
+  it('xnoToRaw refuses input that is not a decimal amount', () => {
+    for (const bad of ['', '.', 'abc', '1.2.3', '0x10', '1e-3', '--1', '1-']) {
+      assert.throws(() => xnoToRaw(bad), /not a decimal XNO amount/, bad)
+    }
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY]) {
+      assert.throws(() => xnoToRaw(bad), /not a decimal XNO amount/, String(bad))
+    }
+  })
 })
 
 describe('NanoPaymentRail — invoice creation', () => {
