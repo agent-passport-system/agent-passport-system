@@ -200,6 +200,10 @@ export class NanoPaymentRail implements PaymentRail {
       return _stripExpected(cached)
     }
 
+    // Another check of this invoice may have confirmed it while the
+    // history read was in flight. Confirm an invoice once, with one block.
+    if (cached.status !== 'pending') return _stripExpected(cached)
+
     for (const block of history) {
       const isReceive = block.type === 'receive' || block.subtype === 'receive'
       if (isReceive && block.amount === cached.expected_raw) {

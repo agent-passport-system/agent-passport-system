@@ -217,6 +217,55 @@ describe('NanoPaymentRail — checkStatus', () => {
     const later = await rail.createInvoice({ amount_base_units: xnoToRaw('0.001') })
     assert.equal((await rail.checkStatus(later.invoice_id)).status, 'pending')
   })
+
+  it('concurrent checks of one invoice confirm it once, with one block', async () => {
+    // Two checks of invoice a start while it is pending. The first
+    // history read sees only block-one. By the time the second read
+    // returns, block-two (meant for invoice b) has also arrived.
+    const reads = [
+      [{ hash: 'block-one', type: 'receive', account: 'nano_3sender', amount: '' }],
+      [
+        { hash: 'block-two', type: 'receive', account: 'nano_3sender', amount: '' },
+        { hash: 'block-one', type: 'receive', account: 'nano_3sender', amount: '' },
+      ],
+    ]
+    let call = 0
+    const gates: Array<() => void> = []
+    const rail = createNanoRail({
+      receivingAddress: ADDR,
+      fetchHistory: async () => {
+        const mine = reads[Math.min(call++, reads.length - 1)]
+        await new Promise<void>((resolve) => gates.push(resolve))
+        return mine
+      },
+      fetchBlockInfo: noopBlockInfo,
+      offsetBound: 1,
+    })
+    const a = await rail.createInvoice({ amount_base_units: xnoToRaw('0.001') })
+    const b = await rail.createInvoice({ amount_base_units: xnoToRaw('0.001') })
+    for (const r of reads) for (const e of r) e.amount = a.amount_base_units
+
+    const first = rail.checkStatus(a.invoice_id)
+    const second = rail.checkStatus(a.invoice_id)
+    while (gates.length < 2) await new Promise((r) => setImmediate(r))
+    gates[0]()
+    const s1 = await first
+    gates[1]()
+    const s2 = await second
+    assert.equal(s1.status, 'confirmed')
+    assert.equal((s1.metadata as Record<string, unknown>).block_hash, 'block-one')
+    assert.equal(s2.status, 'confirmed')
+    assert.equal((s2.metadata as Record<string, unknown>).block_hash, 'block-one')
+    assert.equal((s2.metadata as Record<string, unknown>).confirmed_at, (s1.metadata as Record<string, unknown>).confirmed_at)
+
+    // block-two is still free, so it confirms invoice b.
+    const tail = rail.checkStatus(b.invoice_id)
+    while (gates.length < 3) await new Promise((r) => setImmediate(r))
+    gates[2]()
+    const sb = await tail
+    assert.equal(sb.status, 'confirmed')
+    assert.equal((sb.metadata as Record<string, unknown>).block_hash, 'block-two')
+  })
 })
 
 describe('NanoPaymentRail — verifyTransaction', () => {
