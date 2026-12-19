@@ -55,9 +55,18 @@ export function xnoToRaw(xno: string | number): string {
   return (sign === '-' ? -raw : raw).toString()
 }
 
-/** Convert raw (integer string) to XNO (decimal string). */
+/** An optional sign, then decimal digits. */
+const RAW_INTEGER = /^[+-]?\d+$/
+
+/** Convert raw (integer string) to XNO (decimal string).
+ *  BigInt() alone reads '' as 0 and '0x10' as 16, so the text is
+ *  checked to be a decimal integer first. */
 export function rawToXno(raw: string): string {
-  const bigRaw = BigInt(raw)
+  const text = String(raw).trim()
+  if (!RAW_INTEGER.test(text)) {
+    throw new Error(`not an integer raw amount: ${String(raw)}`)
+  }
+  const bigRaw = BigInt(text)
   const sign = bigRaw < 0n ? '-' : ''
   const abs = bigRaw < 0n ? -bigRaw : bigRaw
   const whole = abs / RAW_PER_XNO
