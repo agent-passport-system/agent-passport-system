@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- The Nano reference rail's unit helpers handle signs and number input. `xnoToRaw('-0.5')` returned +0.5 XNO in raw and `xnoToRaw('-1.5')` returned -0.5 XNO, because the sign stayed on the whole part and the fraction was always added; `rawToXno` wrote a negative amount as `0.0000000000000000000000000000-1`. A number that `String()` writes in exponent form (below 1e-6, or 1e21 and up, such as `xnoToRaw(1e-7)`) threw `Cannot convert 1e-7 to a BigInt`. Both directions now keep the sign, numbers convert by their decimal value, and a string that is not a decimal amount (`'1.2.3'`, `'0x10'`, `''`) throws `not a decimal XNO amount` instead of converting part of it. Digits below 1 raw are still dropped.
 - The Nano reference rail's `checkStatus` credits each receive block to one invoice. Before, it matched a receive in the history window by amount alone, so one payment confirmed every pending invoice that expected the same raw amount (the uniqueness offset is random in `[1, offsetBound]`), and a receive that had confirmed an invoice also confirmed a later invoice of the same amount. Two checks of the same invoice running at the same time could also both confirm it, the second with a payment meant for another invoice. The record of credited blocks is in memory, like the invoice cache.
 
 ## 9.0.6 (2026-12-16)
