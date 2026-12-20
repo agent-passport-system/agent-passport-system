@@ -241,9 +241,19 @@ export class NanoPaymentRail implements PaymentRail {
     // history read was in flight. Confirm an invoice once, with one block.
     if (cached.status !== 'pending') return _stripExpected(cached)
 
+    // account_history lists the account's latest blocks, including
+    // receives from before this invoice existed. local_timestamp is in
+    // whole seconds, so a block from the second the invoice was created
+    // still counts.
+    const createdSec = Math.floor(new Date(cached.created_at).getTime() / 1000)
+
     for (const block of history) {
       const isReceive = block.type === 'receive' || block.subtype === 'receive'
       if (isReceive && block.amount === cached.expected_raw) {
+        if (block.local_timestamp !== undefined) {
+          const seenSec = Number(block.local_timestamp)
+          if (!Number.isFinite(seenSec) || seenSec < createdSec) continue
+        }
         // Two pending invoices can carry the same expected_raw (the
         // offset is random in [1, offsetBound]), and a receive stays in
         // the history window after it confirmed an invoice. A block
