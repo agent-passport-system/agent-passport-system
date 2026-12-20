@@ -346,6 +346,78 @@ describe('NanoPaymentRail — checkStatus', () => {
     assert.equal(status.status, 'confirmed')
     assert.equal((status.metadata as Record<string, unknown>).block_hash, 'block-paid')
   })
+
+  it('a receive from before expiry confirms the invoice when the first check comes after expiry', async () => {
+    let history: { hash: string; type: string; account: string; amount: string; local_timestamp?: string }[] = []
+    const rail = createNanoRail({
+      receivingAddress: ADDR,
+      fetchHistory: async () => history,
+      fetchBlockInfo: noopBlockInfo,
+    })
+    const paid = await rail.createInvoice({
+      amount_base_units: xnoToRaw('0.001'),
+      expires_in_seconds: 0,
+    })
+    const late = await rail.createInvoice({
+      amount_base_units: xnoToRaw('0.002'),
+      expires_in_seconds: 0,
+    })
+    const unstamped = await rail.createInvoice({
+      amount_base_units: xnoToRaw('0.003'),
+      expires_in_seconds: 0,
+    })
+    const createdSec = Math.floor(new Date(paid.created_at).getTime() / 1000)
+    const lateExpirySec = Math.floor(new Date(late.expires_at as string).getTime() / 1000)
+    history = [
+      // Received in the second the invoice was open, seen by the rail
+      // only after it expired.
+      {
+        hash: 'block-in-time',
+        type: 'receive',
+        account: 'nano_3sender',
+        amount: paid.amount_base_units,
+        local_timestamp: String(createdSec),
+      },
+      // Received a minute after the invoice expired.
+      {
+        hash: 'block-too-late',
+        type: 'receive',
+        account: 'nano_3sender',
+        amount: late.amount_base_units,
+        local_timestamp: String(lateExpirySec + 60),
+      },
+      // No local_timestamp: the rail cannot tell when it arrived.
+      {
+        hash: 'block-no-time',
+        type: 'receive',
+        account: 'nano_3sender',
+        amount: unstamped.amount_base_units,
+      },
+    ]
+    await new Promise((r) => setTimeout(r, 5))
+
+    const status = await rail.checkStatus(paid.invoice_id)
+    assert.equal(status.status, 'confirmed')
+    assert.equal((status.metadata as Record<string, unknown>).block_hash, 'block-in-time')
+    assert.equal((await rail.checkStatus(late.invoice_id)).status, 'expired')
+    assert.equal((await rail.checkStatus(unstamped.invoice_id)).status, 'expired')
+  })
+
+  it('an expired invoice stays expired when the history read fails', async () => {
+    const rail = createNanoRail({
+      receivingAddress: ADDR,
+      fetchHistory: async () => {
+        throw new Error('node unreachable')
+      },
+      fetchBlockInfo: noopBlockInfo,
+    })
+    const inv = await rail.createInvoice({
+      amount_base_units: xnoToRaw('0.001'),
+      expires_in_seconds: 0,
+    })
+    await new Promise((r) => setTimeout(r, 5))
+    assert.equal((await rail.checkStatus(inv.invoice_id)).status, 'expired')
+  })
 })
 
 describe('NanoPaymentRail — verifyTransaction', () => {
