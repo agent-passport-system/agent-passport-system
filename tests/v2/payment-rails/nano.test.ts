@@ -311,6 +311,41 @@ describe('NanoPaymentRail — checkStatus', () => {
     assert.equal(sb.status, 'confirmed')
     assert.equal((sb.metadata as Record<string, unknown>).block_hash, 'block-two')
   })
+
+  it('a receive from before the invoice was created does not confirm it', async () => {
+    let history: { hash: string; type: string; account: string; amount: string; local_timestamp: string }[] = []
+    const rail = createNanoRail({
+      receivingAddress: ADDR,
+      fetchHistory: async () => history,
+      fetchBlockInfo: noopBlockInfo,
+    })
+    const inv = await rail.createInvoice({ amount_base_units: xnoToRaw('0.001') })
+    const createdSec = Math.floor(new Date(inv.created_at).getTime() / 1000)
+    history = [
+      {
+        hash: 'block-earlier',
+        type: 'receive',
+        account: 'nano_3sender',
+        amount: inv.amount_base_units,
+        local_timestamp: String(createdSec - 3600),
+      },
+    ]
+    assert.equal((await rail.checkStatus(inv.invoice_id)).status, 'pending')
+
+    history = [
+      {
+        hash: 'block-paid',
+        type: 'receive',
+        account: 'nano_3sender',
+        amount: inv.amount_base_units,
+        local_timestamp: String(createdSec),
+      },
+      ...history,
+    ]
+    const status = await rail.checkStatus(inv.invoice_id)
+    assert.equal(status.status, 'confirmed')
+    assert.equal((status.metadata as Record<string, unknown>).block_hash, 'block-paid')
+  })
 })
 
 describe('NanoPaymentRail — verifyTransaction', () => {
