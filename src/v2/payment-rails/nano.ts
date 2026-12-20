@@ -221,11 +221,15 @@ export class NanoPaymentRail implements PaymentRail {
 
     if (cached.status !== 'pending') return _stripExpected(cached)
 
-    if (cached.expires_at !== undefined && new Date(cached.expires_at) < new Date()) {
-      cached.status = 'expired'
-      this.invoices.set(invoiceId, cached)
-      return _stripExpected(cached)
-    }
+    // A payment can arrive before expires_at and be seen only by a check
+    // that runs after it. An expired invoice therefore gets one last
+    // history read, in which only a receive stamped no later than the
+    // second it expired counts.
+    const expired =
+      cached.expires_at !== undefined && new Date(cached.expires_at) < new Date()
+    const expiresSec = expired
+      ? Math.floor(new Date(cached.expires_at as string).getTime() / 1000)
+      : undefined
 
     let history: NanoHistoryEntry[] = []
     try {
@@ -234,7 +238,7 @@ export class NanoPaymentRail implements PaymentRail {
       // Network/transient errors are non-fatal; invoice stays pending.
       // The rail does not surface a 'failed' status on a single transient
       // RPC error — that's a caller-side policy.
-      return _stripExpected(cached)
+      return expired ? this._expire(invoiceId, cached) : _stripExpected(cached)
     }
 
     // Another check of this invoice may have confirmed it while the
@@ -253,6 +257,10 @@ export class NanoPaymentRail implements PaymentRail {
         if (block.local_timestamp !== undefined) {
           const seenSec = Number(block.local_timestamp)
           if (!Number.isFinite(seenSec) || seenSec < createdSec) continue
+          if (expiresSec !== undefined && seenSec > expiresSec) continue
+        } else if (expiresSec !== undefined) {
+          // Without a timestamp there is no telling whether it came in time.
+          continue
         }
         // Two pending invoices can carry the same expected_raw (the
         // offset is random in [1, offsetBound]), and a receive stays in
@@ -275,6 +283,15 @@ export class NanoPaymentRail implements PaymentRail {
       }
     }
 
+    if (expired && cached.status === 'pending') return this._expire(invoiceId, cached)
+    return _stripExpected(cached)
+  }
+
+  private _expire(invoiceId: string, cached: CachedInvoice): PaymentInvoice {
+    if (cached.status === 'pending') {
+      cached.status = 'expired'
+      this.invoices.set(invoiceId, cached)
+    }
     return _stripExpected(cached)
   }
 
