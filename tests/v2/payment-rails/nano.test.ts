@@ -79,6 +79,19 @@ describe('NanoPaymentRail — unit conversion', () => {
       assert.throws(() => xnoToRaw(bad), /not a decimal XNO amount/, String(bad))
     }
   })
+
+  it('rawToXno refuses a raw amount that is not a decimal integer', () => {
+    for (const bad of ['', '  ', '0x10', '0b11', '0o7', '1.5', '1e3', '--1', 'abc']) {
+      assert.throws(() => rawToXno(bad), /not an integer raw amount/, bad)
+    }
+  })
+
+  it('rawToXno still reads a signed or padded decimal integer', () => {
+    assert.equal(rawToXno(' 1000000000000000000000000000000 '), '1')
+    assert.equal(rawToXno('+500000000000000000000000000000'), '0.5')
+    assert.equal(rawToXno('-0'), '0')
+    assert.equal(rawToXno('007'), '0.000000000000000000000000000007')
+  })
 })
 
 describe('NanoPaymentRail — invoice creation', () => {
