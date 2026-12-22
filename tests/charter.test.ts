@@ -16,7 +16,7 @@ import {
   checkIncompatibility, checkQuorum,
 } from '../src/index.js'
 import type {
-  Office, MultiClassThresholdPolicy, ApprovalPolicy,
+  Office, MultiClassThresholdPolicy, ApprovalPolicy, ApprovalSubjectType,
   DissolutionPolicy, DelegationSurvival, QuorumFailurePolicy,
 } from '../src/index.js'
 
@@ -88,6 +88,12 @@ const SURVIVAL: DelegationSurvival = {
 // ══════════════════════════════════════
 // Charter Creation & Verification
 // ══════════════════════════════════════
+
+const ctx = (policy: ApprovalPolicy, subject: string, subjectType: ApprovalSubjectType) =>
+  ({ policy, action: { subject, subjectType, content: { id: subject } } })
+const anyPolicy = (key: string): ApprovalPolicy => ({
+  policyId: 'pol_test', revision: '1', type: 'unanimous', eligibleKeys: [key], timeoutAction: 'deny', timeoutSeconds: 3600,
+})
 
 describe('Charter — Create & Verify', () => {
   it('creates a charter with valid structure', () => {
@@ -523,29 +529,30 @@ describe('Approval — Request Lifecycle', () => {
 
     const policy: ApprovalPolicy = {
       policyId: 'pol_test',
+      revision: '1',
       type: 'threshold',
       threshold: makeThresholdPolicy([board1.publicKey, board2.publicKey], 2),
       timeoutAction: 'deny',
       timeoutSeconds: 3600,
     }
 
-    let req = createApprovalRequest('pol_test', 'charter_abc', 'charter_amendment', board1.publicKey, 3600)
+    let req = createApprovalRequest(ctx(policy, 'charter_abc', 'charter_amendment'), board1.publicKey)
     assert.equal(req.status, 'pending')
     assert.equal(req.signatures.length, 0)
 
     // First signature — not enough yet
-    req = addApprovalSignature(req, board1.privateKey, board1.publicKey, 'board')
+    req = addApprovalSignature(req, ctx(policy, 'charter_abc', 'charter_amendment'), board1.privateKey, board1.publicKey, 'board')
     assert.equal(req.signatures.length, 1)
 
-    let result = evaluateApprovalRequest(req, policy)
+    let result = evaluateApprovalRequest(req, ctx(policy, 'charter_abc', 'charter_amendment'))
     assert.equal(result.request.status, 'pending')
     assert.ok(!result.evaluation.met)
 
     // Second signature — threshold met
-    req = addApprovalSignature(req, board2.privateKey, board2.publicKey, 'board')
+    req = addApprovalSignature(req, ctx(policy, 'charter_abc', 'charter_amendment'), board2.privateKey, board2.publicKey, 'board')
     assert.equal(req.signatures.length, 2)
 
-    result = evaluateApprovalRequest(req, policy)
+    result = evaluateApprovalRequest(req, ctx(policy, 'charter_abc', 'charter_amendment'))
     assert.equal(result.request.status, 'approved')
     assert.ok(result.evaluation.met)
     assert.equal(result.evaluation.totalValidSignatures, 2)
@@ -553,21 +560,21 @@ describe('Approval — Request Lifecycle', () => {
 
   it('rejects duplicate signer in addApprovalSignature', () => {
     const signer = generateKeyPair()
-    let req = createApprovalRequest('pol_test', 'sub_1', 'delegation', signer.publicKey, 3600)
-    req = addApprovalSignature(req, signer.privateKey, signer.publicKey, 'board')
+    let req = createApprovalRequest(ctx(anyPolicy(signer.publicKey), 'sub_1', 'delegation'), signer.publicKey)
+    req = addApprovalSignature(req, ctx(anyPolicy(signer.publicKey), 'sub_1', 'delegation'), signer.privateKey, signer.publicKey, 'board')
     assert.throws(() =>
-      addApprovalSignature(req, signer.privateKey, signer.publicKey, 'board'),
+      addApprovalSignature(req, ctx(anyPolicy(signer.publicKey), 'sub_1', 'delegation'), signer.privateKey, signer.publicKey, 'board'),
       /already signed/
     )
   })
 
   it('rejects signing an expired request', () => {
     const signer = generateKeyPair()
-    let req = createApprovalRequest('pol_test', 'sub_1', 'delegation', signer.publicKey, 3600)
+    let req = createApprovalRequest(ctx(anyPolicy(signer.publicKey), 'sub_1', 'delegation'), signer.publicKey)
     // Manually set expiresAt to the past
     req = { ...req, expiresAt: new Date(Date.now() - 10000).toISOString() }
     assert.throws(() =>
-      addApprovalSignature(req, signer.privateKey, signer.publicKey, 'board'),
+      addApprovalSignature(req, ctx(anyPolicy(signer.publicKey), 'sub_1', 'delegation'), signer.privateKey, signer.publicKey, 'board'),
       /expired/
     )
   })
@@ -578,22 +585,24 @@ describe('Approval — Request Lifecycle', () => {
 
     const policy: ApprovalPolicy = {
       policyId: 'pol_role',
+      revision: '1',
       type: 'role_required',
       requiredRoles: ['treasury', 'counsel'],
+      officeHolders: { treasury: [treasury.publicKey], counsel: [counsel.publicKey] },
       timeoutAction: 'deny',
       timeoutSeconds: 3600,
     }
 
-    let req = createApprovalRequest('pol_role', 'escrow_1', 'escrow_release', treasury.publicKey, 3600)
-    req = addApprovalSignature(req, treasury.privateKey, treasury.publicKey, 'board', 'treasury')
+    let req = createApprovalRequest(ctx(policy, 'escrow_1', 'escrow_release'), treasury.publicKey)
+    req = addApprovalSignature(req, ctx(policy, 'escrow_1', 'escrow_release'), treasury.privateKey, treasury.publicKey, 'board', 'treasury')
     
     // Only treasury signed — counsel still missing
-    let result = evaluateApprovalRequest(req, policy)
+    let result = evaluateApprovalRequest(req, ctx(policy, 'escrow_1', 'escrow_release'))
     assert.ok(!result.evaluation.met)
     assert.equal(result.request.status, 'pending')
 
-    req = addApprovalSignature(req, counsel.privateKey, counsel.publicKey, 'board', 'counsel')
-    result = evaluateApprovalRequest(req, policy)
+    req = addApprovalSignature(req, ctx(policy, 'escrow_1', 'escrow_release'), counsel.privateKey, counsel.publicKey, 'board', 'counsel')
+    result = evaluateApprovalRequest(req, ctx(policy, 'escrow_1', 'escrow_release'))
     assert.ok(result.evaluation.met)
     assert.equal(result.request.status, 'approved')
   })
@@ -604,18 +613,20 @@ describe('Approval — Request Lifecycle', () => {
 
     const policy: ApprovalPolicy = {
       policyId: 'pol_seq',
+      revision: '1',
       type: 'sequential',
       sequentialOrder: ['ops', 'treasury'],
+      officeHolders: { ops: [first.publicKey], treasury: [second.publicKey] },
       timeoutAction: 'deny',
       timeoutSeconds: 3600,
     }
 
     // Sign in correct order
-    let req = createApprovalRequest('pol_seq', 'transfer_1', 'office_transfer', first.publicKey, 3600)
-    req = addApprovalSignature(req, first.privateKey, first.publicKey, 'board', 'ops')
-    req = addApprovalSignature(req, second.privateKey, second.publicKey, 'board', 'treasury')
+    let req = createApprovalRequest(ctx(policy, 'transfer_1', 'office_transfer'), first.publicKey)
+    req = addApprovalSignature(req, ctx(policy, 'transfer_1', 'office_transfer'), first.privateKey, first.publicKey, 'board', 'ops')
+    req = addApprovalSignature(req, ctx(policy, 'transfer_1', 'office_transfer'), second.privateKey, second.publicKey, 'board', 'treasury')
 
-    const result = evaluateApprovalRequest(req, policy)
+    const result = evaluateApprovalRequest(req, ctx(policy, 'transfer_1', 'office_transfer'))
     assert.ok(result.evaluation.met)
     assert.equal(result.request.status, 'approved')
   })
@@ -626,18 +637,20 @@ describe('Approval — Request Lifecycle', () => {
 
     const policy: ApprovalPolicy = {
       policyId: 'pol_seq',
+      revision: '1',
       type: 'sequential',
       sequentialOrder: ['ops', 'treasury'],
+      officeHolders: { ops: [first.publicKey], treasury: [second.publicKey] },
       timeoutAction: 'deny',
       timeoutSeconds: 3600,
     }
 
     // Sign in WRONG order: treasury first, then ops
-    let req = createApprovalRequest('pol_seq', 'transfer_2', 'office_transfer', first.publicKey, 3600)
-    req = addApprovalSignature(req, second.privateKey, second.publicKey, 'board', 'treasury')
-    req = addApprovalSignature(req, first.privateKey, first.publicKey, 'board', 'ops')
+    let req = createApprovalRequest(ctx(policy, 'transfer_2', 'office_transfer'), first.publicKey)
+    req = addApprovalSignature(req, ctx(policy, 'transfer_2', 'office_transfer'), second.privateKey, second.publicKey, 'board', 'treasury')
+    req = addApprovalSignature(req, ctx(policy, 'transfer_2', 'office_transfer'), first.privateKey, first.publicKey, 'board', 'ops')
 
-    const result = evaluateApprovalRequest(req, policy)
+    const result = evaluateApprovalRequest(req, ctx(policy, 'transfer_2', 'office_transfer'))
     assert.ok(!result.evaluation.met, 'Wrong order should fail')
     assert.equal(result.request.status, 'pending')
   })

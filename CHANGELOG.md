@@ -1,6 +1,24 @@
 # Changelog
 
-## Unreleased
+## 10.0.0 (not released)
+
+### Security
+
+- **BREAKING:** `evaluateApprovalRequest` counts a signature only when it verifies and its key is one the policy names. Before, `role_required`, `sequential` and `unanimous` policies approved forged signatures and genuine signatures from unrelated keys. A policy that names no signer, is incomplete or has an unknown type is no longer met, and neither is a request that was rejected, was made for another policy, is not yet valid or is open for longer than its policy allows. Reported by Stian Skogbrott.
+- **BREAKING:** an approval signature covers the complete policy, the complete action, the validity period and the signer's own fields. Before, it covered only the request ID and the subject, so the expiry could be moved after signing. For `sequential` policies each signature also covers the one before it, and the order of the stored list is ignored. Signatures in the earlier format are not counted and must be collected again. See MIGRATION.md.
+- **BREAKING:** `ApprovalPolicy` has a required `revision`, covered by every approval signature. It separates two periods in which an identical policy was in force, so an approval from the first does not count in the second.
+- **BREAKING:** an approval request is open from `requestedAt` up to, and not including, `expiresAt`, for signing and evaluating alike. A signature dated outside that window, or in the evaluator's future, is not counted.
+- **BREAKING:** `evaluateThreshold` counts one key once across the whole policy. Before, a copy of one signature under a second class filled that class too, so one eligible signer could satisfy a charter, amendment or approval policy that expected signers from two classes. A policy that lists the same key in several classes now needs a different key for each. A policy that names a class twice, or leaves one unnamed, is not met.
+- **BREAKING:** public keys are compared without regard to hex case in charter, amendment and approval checks. Before, one key written in upper and lower case could count as two signers, or be refused where the policy wrote it in the other case. A `role_required` policy that names an office twice and a `unanimous` policy that names a key twice are not met.
+- **BREAKING:** `evaluateThreshold` is not met when the policy requires no signature or has an unreadable count. This also applies to charters and amendments.
+
+### Removed
+
+- The internal function `verifyOfficeTransfer`. It checked no signature and returned `true` for any transfer that listed an approval. It was never exported and nothing called it. The SDK has no verifier for office transfers.
+
+### Added
+
+- `officeHoldersFromCharter(charter, { expectedContentHash })` reads the office holders for an approval policy from a charter the caller trusts. `approvalPolicyDigest` and `approvalActionDigest` return the digests an approval signature covers.
 
 ### Fixed
 

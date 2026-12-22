@@ -70,6 +70,12 @@ export type ApprovalType =
 export interface ApprovalPolicy {
   /** Unique policy identifier */
   policyId: string
+  /** Which activation of this policy applies. Use a new value every time the
+   *  policy takes effect, also when identical text or an earlier signer returns,
+   *  and never reuse one. The policy's own content cannot show that it was
+   *  withdrawn in between. Read it from the store that decides which policy is
+   *  in force. */
+  revision: string
   /** Which approval strategy to use */
   type: ApprovalType
   /** For 'threshold' — the multi-class threshold policy to apply */
@@ -78,6 +84,14 @@ export interface ApprovalPolicy {
   requiredRoles?: string[]
   /** For 'sequential' — office IDs in required signing order */
   sequentialOrder?: string[]
+  /** For 'role_required' and 'sequential': the public keys that hold each
+   *  office. Verifier configuration, never taken from the request. Use
+   *  officeHoldersFromCharter() to read them from a trusted charter. An office
+   *  with no entry here has no holder, so nobody can sign for it. */
+  officeHolders?: Record<string, string[]>
+  /** For 'unanimous': every key that must sign. Absent or empty means the
+   *  policy cannot be met. */
+  eligibleKeys?: string[]
   /** What happens if timeout expires */
   timeoutAction: 'deny' | 'escalate'
   /** Seconds before this approval request expires */
@@ -98,7 +112,10 @@ export interface ApprovalSignature {
   officeId?: string
   /** ISO timestamp */
   signedAt: string
-  /** Ed25519 signature over canonical approval content */
+  /** For a 'sequential' policy: digest of the signature this one follows.
+   *  Absent on the first signature and for every other policy type. */
+  previousSignature?: string
+  /** Ed25519 signature over approvalSignContent(request, this signature) */
   signature: string
 }
 
@@ -115,6 +132,22 @@ export type ApprovalSubjectType =
   | 'escrow_release'
   | 'dispute_resolution'
 
+/** The exact action being approved. `content` is the complete action as plain
+ *  JSON data (amounts, parties, terms), so a change to any of it needs a new
+ *  approval. */
+export interface ApprovalAction {
+  subject: string
+  subjectType: ApprovalSubjectType
+  content: unknown
+}
+
+/** The policy and the action, supplied by whoever creates, signs or evaluates an
+ *  approval from a source they trust. Never read these from the request. */
+export interface ApprovalContext {
+  policy: ApprovalPolicy
+  action: ApprovalAction
+}
+
 /** A request for multi-party approval of an action. Tracks signature
  *  collection against a policy and determines when threshold is met. */
 export interface ApprovalRequest {
@@ -122,10 +155,14 @@ export interface ApprovalRequest {
   requestId: string
   /** Which approval policy governs this request */
   policyId: string
+  /** Digest of the complete policy. See approvalPolicyDigest(). */
+  policyDigest: string
   /** What is being approved (artifactId, amendmentId, etc.) */
   subject: string
   /** Type of subject — determines how to interpret the subject ID */
   subjectType: ApprovalSubjectType
+  /** Digest of the complete action. See approvalActionDigest(). */
+  actionDigest: string
   /** Who initiated this approval request (public key) */
   requestedBy: string
   /** ISO timestamp */
