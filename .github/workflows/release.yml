@@ -28,16 +28,25 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.verify.outputs.version }}
+      dist_tag: ${{ steps.verify.outputs.dist_tag }}
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 1
           persist-credentials: false
 
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
         with:
           node-version: '22'
           package-manager-cache: false
+
+      - name: Require the authorized release actor
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node .github/scripts/release-actor-state.mjs
 
       - name: Verify version-tag restrictions are active
         env:
@@ -52,8 +61,8 @@ jobs:
             echo "::error::release workflow requires a tag event"
             exit 1
           fi
-          if [ "$GITHUB_ACTOR" != "$GITHUB_REPOSITORY_OWNER" ]; then
-            echo "::error::release tags must be pushed by the repository owner"
+          if [ "$GITHUB_ACTOR_ID" != "171286556" ]; then
+            echo "::error::release tags must be pushed by the authorized release actor"
             exit 1
           fi
 
@@ -67,7 +76,7 @@ jobs:
             import pkg from './package.json' with { type: 'json' };
             if (pkg.name !== 'agent-passport-system') throw new Error('unexpected package name');
             if (!/^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/.test(pkg.version)) throw new Error('invalid package version');
-            if (pkg.repository?.url !== 'git+https://github.com/aeoess/agent-passport-system.git') throw new Error('repository URL does not match the trusted publisher');
+            if (pkg.repository?.url !== 'git+https://github.com/agent-passport-system/agent-passport-system.git') throw new Error('repository URL does not match the trusted publisher');
             if (Object.hasOwn(pkg, 'publishConfig')) throw new Error('publishConfig is forbidden');
             process.stdout.write(pkg.version);
           ")
@@ -87,13 +96,42 @@ jobs:
           else
             git fetch --no-tags --prune origin +refs/heads/main:refs/remotes/origin/main
           fi
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
-            echo "::error::tagged commit $GITHUB_SHA is not in reviewed origin/main history"
+
+          # The release line. The current major line is released from main and becomes
+          # npm latest. An older major line is released only from its reviewed
+          # maintenance branch maint/<major>.x and goes to the dist-tag legacy-<major>,
+          # so a maintenance release never moves latest. A higher major than main, or
+          # an older major from main, is refused.
+          main_major=$(git show refs/remotes/origin/main:package.json | node --input-type=module -e "
+            let s = ''; for await (const c of process.stdin) s += c;
+            const v = JSON.parse(s).version;
+            if (!/^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/.test(v)) throw new Error('invalid main version');
+            process.stdout.write(v.split('.')[0]);
+          ")
+          tag_major="${pkg_version%%.*}"
+          if ! [[ "$main_major" =~ ^[0-9]+$ && "$tag_major" =~ ^[0-9]+$ ]]; then
+            echo "::error::could not read the major versions"
+            exit 1
+          fi
+          if [ "$tag_major" -eq "$main_major" ]; then
+            release_branch=main
+            dist_tag=latest
+          elif [ "$tag_major" -lt "$main_major" ]; then
+            release_branch="maint/${tag_major}.x"
+            dist_tag="legacy-${tag_major}"
+            git fetch --no-tags --prune origin "+refs/heads/${release_branch}:refs/remotes/origin/${release_branch}"
+          else
+            echo "::error::tag major $tag_major is above main's major $main_major"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" "refs/remotes/origin/${release_branch}"; then
+            echo "::error::tagged commit $GITHUB_SHA is not in reviewed origin/${release_branch} history"
             exit 1
           fi
 
           echo "version=$pkg_version" >> "$GITHUB_OUTPUT"
-          echo "release identity: $GITHUB_REF_NAME -> $GITHUB_SHA, present in origin/main"
+          echo "dist_tag=$dist_tag" >> "$GITHUB_OUTPUT"
+          echo "release identity: $GITHUB_REF_NAME -> $GITHUB_SHA, present in origin/${release_branch}, npm dist-tag $dist_tag"
 
   test:
     needs: authorize
@@ -103,7 +141,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
         with:
           node-version: '22'
           registry-url: 'https://registry.npmjs.org'
@@ -124,7 +162,7 @@ jobs:
         run: npm audit --audit-level=high
 
       - name: Test release control-flow helpers
-        run: node --test .github/scripts/release-state.test.mjs
+        run: node --test .github/scripts/release-state.test.mjs .github/scripts/release-verify-npm.test.mjs .github/scripts/release-line.test.mjs
 
   build:
     needs: authorize
@@ -134,7 +172,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
         with:
           node-version: '22'
           registry-url: 'https://registry.npmjs.org'
@@ -149,7 +187,7 @@ jobs:
         run: npm run build
 
       - name: Upload generated package output only
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist-${{ github.sha }}
           path: dist/
@@ -171,14 +209,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
         with:
           node-version: '22'
           registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
 
       - name: Download generated package output
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist-${{ github.sha }}
           path: dist
@@ -290,7 +328,7 @@ jobs:
           sha256sum "$TARBALL" "$SBOM" > SHA256SUMS
 
       - name: Upload the immutable package handoff
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ github.sha }}
           path: release-bundle/
@@ -305,7 +343,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download the exact package handoff
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-${{ github.sha }}
           path: release-bundle
@@ -314,7 +352,7 @@ jobs:
         working-directory: release-bundle
         run: sha256sum -c SHA256SUMS
 
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
         with:
           node-version: '22'
           registry-url: 'https://registry.npmjs.org'
@@ -349,6 +387,7 @@ jobs:
     outputs:
       github_release_state: ${{ steps.github-release.outputs.state }}
     permissions:
+      actions: read
       contents: read
       id-token: write
       attestations: write
@@ -360,8 +399,13 @@ jobs:
           path: release-source
           persist-credentials: false
 
+      - name: Require the authorized release actor
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node release-source/.github/scripts/release-actor-state.mjs
+
       - name: Download the exact package handoff
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-${{ github.sha }}
           path: release-bundle
@@ -370,7 +414,7 @@ jobs:
         working-directory: release-bundle
         run: sha256sum -c SHA256SUMS
 
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
         with:
           node-version: '22'
           package-manager-cache: false
@@ -460,7 +504,7 @@ jobs:
           sha256sum "$TARBALL" "$SBOM" "$ATTESTATION" > SHA256SUMS
 
       - name: Upload the attested public release assets
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: public-release-${{ github.sha }}
           path: public-release/
@@ -475,6 +519,7 @@ jobs:
       - attest
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
     steps:
       - name: Check out clean tagged release controls
@@ -484,8 +529,13 @@ jobs:
           path: release-source
           persist-credentials: false
 
+      - name: Require the authorized release actor
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node release-source/.github/scripts/release-actor-state.mjs
+
       - name: Download the attested public release assets
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: public-release-${{ github.sha }}
           path: public-release
@@ -565,6 +615,7 @@ jobs:
       - release
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
       id-token: write
     steps:
@@ -575,8 +626,13 @@ jobs:
           path: release-source
           persist-credentials: false
 
+      - name: Require the authorized release actor
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node release-source/.github/scripts/release-actor-state.mjs
+
       - name: Download the exact package handoff
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-${{ github.sha }}
           path: release-bundle
@@ -599,7 +655,7 @@ jobs:
           fi
           MANIFEST=packed-package.json node ../release-source/.github/scripts/release-manifest.mjs
 
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
         with:
           node-version: '22'
           registry-url: 'https://registry.npmjs.org'
@@ -699,7 +755,14 @@ jobs:
           NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
           NPM_CONFIG_STRICT_SSL: 'true'
           TARBALL: ${{ needs.package.outputs.tarball }}
-        run: npm publish "./$TARBALL" --ignore-scripts --access public --provenance --registry=https://registry.npmjs.org/ --strict-ssl=true
+          DIST_TAG: ${{ needs.authorize.outputs.dist_tag }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$DIST_TAG" =~ ^(latest|legacy-[0-9]+)$ ]]; then
+            echo "::error::unexpected dist-tag $DIST_TAG"
+            exit 1
+          fi
+          npm publish "./$TARBALL" --tag "$DIST_TAG" --ignore-scripts --access public --provenance --registry=https://registry.npmjs.org/ --strict-ssl=true
 
       - name: Verify registry bytes and npm provenance after publication
         working-directory: release-bundle
@@ -710,13 +773,28 @@ jobs:
           TARBALL: ${{ needs.package.outputs.tarball }}
         run: node ../release-source/.github/scripts/release-registry.mjs
 
+      - name: Verify the npm dist-tag points at this version
+        env:
+          PACKAGE_VERSION: ${{ needs.authorize.outputs.version }}
+          DIST_TAG: ${{ needs.authorize.outputs.dist_tag }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 20); do
+            tagged=$(npm view "agent-passport-system@$DIST_TAG" version --registry=https://registry.npmjs.org/ 2>/dev/null || true)
+            if [ "$tagged" = "$PACKAGE_VERSION" ]; then
+              echo "npm dist-tag $DIST_TAG is $PACKAGE_VERSION"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::npm dist-tag $DIST_TAG is '$tagged', expected $PACKAGE_VERSION"
+          exit 1
+
       - name: Verify registry signatures and attestations with npm
         env:
           PACKAGE_VERSION: ${{ needs.authorize.outputs.version }}
-        run: |
-          set -euo pipefail
-          verify_root=$(mktemp -d)
-          cd "$verify_root"
-          npm init -y >/dev/null
-          npm install --ignore-scripts --no-audit --no-fund "agent-passport-system@$PACKAGE_VERSION"
-          npm audit signatures
+        # Retries only "not available yet" (missing version, tarball or attestation
+        # 404, rate limit, transient network errors) within a ten minute deadline.
+        # Integrity, signature and provenance failures fail at once. The same check
+        # can be run again without publishing through verify-release.yml.
+        run: node "$GITHUB_WORKSPACE/release-source/.github/scripts/release-verify-npm.mjs"
