@@ -1,5 +1,18 @@
 # Changelog
 
+## 9.0.7 (not released)
+
+### Security
+
+- `evaluateApprovalRequest` counts a signature only when it verifies and its key is one the policy names. Before, `role_required`, `sequential` and `unanimous` policies approved forged signatures and genuine signatures from unrelated keys. A policy that names no signer, is incomplete or has an unknown type is no longer met, and neither is a request that was rejected or was made for another policy. Reported by Stian Skogbrott.
+- `evaluateThreshold` counts one key once across the whole policy and is not met when the policy requires no signature. Before, a copy of one signature under a second class filled that class too, in charters, amendments and approvals.
+- Public keys are compared without regard to hex case in charter, amendment and approval checks. Before, one key written in upper and lower case could count as two signers. A threshold policy that names a class twice or leaves one unnamed, a `role_required` policy that names an office twice and a `unanimous` policy that names a key twice are not met.
+
+### Upgrade note
+
+- `role_required` and `sequential` policies need `officeHolders`, and `unanimous` policies need `eligibleKeys`. Without them the request stays pending. This is a behavior change in a patch release, made because the earlier behavior approved forged signatures.
+- This release does not change what an approval signature covers. It still covers only the request ID and the subject, not the policy, the action's content, the expiry or the signing order. Keep requests in storage that only trusted code can edit, or upgrade to 10.0.0.
+
 ## 9.0.6 (2026-12-16)
 
 ### Fixed
