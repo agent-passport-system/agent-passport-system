@@ -580,6 +580,7 @@ describe('Approval — Request Lifecycle', () => {
       policyId: 'pol_role',
       type: 'role_required',
       requiredRoles: ['treasury', 'counsel'],
+      officeHolders: { treasury: [treasury.publicKey], counsel: [counsel.publicKey] },
       timeoutAction: 'deny',
       timeoutSeconds: 3600,
     }
@@ -606,6 +607,7 @@ describe('Approval — Request Lifecycle', () => {
       policyId: 'pol_seq',
       type: 'sequential',
       sequentialOrder: ['ops', 'treasury'],
+      officeHolders: { ops: [first.publicKey], treasury: [second.publicKey] },
       timeoutAction: 'deny',
       timeoutSeconds: 3600,
     }
@@ -628,6 +630,7 @@ describe('Approval — Request Lifecycle', () => {
       policyId: 'pol_seq',
       type: 'sequential',
       sequentialOrder: ['ops', 'treasury'],
+      officeHolders: { ops: [first.publicKey], treasury: [second.publicKey] },
       timeoutAction: 'deny',
       timeoutSeconds: 3600,
     }
