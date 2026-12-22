@@ -78,6 +78,13 @@ export interface ApprovalPolicy {
   requiredRoles?: string[]
   /** For 'sequential' — office IDs in required signing order */
   sequentialOrder?: string[]
+  /** For 'role_required' and 'sequential': the public keys that hold each
+   *  office. Verifier configuration, never taken from the request. An office
+   *  with no entry here has no holder, so nobody can sign for it. */
+  officeHolders?: Record<string, string[]>
+  /** For 'unanimous': every key that must sign. Absent or empty means the
+   *  policy cannot be met. */
+  eligibleKeys?: string[]
   /** What happens if timeout expires */
   timeoutAction: 'deny' | 'escalate'
   /** Seconds before this approval request expires */

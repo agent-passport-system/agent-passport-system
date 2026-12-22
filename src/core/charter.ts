@@ -37,6 +37,15 @@ function charterHash(content: string): string {
   return createHash('sha256').update(content, 'utf8').digest('hex')
 }
 
+/** The identity of a public key. Hex in upper and lower case is the same key,
+ *  so keys are compared, counted and looked up only through this function. */
+function keyId(publicKey: string): string {
+  return String(publicKey).toLowerCase()
+}
+
+const namesKey = (list: string[], publicKey: string): boolean =>
+  list.some(k => keyId(k) === keyId(publicKey))
+
 // ══════════════════════════════════════
 // CREATE CHARTER
 // ══════════════════════════════════════
@@ -119,7 +128,7 @@ export function signCharter(
   resignerPrivateKey: string,
 ): CharterCore {
   // Check for duplicate signer
-  if (charter.foundingSignatures.some(s => s.publicKey === signerPublicKey)) {
+  if (charter.foundingSignatures.some(s => keyId(s.publicKey) === keyId(signerPublicKey))) {
     throw new Error(`Signer ${signerPublicKey.slice(0, 8)}... already signed this charter`)
   }
 
@@ -202,15 +211,15 @@ export function verifyCharter(
   const holderOffices = new Map<string, string[]>()
   for (const office of charter.offices) {
     for (const holder of office.holderSet) {
-      const existing = holderOffices.get(holder.publicKey) ?? []
+      const existing = holderOffices.get(keyId(holder.publicKey)) ?? []
       existing.push(office.officeId)
-      holderOffices.set(holder.publicKey, existing)
+      holderOffices.set(keyId(holder.publicKey), existing)
     }
   }
   for (const office of charter.offices) {
     if (!office.incompatibleOffices?.length) continue
     for (const holder of office.holderSet) {
-      const held = holderOffices.get(holder.publicKey) ?? []
+      const held = holderOffices.get(keyId(holder.publicKey)) ?? []
       for (const incomp of office.incompatibleOffices) {
         if (held.includes(incomp)) {
           incompatibilityClean = false
@@ -286,6 +295,38 @@ export function evaluateThreshold(
     }
   })
 
+  // A policy that names no signer, or a count that is not a whole number of
+  // signers, is a configuration error. It must not read as an approval.
+  const countsReadable = policy.requirements.every(
+    r => Number.isSafeInteger(r.requiredSignatures) && r.requiredSignatures >= 0)
+  const policyRequiresSigner = countsReadable &&
+    policy.requirements.some(r => r.requiredSignatures > 0)
+  if (!policyRequiresSigner) {
+    errors.push('Threshold policy requires no signature or has an unreadable signature count')
+  }
+
+  // Class status is reported and counted by name, so a name used twice, or none,
+  // cannot be told apart. One signature would fill both entries.
+  const roles = policy.requirements.map(r => r.role)
+  const rolesDistinct = new Set(roles).size === roles.length &&
+    roles.every(role => typeof role === 'string' && role.length > 0)
+  if (!rolesDistinct) errors.push('Threshold policy has an unnamed class or names a class twice')
+
+  // One key counts once across the whole policy. The class a signer claims is
+  // not covered by every signature this function reads, so a copy of one
+  // signature under a second class must not fill that class as well. The first
+  // valid entry whose class names the key is the one that counts, so an entry
+  // that could not count anyway does not use up the key.
+  const usedKeys = new Set<string>()
+  const countable = signatures.map((s, i) => {
+    if (!signatureValid[i] ||
+        !policy.requirements.some(r => r.role === s.keyClass && namesKey(r.eligibleKeys, s.publicKey))) return false
+    const key = keyId(s.publicKey)
+    if (usedKeys.has(key)) return false
+    usedKeys.add(key)
+    return true
+  })
+
   for (const req of policy.requirements) {
     // Count signers for this class: correct class, eligible key, AND a
     // verifying signature. Deduplicate — same key never counts twice.
@@ -293,7 +334,7 @@ export function evaluateThreshold(
     for (let i = 0; i < signatures.length; i++) {
       const s = signatures[i]
       if (s.keyClass !== req.role) continue
-      if (!req.eligibleKeys.includes(s.publicKey)) {
+      if (!namesKey(req.eligibleKeys, s.publicKey)) {
         errors.push(`Class '${req.role}': key ${s.publicKey.slice(0, 8)}... is not eligible`)
         continue
       }
@@ -301,7 +342,11 @@ export function evaluateThreshold(
         errors.push(`Class '${req.role}': invalid signature from ${s.publicKey.slice(0, 8)}...`)
         continue
       }
-      counted.add(s.publicKey)
+      if (!countable[i]) {
+        errors.push(`Class '${req.role}': key ${s.publicKey.slice(0, 8)}... counted once`)
+        continue
+      }
+      counted.add(keyId(s.publicKey))
     }
     const collected = counted.size
     const satisfied = collected >= req.requiredSignatures
@@ -324,7 +369,7 @@ export function evaluateThreshold(
     // met is the conjunction of class satisfaction. errors[] may name
     // excluded signatures even when the threshold is met, so it can no
     // longer double as the met signal.
-    met: classStatus.every(c => c.satisfied),
+    met: policyRequiresSigner && rolesDistinct && classStatus.every(c => c.satisfied),
     classStatus,
     totalValidSignatures: totalValid,
     totalRequired,
@@ -435,7 +480,7 @@ export function signAmendment(
   signerPublicKey: string,
   signerRole: string,
 ): CharterAmendment {
-  if (amendment.signatures.some(s => s.publicKey === signerPublicKey)) {
+  if (amendment.signatures.some(s => keyId(s.publicKey) === keyId(signerPublicKey))) {
     throw new Error(`Signer ${signerPublicKey.slice(0, 8)}... already signed this amendment`)
   }
 
@@ -643,7 +688,7 @@ export function addApprovalSignature(
   if (expiry.ms < Date.now()) {
     throw new Error('Approval request has expired')
   }
-  if (request.signatures.some(s => s.publicKey === signerPublicKey)) {
+  if (request.signatures.some(s => keyId(s.publicKey) === keyId(signerPublicKey))) {
     throw new Error(`Signer ${signerPublicKey.slice(0, 8)}... already signed`)
   }
 
@@ -662,9 +707,52 @@ export function addApprovalSignature(
   }
 }
 
-/** Evaluate an approval request against its policy. For 'threshold'
- *  type, delegates to evaluateThreshold. For simpler types, does
- *  direct checks. Returns the updated request with status. */
+/** Signatures that verify over this request and pass `mayCount`, at most one per
+ *  key. An entry that may not count does not use up its key. */
+function verifiedApprovalSignatures(
+  request: ApprovalRequest,
+  errors: string[],
+  mayCount: (s: ApprovalSignature) => boolean,
+): ApprovalSignature[] {
+  const content = approvalSignContent(request)
+  const seen = new Set<string>()
+  const valid: ApprovalSignature[] = []
+  for (const s of request.signatures) {
+    let ok = false
+    try {
+      ok = !!s.signature && verify(content, s.signature, s.publicKey)
+    } catch {
+      ok = false
+    }
+    if (!ok) {
+      errors.push(`Invalid signature from ${String(s?.publicKey).slice(0, 8)}...`)
+      continue
+    }
+    if (!mayCount(s)) continue
+    if (seen.has(keyId(s.publicKey))) {
+      errors.push(`Key ${s.publicKey.slice(0, 8)}... counted once`)
+      continue
+    }
+    seen.add(keyId(s.publicKey))
+    valid.push(s)
+  }
+  return valid
+}
+
+/** Evaluate an approval request against its policy.
+ *
+ *  Every policy type counts a signature only when it verifies over
+ *  approvalSignContent(request) and its key is one the policy names: the
+ *  class's eligibleKeys for 'threshold', officeHolders for 'role_required' and
+ *  'sequential', eligibleKeys for 'unanimous'. The office a signature claims is
+ *  not signed, so it is never evidence that the signer holds that office.
+ *
+ *  A policy that is incomplete, names no signer, or has an unknown type is not
+ *  met. A request made for another policy, or already rejected, is not met.
+ *
+ *  Limits: the signed content covers requestId and subject only. policyId,
+ *  subjectType, expiresAt and the order of signatures are not signed, so the
+ *  caller must take them from a source it trusts. */
 export function evaluateApprovalRequest(
   request: ApprovalRequest,
   policy: ApprovalPolicy,
@@ -673,87 +761,100 @@ export function evaluateApprovalRequest(
   // an unreadable expiresAt evaluates as expired.
   const expiry = parseRfc3339(request.expiresAt)
   const expired = !expiry.ok || expiry.ms < Date.now()
+  const errors: string[] = []
+  const rejected = request.status === 'rejected'
+  const policyMatches = request.policyId === policy.policyId
+  if (rejected) errors.push('Approval request was rejected')
+  if (!policyMatches) errors.push('Approval request was made for a different policy')
 
-  if (policy.type === 'threshold' && policy.threshold) {
-    // Approval signatures are produced over approvalSignContent(request)
-    // (addApprovalSignature), so that is the threshold subject.
-    const evaluation = evaluateThreshold(policy.threshold, request.signatures, approvalSignContent(request))
-    evaluation.expired = expired
-    const status = expired ? 'expired' :
-      evaluation.met ? 'approved' : 'pending'
+  const finish = (evaluation: ApprovalEvaluation) => {
+    const met = evaluation.met && !expired && !rejected && policyMatches
+    const status: ApprovalRequest['status'] =
+      rejected ? 'rejected' : expired ? 'expired' : met ? 'approved' : 'pending'
     return {
       request: { ...request, status },
-      evaluation,
+      evaluation: { ...evaluation, met, expired, errors: [...errors, ...evaluation.errors] },
     }
   }
+  const unmet = (reason: string) => finish({
+    met: false, classStatus: [], totalValidSignatures: 0, totalRequired: 0, expired, errors: [reason],
+  })
+  const named = (list: unknown): list is string[] =>
+    Array.isArray(list) && list.length > 0 && list.every(v => typeof v === 'string' && v.length > 0)
 
-  if (policy.type === 'role_required' && policy.requiredRoles) {
-    // Check that all required roles have at least one signature
-    const signedRoles = new Set(
-      request.signatures
-        .filter(s => s.officeId)
-        .map(s => s.officeId!)
-    )
-    const missingRoles = policy.requiredRoles.filter(r => !signedRoles.has(r))
-    const met = missingRoles.length === 0
-    const evaluation: ApprovalEvaluation = {
-      met: met && !expired,
-      classStatus: policy.requiredRoles.map(role => ({
-        role,
-        required: 1,
-        collected: signedRoles.has(role) ? 1 : 0,
-        satisfied: signedRoles.has(role),
-      })),
-      totalValidSignatures: request.signatures.length,
-      totalRequired: policy.requiredRoles.length,
-      expired,
-      errors: missingRoles.map(r => `Missing signature from office: ${r}`),
+  if (policy.type === 'threshold') {
+    if (!policy.threshold || !Array.isArray(policy.threshold.requirements) ||
+        !policy.threshold.requirements.every(r => Array.isArray(r?.eligibleKeys))) {
+      return unmet('Threshold policy is missing or incomplete')
     }
-    const status = expired ? 'expired' : met ? 'approved' : 'pending'
-    return { request: { ...request, status }, evaluation }
+    // Approval signatures are produced over approvalSignContent(request)
+    // (addApprovalSignature), so that is the threshold subject.
+    return finish(evaluateThreshold(policy.threshold, request.signatures, approvalSignContent(request)))
   }
 
-  if (policy.type === 'sequential' && policy.sequentialOrder) {
-    // Check signatures arrived in the required order
-    const errors: string[] = []
-    let met = true
-    for (let i = 0; i < policy.sequentialOrder.length; i++) {
-      const requiredOffice = policy.sequentialOrder[i]
-      const sig = request.signatures[i]
-      if (!sig || sig.officeId !== requiredOffice) {
-        met = false
-        errors.push(`Position ${i}: expected office ${requiredOffice}`)
+  if (policy.type === 'role_required' || policy.type === 'sequential') {
+    const offices = policy.type === 'role_required' ? policy.requiredRoles : policy.sequentialOrder
+    if (!named(offices)) return unmet(`Policy type '${policy.type}' names no office`)
+    if (policy.type === 'role_required' && new Set(offices).size !== offices.length) {
+      return unmet('Policy names a required office twice')
+    }
+    const holders = policy.officeHolders
+    const holds = (key: string, office: string): boolean =>
+      !!holders && Object.prototype.hasOwnProperty.call(holders, office) &&
+      Array.isArray(holders[office]) && namesKey(holders[office], key)
+
+    const evalErrors: string[] = []
+    const counted = verifiedApprovalSignatures(request, evalErrors, s => {
+      if (s.officeId && offices.includes(s.officeId) && holds(s.publicKey, s.officeId)) return true
+      evalErrors.push(`Key ${s.publicKey.slice(0, 8)}... does not hold a required office: ${s.officeId ?? '(none)'}`)
+      return false
+    })
+    const collected = offices.map((office, i) => policy.type === 'role_required'
+      ? counted.some(s => s.officeId === office)
+      : counted[i]?.officeId === office)
+    offices.forEach((office, i) => {
+      if (!collected[i]) {
+        evalErrors.push(policy.type === 'role_required'
+          ? `Missing signature from office: ${office}`
+          : `Position ${i}: expected office ${office}`)
       }
-    }
-    const evaluation: ApprovalEvaluation = {
-      met: met && !expired,
-      classStatus: policy.sequentialOrder.map((role, i) => ({
-        role,
-        required: 1,
-        collected: request.signatures[i]?.officeId === role ? 1 : 0,
-        satisfied: request.signatures[i]?.officeId === role,
+    })
+    return finish({
+      met: collected.every(Boolean),
+      classStatus: offices.map((role, i) => ({
+        role, required: 1, collected: collected[i] ? 1 : 0, satisfied: collected[i],
       })),
-      totalValidSignatures: request.signatures.length,
-      totalRequired: policy.sequentialOrder.length,
+      totalValidSignatures: counted.length,
+      totalRequired: offices.length,
       expired,
-      errors,
-    }
-    const status = expired ? 'expired' : met ? 'approved' : 'pending'
-    return { request: { ...request, status }, evaluation }
+      errors: evalErrors,
+    })
   }
 
-  // Default / unanimous: all signatures present (fallback)
-  const evaluation: ApprovalEvaluation = {
-    met: request.signatures.length > 0 && !expired,
-    classStatus: [],
-    totalValidSignatures: request.signatures.length,
-    totalRequired: 1,
-    expired,
-    errors: request.signatures.length === 0 ? ['No signatures collected'] : [],
+  if (policy.type === 'unanimous') {
+    if (!named(policy.eligibleKeys)) return unmet('Unanimous policy names no eligible key')
+    const required = new Set(policy.eligibleKeys.map(keyId))
+    if (required.size !== policy.eligibleKeys.length) return unmet('Unanimous policy names a key twice')
+    const evalErrors: string[] = []
+    const counted = verifiedApprovalSignatures(request, evalErrors, s => {
+      if (required.has(keyId(s.publicKey))) return true
+      evalErrors.push(`Key ${s.publicKey.slice(0, 8)}... is not eligible`)
+      return false
+    })
+    if (counted.length < required.size) {
+      evalErrors.push(`Unanimous: ${counted.length}/${required.size} signatures`)
+    }
+    return finish({
+      met: counted.length === required.size,
+      classStatus: [],
+      totalValidSignatures: counted.length,
+      totalRequired: required.size,
+      expired,
+      errors: evalErrors,
+    })
   }
-  const status = expired ? 'expired' :
-    request.signatures.length > 0 ? 'approved' : 'pending'
-  return { request: { ...request, status }, evaluation }
+
+  return unmet(`Unknown approval policy type: ${String(policy.type)}`)
 }
 
 // ══════════════════════════════════════
@@ -768,7 +869,7 @@ export function findOffice(charter: CharterCore, officeId: string): Office | und
 /** Find which office(s) a public key holds. */
 export function findOfficesByHolder(charter: CharterCore, publicKey: string): Office[] {
   return charter.offices.filter(o =>
-    o.holderSet.some(h => h.publicKey === publicKey)
+    o.holderSet.some(h => keyId(h.publicKey) === keyId(publicKey))
   )
 }
 
