@@ -1,6 +1,6 @@
 # Changelog
 
-## 8.2.6 (not released)
+## 8.2.6 (2026-12-23)
 
 ### Security
 
