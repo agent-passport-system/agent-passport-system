@@ -1,6 +1,6 @@
 # Changelog
 
-## 7.2.2 (not released)
+## 7.2.2 (2026-12-23)
 
 ### Security
 
