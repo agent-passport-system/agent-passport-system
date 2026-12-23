@@ -1,6 +1,6 @@
 # Changelog
 
-## 9.0.7 (not released)
+## 9.0.7 (2026-12-23)
 
 ### Security
 
