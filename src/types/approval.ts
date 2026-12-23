@@ -47,9 +47,11 @@ export interface MultiClassThresholdPolicy {
   requirements: KeyClassRequirement[]
   /** Seconds allowed to collect all required signatures */
   collectionTimeoutSeconds: number
-  /** What happens if the timeout expires before threshold is met */
+  /** What the application does if the timeout expires before the threshold is
+   *  met. The SDK does not read it. An expired request is never met. */
   onTimeout: 'reject' | 'escalate'
-  /** If a signer revokes during collection, re-evaluate threshold (GPT Q5) */
+  /** Whether the application evaluates again when a signer is revoked during
+   *  collection. The SDK does not read it. */
   reevaluateOnRevocation: boolean
 }
 
@@ -92,7 +94,8 @@ export interface ApprovalPolicy {
   /** For 'unanimous': every key that must sign. Absent or empty means the
    *  policy cannot be met. */
   eligibleKeys?: string[]
-  /** What happens if timeout expires */
+  /** What the application does if the timeout expires. The SDK does not read it.
+   *  An expired request is never met. */
   timeoutAction: 'deny' | 'escalate'
   /** Seconds before this approval request expires */
   timeoutSeconds: number

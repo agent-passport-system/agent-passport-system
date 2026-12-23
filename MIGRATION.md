@@ -66,6 +66,11 @@ that it carried out exactly that action. The application must:
 - keep rejections in a store it trusts, because the request's status is not signed
 - record each request ID and act on an approval at most once
 - make sure that different keys belong to different people where the policy depends on it
+- keep the requester's key out of the policy where nobody may approve their own request, because
+  the SDK counts the requester like any other eligible signer
+- carry out `timeoutAction`, `onTimeout` and `reevaluateOnRevocation` itself. The SDK does not read them
+- take an amendment's `effectiveAt` and `status` from a source it trusts, because amendment
+  signatures do not cover them
 
 # 9.0.0: budget reservations take a verified chain
 

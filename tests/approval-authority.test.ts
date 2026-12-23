@@ -203,6 +203,37 @@ describe('approval: sequential order comes from the signatures', () => {
     const signatures = [raw(r, third, 'ops'), ...full.signatures]
     assert.equal(evaluateApprovalRequest({ ...r, signatures }, b).request.status, 'approved')
   })
+  it('does no more than proportional work for copies of a signature', () => {
+    const offices = ['o0', 'o1', 'o2', 'o3', 'o4', 'o5']
+    const keys = offices.map(() => generateKeyPair())
+    const context: ApprovalContext = {
+      policy: {
+        policyId: 'copies', revision: '1', type: 'sequential', sequentialOrder: offices,
+        officeHolders: Object.fromEntries(offices.map((o, i) => [o, [keys[i].publicKey]])),
+        timeoutAction: 'deny', timeoutSeconds: 3600,
+      },
+      action: { subject: 'escrow_1', subjectType: 'escrow_release', content: { amount: '100' } },
+    }
+    let request = createApprovalRequest(context, keys[0].publicKey)
+    const signNext = (i: number) => {
+      request = addApprovalSignature(request, context, keys[i].privateKey, keys[i].publicKey, 'board', offices[i])
+    }
+    // Counts how often the evaluation looks at an entry, so the test does not depend on time.
+    const evaluate = (copies: number) => {
+      let reads = 0
+      const signatures = request.signatures.flatMap(s => Array.from({ length: copies }, () =>
+        Object.defineProperty({ ...s }, 'officeId', { enumerable: true, get: () => { reads++; return s.officeId } })))
+      const { request: r, evaluation } = evaluateApprovalRequest({ ...request, signatures }, context)
+      return { reads, status: r.status, count: evaluation.totalValidSignatures }
+    }
+    for (let i = 0; i < 5; i++) signNext(i)
+    const once = evaluate(1)
+    const copied = evaluate(6)
+    assert.deepEqual([copied.status, copied.count], ['pending', 5])
+    assert.ok(copied.reads <= once.reads * 6, `${copied.reads} reads for 6 copies, ${once.reads} for one`)
+    signNext(5)
+    assert.deepEqual([evaluate(6).status, evaluate(6).count], ['approved', 6])
+  })
   it('does not let one key fill two positions', () => {
     const p: ApprovalPolicy = { ...policies.sequential, officeHolders: { ops: [ops.publicKey], treasury: [ops.publicKey] } }
     const b = ctx(p), one = by(fresh(b), b, ops, 'ops')

@@ -501,7 +501,14 @@ export function signAmendment(
 // VERIFY AMENDMENT
 // ══════════════════════════════════════
 
-/** Verify a charter amendment against the charter's amendment policy. */
+/** Verify a charter amendment against the charter's amendment policy.
+ *
+ *  The signatures cover charterId, fromVersion, toVersion, description and
+ *  proposedCharter. They do not cover amendmentId, proposedBy, proposedAt,
+ *  effectiveAt or status, nor the role and signedAt of each signature. A valid
+ *  result says nothing about those fields, so whoever can edit a stored
+ *  amendment can change them. Take the effective date and the status from a
+ *  source you trust. */
 export function verifyAmendment(
   amendment: CharterAmendment,
   charter: CharterCore,
@@ -902,6 +909,10 @@ function verifiedApprovalSignatures(
  *  - It covers the action content the application supplied. It cannot show that
  *    the content was complete, or that the application did exactly that.
  *  - A revision only separates two periods if the application changes it.
+ *  - For 'threshold' and 'role_required', if one key signed for two classes or
+ *    offices, the first entry in the stored list that may count is the one that
+ *    counts. The list order can then leave a request pending that another order
+ *    would approve. addApprovalSignature() refuses a second signature by a key.
  *  - A key is not a person. The policy's author must make sure that different
  *    keys belong to different people where that matters.
  *  - The request's status is not signed. Whoever can edit a stored request can
@@ -997,16 +1008,18 @@ export function evaluateApprovalRequest(
       count = counted.length
     } else {
       // Longest run of signatures that fills the offices in order, each one
-      // naming the signature before it. Every signature has one predecessor,
-      // so this walks a tree no larger than the signature list.
-      const counted = verified.filter(inOffice)
+      // naming the signature before it. Copies of one signature are kept once,
+      // or each copy would multiply the walk. Every signature that is left has
+      // one predecessor, so this walks a tree no larger than the list.
+      const counted = new Map(verified.filter(inOffice)
+        .map((s): [string, ApprovalSignature] => [approvalLinkDigest(request, s), s]))
       const walk = (position: number, previous: string | null, used: string[]): number => {
         if (position === offices.length) return position
         let best = position
-        for (const s of counted) {
+        for (const [link, s] of counted) {
           if (s.officeId !== offices[position] || used.includes(keyId(s.publicKey)) ||
               (s.previousSignature ?? null) !== previous) continue
-          best = Math.max(best, walk(position + 1, approvalLinkDigest(request, s), [...used, keyId(s.publicKey)]))
+          best = Math.max(best, walk(position + 1, link, [...used, keyId(s.publicKey)]))
           if (best === offices.length) break
         }
         return best
