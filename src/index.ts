@@ -1061,6 +1061,7 @@ export type {
   KeyClassRequirement, MultiClassThresholdPolicy,
   ApprovalType, ApprovalPolicy,
   ApprovalSignature, ApprovalSubjectType, ApprovalRequest,
+  ApprovalAction, ApprovalContext,
   ApprovalEvaluation, KeyClassStatus,
 } from './types/approval.js'
 
@@ -1076,7 +1077,7 @@ export {
   createOfficeRegistry,
   createOfficeTransfer,
   createApprovalRequest, addApprovalSignature, evaluateApprovalRequest,
-  approvalSignContent,
+  approvalSignContent, approvalPolicyDigest, approvalActionDigest, officeHoldersFromCharter,
   findOffice, findOfficesByHolder, resolveSuccessor,
   checkIncompatibility, checkQuorum,
 } from './core/charter.js'

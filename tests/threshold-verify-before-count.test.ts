@@ -17,7 +17,7 @@ import {
   createCharter, verifyCharter,
   createAmendment, signAmendment, verifyAmendment,
   evaluateThreshold,
-  createApprovalRequest, addApprovalSignature, evaluateApprovalRequest,
+  createApprovalRequest, addApprovalSignature, evaluateApprovalRequest, approvalSignContent,
 } from '../src/index.js'
 import type {
   Office, MultiClassThresholdPolicy, ApprovalPolicy,
@@ -316,7 +316,7 @@ describe('Threshold — verify before count (Day-145 Track A)', () => {
     assert.equal(result.valid, true, result.errors.join(' | '))
   })
 
-  // ── Call site 3: evaluateApprovalRequest threshold (signatures over requestId:subject)
+  // ── Call site 3: evaluateApprovalRequest threshold (signatures over approvalSignContent)
 
   it('approval threshold rejects an injected forged signature', () => {
     const board1 = generateKeyPair()
@@ -325,15 +325,17 @@ describe('Threshold — verify before count (Day-145 Track A)', () => {
 
     const policy: ApprovalPolicy = {
       policyId: 'pol_vbc',
+      revision: '1',
       type: 'threshold',
       threshold: makePolicy([board1.publicKey, board2.publicKey], 2),
       timeoutAction: 'deny',
       timeoutSeconds: 3600,
     }
+    const context = { policy, action: { subject: 'amend_777', subjectType: 'charter_amendment' as const, content: { amendment: 1 } } }
+    let req = createApprovalRequest(context, board1.publicKey)
+    req = addApprovalSignature(req, context, board1.privateKey, board1.publicKey, 'board')
 
-    let req = createApprovalRequest('pol_vbc', 'amend_777', 'charter_amendment', board1.publicKey, 3600)
-    req = addApprovalSignature(req, board1.privateKey, board1.publicKey, 'board')
-
+    const claimed = { publicKey: board2.publicKey, keyClass: 'board', signedAt: new Date().toISOString() }
     // Inject a second signature claiming eligible board2 but forged by the
     // attacker (bypassing addApprovalSignature, as a hostile caller would).
     req = {
@@ -341,15 +343,13 @@ describe('Threshold — verify before count (Day-145 Track A)', () => {
       signatures: [
         ...req.signatures,
         {
-          publicKey: board2.publicKey,
-          keyClass: 'board',
-          signedAt: new Date().toISOString(),
-          signature: sign(req.requestId + ':' + req.subject, attacker.privateKey),
+          ...claimed,
+          signature: sign(approvalSignContent(req, claimed), attacker.privateKey),
         },
       ],
     }
 
-    const result = evaluateApprovalRequest(req, policy)
+    const result = evaluateApprovalRequest(req, context)
     assert.equal(result.evaluation.met, false, 'forged approval signature must not be counted')
     assert.equal(result.request.status, 'pending')
   })
@@ -360,17 +360,18 @@ describe('Threshold — verify before count (Day-145 Track A)', () => {
 
     const policy: ApprovalPolicy = {
       policyId: 'pol_vbc2',
+      revision: '1',
       type: 'threshold',
       threshold: makePolicy([board1.publicKey, board2.publicKey], 2),
       timeoutAction: 'deny',
       timeoutSeconds: 3600,
     }
+    const context = { policy, action: { subject: 'amend_778', subjectType: 'charter_amendment' as const, content: { amendment: 1 } } }
+    let req = createApprovalRequest(context, board1.publicKey)
+    req = addApprovalSignature(req, context, board1.privateKey, board1.publicKey, 'board')
+    req = addApprovalSignature(req, context, board2.privateKey, board2.publicKey, 'board')
 
-    let req = createApprovalRequest('pol_vbc2', 'amend_778', 'charter_amendment', board1.publicKey, 3600)
-    req = addApprovalSignature(req, board1.privateKey, board1.publicKey, 'board')
-    req = addApprovalSignature(req, board2.privateKey, board2.publicKey, 'board')
-
-    const result = evaluateApprovalRequest(req, policy)
+    const result = evaluateApprovalRequest(req, context)
     assert.equal(result.evaluation.met, true, result.evaluation.errors.join(' | '))
     assert.equal(result.request.status, 'approved')
   })

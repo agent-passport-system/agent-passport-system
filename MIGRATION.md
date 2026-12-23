@@ -1,3 +1,77 @@
+# 10.0.0: approvals are signed and checked in full
+
+`evaluateApprovalRequest` could report an approval that nobody authorized had given. Every
+approval decision made with an earlier release should be reviewed, and every approval still
+open must be collected again. Signatures in the earlier format are never counted. There is
+no compatibility option.
+
+The three approval functions now take a context: the policy, and the complete action. Whoever
+creates, signs or evaluates an approval supplies both from a source they trust, not from the
+stored request.
+
+```ts
+const context: ApprovalContext = {
+  policy: {
+    policyId: 'escrow-release', revision: '7', type: 'sequential', sequentialOrder: ['ops', 'treasury'],
+    officeHolders: officeHoldersFromCharter(charter, { expectedContentHash: trustedCharterHash }),
+    timeoutAction: 'deny', timeoutSeconds: 3600,
+  },
+  action: { subject: 'escrow_1', subjectType: 'escrow_release', content: { amount: '100', currency: 'USD' } },
+}
+let request = createApprovalRequest(context, requesterPublicKey)
+request = addApprovalSignature(request, context, opsPrivateKey, opsPublicKey, 'board', 'ops')
+request = addApprovalSignature(request, context, treasuryPrivateKey, treasuryPublicKey, 'board', 'treasury')
+const { evaluation } = evaluateApprovalRequest(request, context)
+```
+
+| Before | Now |
+|---|---|
+| `createApprovalRequest(policyId, subject, subjectType, requestedBy, timeoutSeconds)` | `createApprovalRequest({ policy, action }, requestedBy)`. The policy sets the timeout |
+| `addApprovalSignature(request, privateKey, publicKey, keyClass, officeId?)` | `addApprovalSignature(request, { policy, action }, privateKey, publicKey, keyClass, officeId?)` |
+| `evaluateApprovalRequest(request, policy)` | `evaluateApprovalRequest(request, { policy, action })` |
+| `approvalSignContent(request)` | `approvalSignContent(request, signerFields)` |
+
+- `role_required` and `sequential` policies need `officeHolders`, and `unanimous` policies need
+  `eligibleKeys`. Without them nobody can sign and the request stays pending.
+- Every policy needs a `revision`. Use a new value each time the policy takes effect, also when
+  the same text or an earlier signer returns, and never reuse one. Read it from the store that
+  decides which policy is in force. The SDK cannot detect a revision that was not changed.
+- Any change to the policy, its revision, its signers or the action needs fresh signatures. That includes a
+  holder whose term ends while signatures are being collected.
+- `action.content` must be plain JSON data and must not be empty. Put the complete terms in it.
+- A request is open from `requestedAt` up to, and not including, `expiresAt`, both for signing and
+  for evaluating. A signature dated outside that window, or later than the evaluator's clock, is
+  not counted. Keep the clocks of requesters, signers and evaluators synchronized. The dates are
+  what the signers claimed, not independently verified time.
+- Collect `sequential` signatures one after another. Each signer signs a digest of the
+  signature before, so signatures collected in parallel are refused.
+- A stored `ApprovalRequest` has two new fields, `policyDigest` and `actionDigest`, and an
+  `ApprovalSignature` may have `previousSignature`. Keep them when storing a request.
+- `evaluateThreshold` counts one key once across all classes. A charter, amendment or approval that
+  reached its threshold by counting the same key in two classes no longer verifies and needs a
+  signature from another eligible key.
+- The class on a charter or amendment signature is still a claim that is not signed. Where the class
+  matters, list each key in one class only and do not let an eligible signer be the proposer.
+  Approval signatures do cover the class.
+- `evaluateThreshold` no longer reports a policy as met when it requires no signature. This
+  also applies to charters and amendments.
+
+## What the application still has to do
+
+An approval is evidence that the named keys approved the policy and the action content the
+application supplied. The SDK cannot show that the application supplied every relevant term, or
+that it carried out exactly that action. The application must:
+
+- evaluate again immediately before acting, against the policy, revision and signers in force then
+- keep rejections in a store it trusts, because the request's status is not signed
+- record each request ID and act on an approval at most once
+- make sure that different keys belong to different people where the policy depends on it
+- keep the requester's key out of the policy where nobody may approve their own request, because
+  the SDK counts the requester like any other eligible signer
+- carry out `timeoutAction`, `onTimeout` and `reevaluateOnRevocation` itself. The SDK does not read them
+- take an amendment's `effectiveAt` and `status` from a source it trusts, because amendment
+  signatures do not cover them
+
 # 9.0.0: budget reservations take a verified chain
 
 Authority budget reservation now enforces prior verification at runtime. Share one
