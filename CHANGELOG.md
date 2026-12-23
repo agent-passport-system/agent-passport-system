@@ -1,6 +1,6 @@
 # Changelog
 
-## 10.0.0 (not released)
+## 10.0.0 (2026-12-23)
 
 ### Security
 
