@@ -1,6 +1,6 @@
 # Changelog
 
-## 6.0.2 (not released)
+## 6.0.2 (2026-12-23)
 
 ### Security
 
