@@ -17,6 +17,9 @@ export interface Store {
    *    `from.established` is false.
    *  - `governancePolicyDigest` of the stored policy is still `only.policyDigest`.
    *  - The store's clock, read after the locks were taken, is before `only.validUntil`, unless that is null.
+   *  - What was stored is what was authorized: read the artifact back inside the transaction, and
+   *    `governanceArtifactDigest` of it is `to.state.digest`. If not, undo the write. The digest leaves out
+   *    the issuer's `signature`, so store that too.
    *  One conditional UPDATE is not enough when the policy is in another row: it can wait for a lock and
    *  then use a policy and a time it read before the wait. */
   replace(from: CurrentGovernance, to: CurrentGovernance, only: { policyDigest: string; validUntil: string | null }): Promise<boolean>
@@ -41,7 +44,8 @@ const compareRuleLines: GovernanceComparison = (current, proposed) => {
 }
 
 /** Authorize, then commit under the conditions the answer depends on. */
-export async function applyChange(store: Store, proposed: GovernanceArtifact, approvals: GovernanceTransitionApproval[]): Promise<void> {
+export async function applyChange(store: Store, artifact: GovernanceArtifact, approvals: GovernanceTransitionApproval[]): Promise<void> {
+  const proposed = structuredClone(artifact) // nobody else can change this copy between the answer and the write
   const { current, policy } = await store.read()
   const answer = authorizeGovernanceTransition({ current, proposed, approvals, policy, now: store.now(), classifyChange: compareRuleLines })
   if (answer.decision !== 'authorized') throw new Error(`${answer.decision}: ${answer.reasons.join(', ')}`)

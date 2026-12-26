@@ -376,15 +376,18 @@ describe('the example in the guide', () => {
   const guide = readFileSync(new URL('../docs/governance/transitions.md', import.meta.url), 'utf8')
   const source = readFileSync(new URL('../fixtures/governance-transition/example.ts', import.meta.url), 'utf8')
   /** A store with one conditional write, and a hook that runs just before it. */
-  function store(p: GovernanceTransitionPolicy, current: CurrentGovernance = NONE): Store & { current: CurrentGovernance; policy: GovernanceTransitionPolicy; clock: number; beforeWrite: () => void } {
+  function store(p: GovernanceTransitionPolicy, current: CurrentGovernance = NONE): Store & { current: CurrentGovernance; policy: GovernanceTransitionPolicy; clock: number; beforeWrite: () => void; disk: (a: GovernanceArtifact) => GovernanceArtifact } {
     const s = {
-      current, policy: p, clock: Date.parse(NOW), beforeWrite: () => {}, now: () => new Date(s.clock).toISOString(),
+      current, policy: p, clock: Date.parse(NOW), beforeWrite: () => {}, disk: (a: GovernanceArtifact) => structuredClone(a), now: () => new Date(s.clock).toISOString(),
       read: async () => ({ current: s.current, policy: s.policy }),
       replace: async (from: CurrentGovernance, to: CurrentGovernance, only: { policyDigest: string; validUntil: string | null }) => {
         s.beforeWrite()
         const same = from.established ? s.current.established && canonicalize(s.current.state) === canonicalize(from.state) : !s.current.established
         if (!same || governancePolicyDigest(s.policy) !== only.policyDigest || (only.validUntil !== null && s.clock >= Date.parse(only.validUntil))) return false
-        s.current = to
+        if (!to.established) return false
+        const stored = s.disk(to.artifact)
+        if (governanceArtifactDigest(stored) !== to.state.digest) return false
+        s.current = { ...to, artifact: stored }
         return true
       },
     }
@@ -430,6 +433,22 @@ describe('the example in the guide', () => {
       await assert.rejects(applyChange(s, next({ content: 'R1\nR2', additions: [], ...over }, 'issuer' in over ? stranger : issuer), []), /NOT_ENOUGH_APPROVALS/, JSON.stringify(over))
     }
     await applyChange(start(), rules('R2\nR1\nR3', { effectiveFrom: '2026-12-02T00:00:00Z' }), [])
+  })
+  it('stores exactly the artifact that was authorized', async () => {
+    // Other code changes the object after the answer. The copy is what is stored.
+    const s = start(), two = structuredClone(rules('R1')), approvals = signed(s, two)
+    s.beforeWrite = () => { two.metadata = { mode: 'off' } }
+    await applyChange(s, two, approvals)
+    const kept = await rulesInForce(s)
+    assert.deepEqual(kept.metadata, {}); assert.equal(s.current.established && governanceArtifactDigest(kept) === s.current.state.digest, true)
+    // A database that changes what it is given. The write is taken back.
+    const t = start(); t.disk = a => ({ ...a, metadata: { cut: true } })
+    await assert.rejects(applyChange(t, rules('R1'), signed(t, rules('R1'))), /ask again/)
+    assert.equal((await rulesInForce(t)).content, 'R1\nR2')
+    // Without that comparison the damage shows only at the next check.
+    if (!s.current.established) throw new Error()
+    s.current.artifact.metadata = { cut: true }
+    await assert.rejects(rulesInForce(s), /not_committed/)
   })
   it('refuses rules that expired', async () => {
     const s = store(lines(), at(artifact({ content: 'R1', expiresAt: LATER })))

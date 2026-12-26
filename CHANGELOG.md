@@ -11,7 +11,7 @@ Installing the release does not by itself give an application the new authorizat
 - `loadGovernanceArtifact` no longer takes the kind of change from the issuer. Before, a removal that the issuer left unlabeled, or called neutral, loaded with no approvals. The policy's new `classifyChange` compares the old and new rules. Without it, a change of the content, type, issuer, lifecycle, metadata or an unknown member is held to the removal threshold.
 - `loadGovernanceArtifact` no longer counts approvals. An approval in its format signs an artifact ID and a content hash and not the change, so genuine approvals could be used again for a different change. A change that needs approvals now returns `valid: false`.
 - `loadGovernanceArtifact` applies the documented defaults when a policy leaves out a guard against weakening, and asks for an approval when `requireApprovals` cannot be read. Before, the guard was off.
-- `loadGovernanceArtifact` treats a load as the first one only when the caller passes `null` for the artifact in force. Before, leaving the argument out removed the protection.
+- `loadGovernanceArtifact` treats a load as the first one only when the caller passes `null` for the artifact in force. Before, leaving the argument out removed the protection. This refuses a load only under a policy that guards removals, as the default does. Only `authorizeGovernanceTransition` requires an explicit first establishment under every policy.
 
 ### Added
 

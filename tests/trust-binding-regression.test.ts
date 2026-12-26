@@ -119,6 +119,12 @@ describe('governance kind of change', () => {
     assert.equal(load(next({}), { blockWeakeningWithoutApproval: false }).valid, true)
     assert.equal(load(next({}), { blockWeakeningWithoutApproval: false, classifyChange: () => { throw new Error() } }).valid, false)
   })
+  it('asks who was in force only when the policy guards removals', () => {
+    const env = A.createGovernanceEnvelope(v1), open = { ...A.DEFAULT_LOAD_POLICY, allowedIssuers: [issuer.publicKey], blockWeakeningWithoutApproval: false }
+    assert.equal(A.loadGovernanceArtifact(env, open).valid, true)
+    assert.equal(A.loadGovernanceArtifact(env, { ...open, blockWeakeningWithoutApproval: true, requireApprovalsForRemoval: 0, requireApprovalsForWeakening: 0 }).valid, true)
+    assert.equal(A.loadGovernanceArtifact(env, { ...open, blockWeakeningWithoutApproval: true }).valid, false)
+  })
   it('a policy that leaves out a guard gets the documented default', () => {
     for (const name of ['requireApprovalsForRemoval', 'requireApprovalsForWeakening', 'blockWeakeningWithoutApproval']) for (const value of [undefined, null, 'x', NaN]) {
       assert.equal(load(next({}), { [name]: value }).valid, false, `${name} ${value}`)

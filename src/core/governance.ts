@@ -281,7 +281,8 @@ const CHANGE_TYPES: readonly unknown[] = ['strengthening', 'neutral', 'weakening
  *  makes a change load here when the policy asks for approvals: use `authorizeGovernanceTransition`.
  *
  *  @param previousArtifact the artifact in force from your own records, or `null` when nothing is in
- *    force yet. Leaving it out is not a first load: the change is then held to the removal threshold.
+ *    force yet. Leaving it out is not a first load: the change is then held to the removal threshold, which
+ *    refuses it only if the policy guards removals. `authorizeGovernanceTransition` always asks.
  *    Rules that are already in force are not loaded again at a restart, see MIGRATION.md.
  *  @throws when the envelope holds no artifact. */
 export function loadGovernanceArtifact(

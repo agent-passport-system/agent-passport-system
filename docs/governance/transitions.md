@@ -15,9 +15,19 @@ These are four different states. Installing the package reaches only the first o
 | State | What you have |
 |---|---|
 | **1. The patched SDK is installed** | `loadGovernanceArtifact` stops accepting changes that need approvals, and stops taking a missing predecessor for a first load. Nothing new is authorized |
-| **2. You keep using `loadGovernanceArtifact`** | Changes that your own comparison finds harmless load. So does everything your policy does not guard, for example with `blockWeakeningWithoutApproval: false`. Its `valid` means that the artifact passed that policy. It is not an authorization of the change |
+| **2. You keep using `loadGovernanceArtifact`** | Changes that your own comparison finds harmless load. So does everything your policy does not guard, for example with `blockWeakeningWithoutApproval: false`. Its `valid` means that the artifact passed that policy. It is not an authorization of the change. What it asks of a first load also depends on the policy, see below |
 | **3. You call `authorizeGovernanceTransition`** | Each change is checked against the state you supply. If your application ignores the answer, or commits without a compare and set, a change can still be lost, applied twice or applied without approval |
 | **4. Your application enforces the answer** | It meets every duty listed below. The SDK cannot check that it does |
+
+### A first load in the two functions
+
+| | `authorizeGovernanceTransition` | `loadGovernanceArtifact` |
+|---|---|---|
+| You do not say whether rules are in force | Always `indeterminate` | The change counts as a removal. It is refused only if the policy guards removals, which the default policy does |
+| You say that nothing is in force | The policy has to pin the exact artifact or ask for at least one approval | It loads with no approval, unless `requireApprovals`, a `breaking` flag or the issuer's own label asks for one |
+| The policy guards nothing | Not possible. Such a policy is not used | It loads, with or without that statement |
+
+So only the first function requires an explicit first establishment. The old one keeps a conditional check for applications that have not moved yet, and it does not give every policy the same protection.
 
 ## Example
 
@@ -40,6 +50,9 @@ export interface Store {
    *    `from.established` is false.
    *  - `governancePolicyDigest` of the stored policy is still `only.policyDigest`.
    *  - The store's clock, read after the locks were taken, is before `only.validUntil`, unless that is null.
+   *  - What was stored is what was authorized: read the artifact back inside the transaction, and
+   *    `governanceArtifactDigest` of it is `to.state.digest`. If not, undo the write. The digest leaves out
+   *    the issuer's `signature`, so store that too.
    *  One conditional UPDATE is not enough when the policy is in another row: it can wait for a lock and
    *  then use a policy and a time it read before the wait. */
   replace(from: CurrentGovernance, to: CurrentGovernance, only: { policyDigest: string; validUntil: string | null }): Promise<boolean>
@@ -64,7 +77,8 @@ const compareRuleLines: GovernanceComparison = (current, proposed) => {
 }
 
 /** Authorize, then commit under the conditions the answer depends on. */
-export async function applyChange(store: Store, proposed: GovernanceArtifact, approvals: GovernanceTransitionApproval[]): Promise<void> {
+export async function applyChange(store: Store, artifact: GovernanceArtifact, approvals: GovernanceTransitionApproval[]): Promise<void> {
+  const proposed = structuredClone(artifact) // nobody else can change this copy between the answer and the write
   const { current, policy } = await store.read()
   const answer = authorizeGovernanceTransition({ current, proposed, approvals, policy, now: store.now(), classifyChange: compareRuleLines })
   if (answer.decision !== 'authorized') throw new Error(`${answer.decision}: ${answer.reasons.join(', ')}`)
@@ -135,12 +149,13 @@ Principals are the names your policy gives to keys. One person behind two names 
 
 1. Store the current state where the issuer cannot write. If the store is empty when it should not be, or cannot be read, stop. Answering `{ established: false }` then would reopen the first establishment.
 2. Commit with a compare and set on the old sequence and digest. For a first establishment there is nothing to compare, so write only if nothing is stored. Two changes can both be authorized from one state, and the same approvals give the same answer until a commit. Only this step stops the second one. The store has to do it as one atomic step, must not lose a confirmed write, and every writer has to use it.
-3. Make the write depend on everything the answer depended on: the state, the policy, and the store's clock being before `validUntil`. Lock the state and the policy first, then check all three, then write, in one transaction, as the example asks. If one of them moved on, ask again. Reading the policy without a lock is not enough, and neither is one conditional UPDATE when the policy is in another row. Tested on PostgreSQL 16 with its default isolation: an UPDATE that waited for a lock wrote after the policy was replaced and after the time was over, and with both rows locked first it did not. The time is judged just before the write, so a slow commit can end after `validUntil`. Leave a margin if that matters.
-4. Give the policy a new `revision` every time it takes effect. That also withdraws approvals that are still open.
-5. Take the time from a clock you trust.
-6. Show approvers the real difference between the two artifacts.
-7. Change the version in `comparison` whenever its code changes. The policy digest covers that name and not the code. Two equal policy digests show that the same policy was declared, not that two systems behaved the same.
-8. **Keep checking while a process runs.** `checkGovernanceInForce` answers for the moment you call it. Someone can commit new rules a second later, or the rules can expire, and a process that checked only at its start will keep following the old ones. Read the stored state again before each decision that depends on it, or at an interval you can justify, and decide what happens when the store cannot be reached. This is not continuous enforcement, and the SDK does not provide that.
+3. Make the write depend on everything the answer depended on: the state, the policy, and the store's clock being before `validUntil`. Lock the state and the policy first, then check all three, then write, in one transaction, as the example asks. If one of them moved on, ask again. Reading the policy without a lock is not enough, and neither is one conditional UPDATE when the policy is in another row. Tested on PostgreSQL 16 with its default isolation: an UPDATE that waited for a lock wrote after the policy was replaced and after the time was over, and with both rows locked first it did not. Those runs show how that one setup behaves and are not a guarantee for yours. The time is judged just before the write, so **a transaction can still finish after `validUntil`**. Nothing in the SDK or in this example prevents that. Leave a margin if it matters.
+4. Store exactly the artifact that was authorized. A database can change what you give it, for example by cutting long text or rounding numbers, and the object can be changed by other code before it is written. Authorize and store one private copy, read it back before the transaction ends, and compare its `governanceArtifactDigest` with `proposedState.digest`. `checkGovernanceInForce` answers `not_committed` when they differ, but by then the old rules are gone.
+5. Give the policy a new `revision` every time it takes effect. That also withdraws approvals that are still open.
+6. Take the time from a clock you trust.
+7. Show approvers the real difference between the two artifacts.
+8. Change the version in `comparison` whenever its code changes. The policy digest covers that name and not the code. Two equal policy digests show that the same policy was declared, not that two systems behaved the same.
+9. **Keep checking while a process runs.** `checkGovernanceInForce` answers for the moment you call it. Someone can commit new rules a second later, or the rules can expire, and a process that checked only at its start will keep following the old ones. Read the stored state again before each decision that depends on it, or at an interval you can justify, and decide what happens when the store cannot be reached. This is not continuous enforcement, and the SDK does not provide that.
 
 ## Moving an existing system
 

@@ -17,7 +17,7 @@ Two problems in governance changes are fixed. Both exist in every release from 1
 | If you call `loadGovernanceArtifact` | Now |
 |---|---|
 | for a change that needs approvals | `valid` is false. Collect new approvals and use `authorizeGovernanceTransition` |
-| for a first load | Pass `null` as the third argument. Leaving it out no longer means that nothing is in force |
+| for a first load | Pass `null` as the third argument. Leaving it out no longer means that nothing is in force, and a policy that guards removals then refuses the load. The default policy does. A policy without that guard still loads it |
 | at a restart, for rules already in force | Do not load them again, because that is not a change. Keep them where the issuer cannot write, and check them with `adoptGovernanceState` once and `checkGovernanceInForce` at each start. `verifyGovernanceArtifact` checks them without a stored state. With `null`, an artifact that names a predecessor needs the approvals of a removal, so it is refused |
 | for a harmless change | Add `classifyChange` to the policy, with your own comparison of the old and new rules |
 | for the same rules with a new version | Nothing, if the type, issuer, lifecycle, metadata and unknown members are also the same. The dates and the issuer's flags are not compared. A `breaking` flag or a weakening label still asks for approvals |
@@ -31,7 +31,7 @@ A policy that leaves out `requireApprovalsForRemoval`, `requireApprovalsForWeake
 
 1. Review the rules you run today by hand, and above all every change that loaded without a label or on old approvals. This release does not confirm them.
 2. Record them once with `adoptGovernanceState`. It refuses rules whose issuer signature does not verify or whose dates have no time and offset. Have those signed again first. This is a starting point and not an authorization of those rules, and the mark stays on every later state.
-3. Store the state where the issuer cannot write, and give it a compare and set.
+3. Store the state where the issuer cannot write, and give it a compare and set. Store exactly the artifact that was authorized, and compare its digest with the state before the transaction ends.
 4. Write the new policy: a name for the system, a revision, issuers and approvers with their principals, and the longest approval window.
 5. Ask the approvers to sign again with `approveGovernanceTransition`. Old approvals cannot be converted.
 6. Before each decision that depends on the rules, or at an interval you can justify, read the state again and call `checkGovernanceInForce`. A check at the start of a process does not cover what is committed later.
