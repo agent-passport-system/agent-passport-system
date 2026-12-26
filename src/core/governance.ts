@@ -220,6 +220,29 @@ export function createGovernanceEnvelope(
 // LOAD WITH POLICY ENFORCEMENT
 // ══════════════════════════════════════
 
+/** Approvals that count toward a threshold: the signature verifies, the key is
+ *  bound by the policy to a principal, and that principal is counted once. */
+function countableApprovals(
+  approvals: GovernanceApproval[],
+  artifact: GovernanceArtifact,
+  approverPrincipals: Record<string, string> | undefined,
+): GovernanceApproval[] {
+  if (approverPrincipals === undefined || approverPrincipals === null) return []
+  const seen = new Set<string>()
+  const keys = new Set<string>()
+  return approvals.filter(a => {
+    if (typeof a?.approver !== 'string' || !Object.hasOwn(approverPrincipals, a.approver)) return false
+    const principal = approverPrincipals[a.approver]
+    if (typeof principal !== 'string' || principal === '' || seen.has(principal)) return false
+    // One key verifies in either letter case and still counts once.
+    if (keys.has(a.approver.toLowerCase())) return false
+    if (!verifyApproval(a, artifact)) return false
+    seen.add(principal)
+    keys.add(a.approver.toLowerCase())
+    return true
+  })
+}
+
 export function loadGovernanceArtifact(
   envelope: GovernanceEnvelope,
   policy: GovernanceLoadPolicy,
@@ -277,7 +300,7 @@ export function loadGovernanceArtifact(
   // 5. Policy: approvals
   let approvalsValid = true
   if (policy.requireApprovals > 0) {
-    const validApprovals = approvals.filter(a => verifyApproval(a, artifact))
+    const validApprovals = countableApprovals(approvals, artifact, policy.approverPrincipals)
     if (validApprovals.length < policy.requireApprovals) {
       approvalsValid = false
       errors.push(
@@ -288,7 +311,7 @@ export function loadGovernanceArtifact(
 
   // 6. Policy: breaking changes need approval
   if (artifact.breaking && !policy.allowBreakingWithoutApproval) {
-    const validApprovals = approvals.filter(a => verifyApproval(a, artifact))
+    const validApprovals = countableApprovals(approvals, artifact, policy.approverPrincipals)
     if (validApprovals.length === 0) {
       errors.push('Breaking change requires at least one approval')
     }
@@ -300,7 +323,7 @@ export function loadGovernanceArtifact(
   const hasRemovals = artifact.removals.length > 0
 
   if (isWeakening && policy.blockWeakeningWithoutApproval) {
-    const validApprovals = approvals.filter(a => verifyApproval(a, artifact))
+    const validApprovals = countableApprovals(approvals, artifact, policy.approverPrincipals)
     const required = hasRemovals
       ? policy.requireApprovalsForRemoval
       : policy.requireApprovalsForWeakening
@@ -313,11 +336,22 @@ export function loadGovernanceArtifact(
     }
   }
 
+  const approvalsNeeded = policy.requireApprovals > 0
+    || (artifact.breaking && !policy.allowBreakingWithoutApproval)
+    || (isWeakening && policy.blockWeakeningWithoutApproval
+      && (hasRemovals ? policy.requireApprovalsForRemoval : policy.requireApprovalsForWeakening) > 0)
+  const approverAuthority = !approvalsNeeded ? 'not_required' as const
+    : Object.keys(policy.approverPrincipals ?? {}).length > 0 ? 'established' as const : 'not_established' as const
+  if (approverAuthority === 'not_established') {
+    errors.push('Approver authority not established: the policy names no approverPrincipals')
+  }
+
   return {
     valid: errors.length === 0,
     errors,
     warnings,
     contentIntegrity: baseVerification.contentIntegrity,
+    approverAuthority,
     signatureValid: baseVerification.signatureValid,
     chainValid: baseVerification.chainValid,
     notExpired: baseVerification.notExpired,

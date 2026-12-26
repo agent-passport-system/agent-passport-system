@@ -195,7 +195,7 @@ describe('Cross-Chain Data Flow Authorization', () => {
         inputTaint,
         actionPrincipalId: 'bob',
         actionScope: 'email:send',
-        permits: [permit]
+        permits: [permit], resolvePrincipalKey: (id: string) => ({ alice: alice.publicKey, bob: bob.publicKey } as Record<string, string>)[id]
       })
 
       assert.equal(result.verdict, 'permitted')
@@ -479,7 +479,7 @@ describe('Cross-Chain Data Flow Authorization', () => {
         inputTaint: frame.frameTaint,
         actionPrincipalId: 'bob',
         actionScope: 'email:send',
-        permits: [permit],
+        permits: [permit], resolvePrincipalKey: (id: string) => ({ alice: alice.publicKey, bob: bob.publicKey } as Record<string, string>)[id],
         frame
       })
 
