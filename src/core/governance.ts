@@ -220,6 +220,50 @@ export function createGovernanceEnvelope(
 // LOAD WITH POLICY ENFORCEMENT
 // ══════════════════════════════════════
 
+/** The kind of change, as far as the relying party can tell.
+ *
+ *  `changeType` and `removals` are written and signed by the issuer, so they are
+ *  its claim about the change. A claim can raise what the policy requires and
+ *  never lower it. What lowers it is the relying party's own comparison of the
+ *  artifact in force with the new one, `policy.classifyChange`. The content is
+ *  opaque to this function, so without that comparison any difference is held to
+ *  the removal threshold. */
+function resolveChange(
+  artifact: GovernanceArtifact,
+  previous: GovernanceArtifact | null | undefined,
+  policy: GovernanceLoadPolicy,
+): { weakening: boolean; removal: boolean; classification: NonNullable<GovernanceVerification['changeClassification']>; error?: string } {
+  const read = (type: unknown, removals: unknown) => {
+    const removal = !Array.isArray(removals) || removals.length > 0
+    return { removal, weakening: removal || !(type === 'strengthening' || type === 'neutral' || type === 'initial') }
+  }
+  const declared = read(artifact.changeType, artifact.removals)
+  const unknown = { weakening: true, removal: true, classification: 'not_established' as const }
+
+  if (!previous) {
+    // An artifact that says it follows another one cannot be judged without it.
+    if (artifact.previousArtifactId || artifact.previousVersion) return unknown
+    return { ...declared, classification: 'initial' }
+  }
+  const lifecycle = (a: GovernanceArtifact) => canonicalize(a.credentialLifecycle ?? null)
+  if (artifact.content === previous.content && artifact.artifactType === previous.artifactType
+    && lifecycle(artifact) === lifecycle(previous)) {
+    return { ...declared, classification: 'unchanged' }
+  }
+  if (!policy.classifyChange) return unknown
+  try {
+    const own = policy.classifyChange(previous, artifact)
+    if (!own || !CHANGE_TYPES.includes(own.changeType) || !Array.isArray(own.removals)) {
+      return { ...unknown, error: 'classifyChange returned no usable classification' }
+    }
+    const found = read(own.changeType, own.removals)
+    return { weakening: found.weakening || declared.weakening, removal: found.removal || declared.removal, classification: 'established' }
+  } catch {
+    return { ...unknown, error: 'classifyChange failed' }
+  }
+}
+const CHANGE_TYPES: readonly unknown[] = ['strengthening', 'neutral', 'weakening', 'mixed', 'initial']
+
 /** Approvals that count toward a threshold: the signature verifies, the key is
  *  bound by the policy to a principal, and that principal is counted once. */
 function countableApprovals(
@@ -319,27 +363,28 @@ export function loadGovernanceArtifact(
 
   // 7. Policy: weakening changes need higher approval threshold (Gap 8B)
   let weakeningApproved = true
-  const isWeakening = artifact.changeType === 'weakening' || artifact.changeType === 'mixed'
-  const hasRemovals = artifact.removals.length > 0
+  const change = resolveChange(artifact, previousArtifact, policy)
+  const notEstablished = change.classification === 'not_established'
+  if (change.error) errors.push(change.error)
+  const changeApprovals = !(change.weakening && policy.blockWeakeningWithoutApproval) ? 0
+    : notEstablished ? Math.max(policy.requireApprovalsForRemoval, policy.requireApprovalsForWeakening)
+    : change.removal ? policy.requireApprovalsForRemoval : policy.requireApprovalsForWeakening
 
-  if (isWeakening && policy.blockWeakeningWithoutApproval) {
+  if (changeApprovals > 0) {
     const validApprovals = countableApprovals(approvals, artifact, policy.approverPrincipals)
-    const required = hasRemovals
-      ? policy.requireApprovalsForRemoval
-      : policy.requireApprovalsForWeakening
-    if (validApprovals.length < required) {
+    if (validApprovals.length < changeApprovals) {
       weakeningApproved = false
-      const reason = hasRemovals ? 'Removal' : 'Weakening'
+      const reason = change.removal ? 'Removal' : 'Weakening'
       errors.push(
-        `${reason} requires ${required} approvals, found ${validApprovals.length} valid`
+        `${reason} requires ${changeApprovals} approvals, found ${validApprovals.length} valid`
+          + (notEstablished ? ' (the kind of change is not established, so it is held to the removal threshold)' : '')
       )
     }
   }
 
   const approvalsNeeded = policy.requireApprovals > 0
     || (artifact.breaking && !policy.allowBreakingWithoutApproval)
-    || (isWeakening && policy.blockWeakeningWithoutApproval
-      && (hasRemovals ? policy.requireApprovalsForRemoval : policy.requireApprovalsForWeakening) > 0)
+    || changeApprovals > 0
   const approverAuthority = !approvalsNeeded ? 'not_required' as const
     : Object.keys(policy.approverPrincipals ?? {}).length > 0 ? 'established' as const : 'not_established' as const
   if (approverAuthority === 'not_established') {
@@ -352,6 +397,7 @@ export function loadGovernanceArtifact(
     warnings,
     contentIntegrity: baseVerification.contentIntegrity,
     approverAuthority,
+    changeClassification: change.classification,
     signatureValid: baseVerification.signatureValid,
     chainValid: baseVerification.chainValid,
     notExpired: baseVerification.notExpired,

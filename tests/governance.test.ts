@@ -367,7 +367,7 @@ describe('Governance Artifact Provenance', () => {
       // DEFAULT_LOAD_POLICY: requireApprovalsForWeakening = 1 (less than removal = 2)
       const a1 = approveArtifact(v2, approver1.privateKey, approver1.publicKey)
       const envelope = createGovernanceEnvelope(v2, [a1])
-      const result = loadGovernanceArtifact(envelope, { ...DEFAULT_LOAD_POLICY, approverPrincipals: { [approver1.publicKey]: 'approver-1', [approver2.publicKey]: 'approver-2' } }, v1)
+      const result = loadGovernanceArtifact(envelope, { ...DEFAULT_LOAD_POLICY, classifyChange: () => ({ changeType: 'weakening', removals: [] }), approverPrincipals: { [approver1.publicKey]: 'approver-1', [approver2.publicKey]: 'approver-2' } }, v1)
       assert.equal(result.valid, true)
       assert.equal(result.weakeningApproved, true)
     })
@@ -383,7 +383,9 @@ describe('Governance Artifact Provenance', () => {
         changeType: 'strengthening', additions: ['F-003'],
       })
       const envelope = createGovernanceEnvelope(v2)
-      const result = loadGovernanceArtifact(envelope, DEFAULT_LOAD_POLICY, v1)
+      const ids = (a: { content: string }) => a.content.match(/F-\d+[^\n]*/g) ?? []
+      const result = loadGovernanceArtifact(envelope, { ...DEFAULT_LOAD_POLICY,
+        classifyChange: (p, n) => classifyGovernanceChange(ids(p), ids(n)) }, v1)
       assert.equal(result.valid, true)
       assert.equal(result.weakeningApproved, true)
     })
