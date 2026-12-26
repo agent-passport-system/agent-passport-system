@@ -247,6 +247,7 @@ describe('first establishment and adoption', () => {
     const adopt = (a: unknown) => () => adoptGovernanceState({ governanceDomain: 'example/prod', artifact: a as GovernanceArtifact, recordedAt: NOW })
     assert.equal(adopt(first)().origin, 'adopted')
     assert.throws(adopt({ ...first, signature: '00' }), /signature/)
+    assert.throws(() => adoptGovernanceState({ governanceDomain: 'a\uD800', artifact: first, recordedAt: NOW }), /domain/)
     assert.throws(adopt({ ...first, metadata: { mode: 'off' } }), /signature/)
     assert.throws(adopt(artifact({ effectiveFrom: '2026-01-01' })), /not a usable/)
   })
@@ -379,10 +380,10 @@ describe('the example in the guide', () => {
     const s = {
       current, policy: p, clock: Date.parse(NOW), beforeWrite: () => {}, now: () => new Date(s.clock).toISOString(),
       read: async () => ({ current: s.current, policy: s.policy }),
-      replace: async (from: CurrentGovernance, to: CurrentGovernance, while_: { policyRevision: string; validUntil: string | null }) => {
+      replace: async (from: CurrentGovernance, to: CurrentGovernance, only: { policyDigest: string; validUntil: string | null }) => {
         s.beforeWrite()
-        const same = from.established ? s.current.established && s.current.state.sequence === from.state.sequence && s.current.state.digest === from.state.digest : !s.current.established
-        if (!same || s.policy.revision !== while_.policyRevision || (while_.validUntil !== null && s.clock >= Date.parse(while_.validUntil))) return false
+        const same = from.established ? s.current.established && canonicalize(s.current.state) === canonicalize(from.state) : !s.current.established
+        if (!same || governancePolicyDigest(s.policy) !== only.policyDigest || (only.validUntil !== null && s.clock >= Date.parse(only.validUntil))) return false
         s.current = to
         return true
       },
@@ -419,7 +420,7 @@ describe('the example in the guide', () => {
     const s = start(), two = rules('R1'), approvals = signed(s, two), other = at(artifact({ content: 'other' }), { sequence: 2, origin: 'transition' })
     s.beforeWrite = () => { s.current = other }
     await assert.rejects(applyChange(s, two, approvals), /ask again/)
-    const t = start(); t.beforeWrite = () => { t.policy = lines({ revision: 'r2', approvers: {} }) }
+    const t = start(); t.beforeWrite = () => { t.policy = lines({ approvers: { [alice.publicKey]: 'alice' } }) } // and somebody forgot the new revision
     await assert.rejects(applyChange(t, two, approvals), /ask again/)
     await assert.rejects(applyChange(t, two, approvals), /NOT_ENOUGH_APPROVALS/)
   })

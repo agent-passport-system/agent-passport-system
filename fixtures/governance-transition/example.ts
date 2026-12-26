@@ -10,12 +10,16 @@ import {
 /** Your database. */
 export interface Store {
   read(): Promise<{ current: CurrentGovernance; policy: GovernanceTransitionPolicy }>
-  /** One atomic step, for example a single conditional UPDATE. It writes `to` and returns true only if, at
-   *  the moment of the write, all of this holds. Otherwise it writes nothing and returns false.
-   *  - The stored sequence and digest are those of `from`, or nothing is stored when `from.established` is false.
-   *  - The policy in force still has the revision `only.policyRevision`.
-   *  - The store's own clock is before `only.validUntil`, unless that is null. */
-  replace(from: CurrentGovernance, to: CurrentGovernance, only: { policyRevision: string; validUntil: string | null }): Promise<boolean>
+  /** One transaction. First lock the state and the policy, so that nobody can change either until the
+   *  transaction ends. Then check all of this, and write `to` and return true only if it holds. Otherwise
+   *  write nothing and return false.
+   *  - The stored state is still `from.state`, every member of it, or nothing is stored when
+   *    `from.established` is false.
+   *  - `governancePolicyDigest` of the stored policy is still `only.policyDigest`.
+   *  - The store's clock, read after the locks were taken, is before `only.validUntil`, unless that is null.
+   *  One conditional UPDATE is not enough when the policy is in another row: it can wait for a lock and
+   *  then use a policy and a time it read before the wait. */
+  replace(from: CurrentGovernance, to: CurrentGovernance, only: { policyDigest: string; validUntil: string | null }): Promise<boolean>
   /** A clock you trust, as RFC 3339. */
   now(): string
 }
@@ -42,7 +46,7 @@ export async function applyChange(store: Store, proposed: GovernanceArtifact, ap
   const answer = authorizeGovernanceTransition({ current, proposed, approvals, policy, now: store.now(), classifyChange: compareRuleLines })
   if (answer.decision !== 'authorized') throw new Error(`${answer.decision}: ${answer.reasons.join(', ')}`)
   const next: CurrentGovernance = { established: true, state: answer.proposedState, artifact: proposed }
-  const committed = await store.replace(current, next, { policyRevision: policy.revision, validUntil: answer.validUntil })
+  const committed = await store.replace(current, next, { policyDigest: answer.policy.digest, validUntil: answer.validUntil })
   if (!committed) throw new Error('the state, the policy or the time moved on, ask again')
 }
 

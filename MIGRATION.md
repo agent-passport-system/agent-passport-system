@@ -18,7 +18,7 @@ Two problems in governance changes are fixed. Both exist in every release from 1
 |---|---|
 | for a change that needs approvals | `valid` is false. Collect new approvals and use `authorizeGovernanceTransition` |
 | for a first load | Pass `null` as the third argument. Leaving it out no longer means that nothing is in force |
-| at a restart, for rules already in force | Do not load them again, because that is not a change. Keep them where the issuer cannot write, and check them with `adoptGovernanceState` once and `checkGovernanceInForce` at each start. `verifyGovernanceArtifact` checks them without a stored state. An artifact that names a predecessor is refused with `null` |
+| at a restart, for rules already in force | Do not load them again, because that is not a change. Keep them where the issuer cannot write, and check them with `adoptGovernanceState` once and `checkGovernanceInForce` at each start. `verifyGovernanceArtifact` checks them without a stored state. With `null`, an artifact that names a predecessor needs the approvals of a removal, so it is refused |
 | for a harmless change | Add `classifyChange` to the policy, with your own comparison of the old and new rules |
 | for the same rules with a new version | Nothing, if the type, issuer, lifecycle, metadata and unknown members are also the same. The dates and the issuer's flags are not compared. A `breaking` flag or a weakening label still asks for approvals |
 | with `blockWeakeningWithoutApproval: false` | Nothing, unless `requireApprovals` or a `breaking` artifact asks for approvals. Changes are not guarded otherwise |

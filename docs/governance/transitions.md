@@ -33,12 +33,16 @@ import {
 /** Your database. */
 export interface Store {
   read(): Promise<{ current: CurrentGovernance; policy: GovernanceTransitionPolicy }>
-  /** One atomic step, for example a single conditional UPDATE. It writes `to` and returns true only if, at
-   *  the moment of the write, all of this holds. Otherwise it writes nothing and returns false.
-   *  - The stored sequence and digest are those of `from`, or nothing is stored when `from.established` is false.
-   *  - The policy in force still has the revision `only.policyRevision`.
-   *  - The store's own clock is before `only.validUntil`, unless that is null. */
-  replace(from: CurrentGovernance, to: CurrentGovernance, only: { policyRevision: string; validUntil: string | null }): Promise<boolean>
+  /** One transaction. First lock the state and the policy, so that nobody can change either until the
+   *  transaction ends. Then check all of this, and write `to` and return true only if it holds. Otherwise
+   *  write nothing and return false.
+   *  - The stored state is still `from.state`, every member of it, or nothing is stored when
+   *    `from.established` is false.
+   *  - `governancePolicyDigest` of the stored policy is still `only.policyDigest`.
+   *  - The store's clock, read after the locks were taken, is before `only.validUntil`, unless that is null.
+   *  One conditional UPDATE is not enough when the policy is in another row: it can wait for a lock and
+   *  then use a policy and a time it read before the wait. */
+  replace(from: CurrentGovernance, to: CurrentGovernance, only: { policyDigest: string; validUntil: string | null }): Promise<boolean>
   /** A clock you trust, as RFC 3339. */
   now(): string
 }
@@ -65,7 +69,7 @@ export async function applyChange(store: Store, proposed: GovernanceArtifact, ap
   const answer = authorizeGovernanceTransition({ current, proposed, approvals, policy, now: store.now(), classifyChange: compareRuleLines })
   if (answer.decision !== 'authorized') throw new Error(`${answer.decision}: ${answer.reasons.join(', ')}`)
   const next: CurrentGovernance = { established: true, state: answer.proposedState, artifact: proposed }
-  const committed = await store.replace(current, next, { policyRevision: policy.revision, validUntil: answer.validUntil })
+  const committed = await store.replace(current, next, { policyDigest: answer.policy.digest, validUntil: answer.validUntil })
   if (!committed) throw new Error('the state, the policy or the time moved on, ask again')
 }
 
@@ -131,7 +135,7 @@ Principals are the names your policy gives to keys. One person behind two names 
 
 1. Store the current state where the issuer cannot write. If the store is empty when it should not be, or cannot be read, stop. Answering `{ established: false }` then would reopen the first establishment.
 2. Commit with a compare and set on the old sequence and digest. For a first establishment there is nothing to compare, so write only if nothing is stored. Two changes can both be authorized from one state, and the same approvals give the same answer until a commit. Only this step stops the second one. The store has to do it as one atomic step, must not lose a confirmed write, and every writer has to use it.
-3. Make the write depend on everything the answer depended on: the sequence and digest, the policy revision, and the store's clock being before `validUntil`, all in that one step, as the example does. If one of them moved on, ask again. A transaction that only reads the policy first is not enough at common isolation levels, because the policy can be replaced before the commit. These conditions are judged when the write is made. A store that applies a write much later than it judged it needs its own check of the time.
+3. Make the write depend on everything the answer depended on: the state, the policy, and the store's clock being before `validUntil`. Lock the state and the policy first, then check all three, then write, in one transaction, as the example asks. If one of them moved on, ask again. Reading the policy without a lock is not enough, and neither is one conditional UPDATE when the policy is in another row. Tested on PostgreSQL 16 with its default isolation: an UPDATE that waited for a lock wrote after the policy was replaced and after the time was over, and with both rows locked first it did not. The time is judged just before the write, so a slow commit can end after `validUntil`. Leave a margin if that matters.
 4. Give the policy a new `revision` every time it takes effect. That also withdraws approvals that are still open.
 5. Take the time from a clock you trust.
 6. Show approvers the real difference between the two artifacts.

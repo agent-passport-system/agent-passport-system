@@ -210,7 +210,7 @@ function readCurrent(input: CurrentGovernance | undefined | null, governanceDoma
  *  past. The mark stays on every later state. Review the rules by hand before you record them. */
 export function adoptGovernanceState(input: { governanceDomain: string; artifact: GovernanceArtifact; recordedAt: string }): GovernanceState {
   const { governanceDomain, recordedAt } = input
-  if (!isText(governanceDomain)) throw new TypeError('a governance domain is required')
+  if (!isText(governanceDomain) || !wellFormed(governanceDomain)) throw new TypeError('a governance domain is required')
   if (!parseRfc3339(recordedAt).ok) throw new TypeError('recordedAt is not a readable time')
   const artifact = snapshot(input.artifact)
   const digestOf = governanceArtifactDigest(artifact)

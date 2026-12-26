@@ -125,6 +125,10 @@ describe('governance kind of change', () => {
       assert.equal(load(next({}), { [name]: value, classifyChange: () => ({ changeType: 'weakening', removals: [] }) }).valid, false, `${name} ${value}`)
     }
   })
+  it('a requireApprovals that cannot be read asks for approvals', () => {
+    for (const requireApprovals of ['x', NaN, -1, 0.5, {}]) assert.equal(load(v1, { requireApprovals }, [], null).valid, false, String(requireApprovals))
+    for (const requireApprovals of [undefined, null, 0]) assert.equal(load(v1, { requireApprovals }, [], null).valid, true)
+  })
   it('a comparison that answers initial is not usable', () =>
     assert.equal(load(next({}), { classifyChange: () => ({ changeType: 'initial', removals: [] }) }).valid, false))
   it('a removal never needs less than a weakening', () => {

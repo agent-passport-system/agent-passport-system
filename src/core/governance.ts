@@ -351,9 +351,11 @@ export function loadGovernanceArtifact(
     : change.removal ? Math.max(forRemoval, forWeakening) : forWeakening
   const breaking = artifact.breaking && !policy.allowBreakingWithoutApproval
 
-  const approvalsValid = !(policy.requireApprovals > 0)
+  // Leaving this one out means none, its default. A value that cannot be read asks for one.
+  const forAny = policy.requireApprovals === undefined || policy.requireApprovals === null ? 0 : count(policy.requireApprovals, 1)
+  const approvalsValid = forAny === 0
   const weakeningApproved = !(changeApprovals > 0)
-  if (!approvalsValid) errors.push(`Requires ${policy.requireApprovals} approvals`)
+  if (!approvalsValid) errors.push(`Requires ${forAny} approvals`)
   if (breaking) errors.push('Breaking change requires at least one approval')
   if (!weakeningApproved) {
     errors.push(`${change.removal ? 'Removal' : 'Weakening'} requires ${changeApprovals} approvals`

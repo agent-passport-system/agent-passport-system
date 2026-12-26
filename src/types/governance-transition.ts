@@ -110,7 +110,7 @@ export type GovernanceApprovalRejection =
  *  `refused`: it does not satisfy the policy. `indeterminate`: the relying party left something out, or
  *  supplied something unreadable. */
 export type GovernanceTransitionResult = GovernanceTransitionReport & (
-  | { decision: 'authorized'; proposedState: GovernanceState }
+  | { decision: 'authorized'; proposedState: GovernanceState; policy: { revision: string; digest: string } }
   | { decision: 'refused' | 'indeterminate'; proposedState: null })
 
 export interface GovernanceTransitionReport {
