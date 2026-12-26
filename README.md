@@ -38,7 +38,7 @@ flowchart LR
 npm install agent-passport-system
 ```
 
-**Upgrading to 6.0.3?** Some authority checks now refuse until your application names the parties it trusts. Read the [migration instructions for 6.0.3](https://github.com/agent-passport-system/agent-passport-system/blob/v6.0.3/MIGRATION.md) first. `MIGRATION.md` and `CHANGELOG.md` are also in the package.
+**Upgrading to 6.0.4?** This security release stops accepting some governance changes and approvals on purpose, and installing it is only the first step. Read the [migration instructions for 6.0.4](https://github.com/agent-passport-system/agent-passport-system/blob/v6.0.4/MIGRATION.md) first, also if you come from a version before 6.0.3. `MIGRATION.md` and `CHANGELOG.md` are also in the package.
 
 Also implemented in [Python](https://pypi.org/project/agent-passport-system/), [Go](https://pkg.go.dev/github.com/aeoess/agent-passport-go) and [Rust](https://crates.io/crates/agent-passport-system), each checked against this TypeScript reference through the conformance suite.
 

@@ -7,6 +7,7 @@
 
 import { v4 as uuidv4 } from 'uuid'
 import { sign, verify } from '../crypto/keys.js'
+import { canonicalizeJCS } from './canonical-jcs.js'
 import { canonicalize, canonicalizeForWrite } from './canonical.js'
 import { parseRfc3339 } from './rfc3339.js'
 import { createHash } from 'crypto'
@@ -16,7 +17,7 @@ import type {
   GovernanceDiff, CredentialLifecyclePolicy,
 } from '../types/governance.js'
 
-import { ANY_ISSUER } from '../types/governance.js'
+import { ANY_ISSUER, DEFAULT_LOAD_POLICY } from '../types/governance.js'
 
 export { DEFAULT_LOAD_POLICY, ANY_ISSUER } from '../types/governance.js'
 
@@ -241,15 +242,12 @@ function resolveChange(
   const unknown = { weakening: true, removal: true, classification: 'not_established' as const }
 
   if (!previous) {
-    // An artifact that says it follows another one cannot be judged without it.
-    if (artifact.previousArtifactId || artifact.previousVersion) return unknown
+    // Only `null` says that nothing is in force. Leaving the argument out says nothing, and an artifact
+    // that names a predecessor cannot be judged without it.
+    if (previous !== null || artifact.previousArtifactId || artifact.previousVersion) return unknown
     return { ...declared, classification: 'initial' }
   }
-  const lifecycle = (a: GovernanceArtifact) => canonicalize(a.credentialLifecycle ?? null)
-  if (artifact.content === previous.content && artifact.artifactType === previous.artifactType
-    && lifecycle(artifact) === lifecycle(previous)) {
-    return { ...declared, classification: 'unchanged' }
-  }
+  if (sameRules(artifact, previous)) return { ...declared, classification: 'unchanged' }
   if (!policy.classifyChange) return unknown
   try {
     const own = policy.classifyChange(previous, artifact)
@@ -262,37 +260,37 @@ function resolveChange(
     return { ...unknown, error: 'classifyChange failed' }
   }
 }
-const CHANGE_TYPES: readonly unknown[] = ['strengthening', 'neutral', 'weakening', 'mixed', 'initial']
 
-/** Approvals that count toward a threshold: the signature verifies, the key is
- *  bound by the policy to a principal, and that principal is counted once. */
-function countableApprovals(
-  approvals: GovernanceApproval[],
-  artifact: GovernanceArtifact,
-  approverPrincipals: Record<string, string> | undefined,
-): GovernanceApproval[] {
-  if (approverPrincipals === undefined || approverPrincipals === null) return []
-  const seen = new Set<string>()
-  const keys = new Set<string>()
-  return approvals.filter(a => {
-    if (typeof a?.approver !== 'string' || !Object.hasOwn(approverPrincipals, a.approver)) return false
-    const principal = approverPrincipals[a.approver]
-    if (typeof principal !== 'string' || principal === '' || seen.has(principal)) return false
-    // One key verifies in either letter case and still counts once.
-    if (keys.has(a.approver.toLowerCase())) return false
-    if (!verifyApproval(a, artifact)) return false
-    seen.add(principal)
-    keys.add(a.approver.toLowerCase())
-    return true
-  })
+/** Members that describe a version and not its rules. Every other member, known or not, counts as a
+ *  difference. Dates are in this list, so the caller compares them if they matter. */
+const VERSION_MEMBERS = ['artifactId', 'version', 'previousVersion', 'previousArtifactId', 'supersedes', 'createdAt', 'effectiveFrom',
+  'expiresAt', 'breaking', 'rollbackAllowed', 'changeType', 'additions', 'modifications', 'removals', 'contentHash', 'signature']
+function sameRules(a: GovernanceArtifact, b: GovernanceArtifact): boolean {
+  const rules = (x: GovernanceArtifact) => canonicalizeJCS(JSON.parse(JSON.stringify(
+    Object.fromEntries(Object.entries(x).filter(([k]) => !VERSION_MEMBERS.includes(k))))))
+  try { return rules(a) === rules(b) } catch { return false }
 }
 
+const CHANGE_TYPES: readonly unknown[] = ['strengthening', 'neutral', 'weakening', 'mixed']
+
+/** Load a governance artifact under a policy.
+ *
+ *  `valid` means that the artifact passed this policy's checks. It is not an authorization of a change.
+ *  An approval in the format this function takes signs an artifact ID and a content hash and nothing
+ *  about the change, so it can be used again for a different one. For that reason no number of approvals
+ *  makes a change load here when the policy asks for approvals: use `authorizeGovernanceTransition`.
+ *
+ *  @param previousArtifact the artifact in force from your own records, or `null` when nothing is in
+ *    force yet. Leaving it out is not a first load: the change is then held to the removal threshold, which
+ *    refuses it only if the policy guards removals. `authorizeGovernanceTransition` always asks.
+ *    Rules that are already in force are not loaded again at a restart, see MIGRATION.md.
+ *  @throws when the envelope holds no artifact. */
 export function loadGovernanceArtifact(
   envelope: GovernanceEnvelope,
   policy: GovernanceLoadPolicy,
   previousArtifact?: GovernanceArtifact | null
 ): GovernanceVerification {
-  const { artifact, approvals } = envelope
+  const { artifact } = envelope
   const errors: string[] = []
   const warnings: string[] = []
 
@@ -341,54 +339,34 @@ export function loadGovernanceArtifact(
     errors.push('Policy rejects expired artifacts')
   }
 
-  // 5. Policy: approvals
-  let approvalsValid = true
-  if (policy.requireApprovals > 0) {
-    const validApprovals = countableApprovals(approvals, artifact, policy.approverPrincipals)
-    if (validApprovals.length < policy.requireApprovals) {
-      approvalsValid = false
-      errors.push(
-        `Requires ${policy.requireApprovals} approvals, found ${validApprovals.length} valid`
-      )
-    }
-  }
-
-  // 6. Policy: breaking changes need approval
-  if (artifact.breaking && !policy.allowBreakingWithoutApproval) {
-    const validApprovals = countableApprovals(approvals, artifact, policy.approverPrincipals)
-    if (validApprovals.length === 0) {
-      errors.push('Breaking change requires at least one approval')
-    }
-  }
-
-  // 7. Policy: weakening changes need higher approval threshold (Gap 8B)
-  let weakeningApproved = true
+  // 5. Policy: changes that need approvals. Approvals in this format never count.
   const change = resolveChange(artifact, previousArtifact, policy)
-  const notEstablished = change.classification === 'not_established'
   if (change.error) errors.push(change.error)
-  const changeApprovals = !(change.weakening && policy.blockWeakeningWithoutApproval) ? 0
-    : notEstablished ? Math.max(policy.requireApprovalsForRemoval, policy.requireApprovalsForWeakening)
-    : change.removal ? policy.requireApprovalsForRemoval : policy.requireApprovalsForWeakening
+  const notEstablished = change.classification === 'not_established'
+  // A guard that is missing or unreadable, as in a policy read from JSON, has its documented default.
+  const count = (v: unknown, standard: number) => Number.isSafeInteger(v) && (v as number) >= 0 ? v as number : standard
+  const forWeakening = count(policy.requireApprovalsForWeakening, DEFAULT_LOAD_POLICY.requireApprovalsForWeakening)
+  const forRemoval = count(policy.requireApprovalsForRemoval, DEFAULT_LOAD_POLICY.requireApprovalsForRemoval)
+  const changeApprovals = !change.weakening || policy.blockWeakeningWithoutApproval === false ? 0
+    // A removal is also a weakening, so a policy that asks less for a removal does not lower the number.
+    : change.removal ? Math.max(forRemoval, forWeakening) : forWeakening
+  const breaking = artifact.breaking && !policy.allowBreakingWithoutApproval
 
-  if (changeApprovals > 0) {
-    const validApprovals = countableApprovals(approvals, artifact, policy.approverPrincipals)
-    if (validApprovals.length < changeApprovals) {
-      weakeningApproved = false
-      const reason = change.removal ? 'Removal' : 'Weakening'
-      errors.push(
-        `${reason} requires ${changeApprovals} approvals, found ${validApprovals.length} valid`
-          + (notEstablished ? ' (the kind of change is not established, so it is held to the removal threshold)' : '')
-      )
-    }
+  // Leaving this one out means none, its default. A value that cannot be read asks for one.
+  const forAny = policy.requireApprovals === undefined || policy.requireApprovals === null ? 0 : count(policy.requireApprovals, 1)
+  const approvalsValid = forAny === 0
+  const weakeningApproved = !(changeApprovals > 0)
+  if (!approvalsValid) errors.push(`Requires ${forAny} approvals`)
+  if (breaking) errors.push('Breaking change requires at least one approval')
+  if (!weakeningApproved) {
+    errors.push(`${change.removal ? 'Removal' : 'Weakening'} requires ${changeApprovals} approvals`
+      + (!notEstablished ? '' : previousArtifact === undefined
+        ? ' (no artifact in force was passed: pass it, or null when nothing is in force yet)'
+        : ' (the kind of change is not established, so it is held to the removal threshold)'))
   }
-
-  const approvalsNeeded = policy.requireApprovals > 0
-    || (artifact.breaking && !policy.allowBreakingWithoutApproval)
-    || changeApprovals > 0
-  const approverAuthority = !approvalsNeeded ? 'not_required' as const
-    : Object.keys(policy.approverPrincipals ?? {}).length > 0 ? 'established' as const : 'not_established' as const
-  if (approverAuthority === 'not_established') {
-    errors.push('Approver authority not established: the policy names no approverPrincipals')
+  const approvalsNeeded = !approvalsValid || breaking || !weakeningApproved
+  if (approvalsNeeded) {
+    errors.push('Approvals in this format do not cover the change and are not counted: use authorizeGovernanceTransition')
   }
 
   return {
@@ -396,7 +374,7 @@ export function loadGovernanceArtifact(
     errors,
     warnings,
     contentIntegrity: baseVerification.contentIntegrity,
-    approverAuthority,
+    approverAuthority: approvalsNeeded ? 'not_established' : 'not_required',
     changeClassification: change.classification,
     signatureValid: baseVerification.signatureValid,
     chainValid: baseVerification.chainValid,
