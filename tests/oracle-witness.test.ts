@@ -11,11 +11,15 @@ import {
 } from '../src/core/oracle-witness.js'
 import type { WitnessAttestation } from '../src/types/oracle-witness.js'
 
+// Witnesses answer a pool, so its id has to exist before they sign.
+const QUESTION = { poolId: 'wp_test', context: 'test' }
+const askedAs = (pool: ReturnType<typeof createWitnessPool>) => ({ ...pool, ...QUESTION })
+
 // Helper: create a signed attestation from a fresh keypair
 function makeAttestation(opts: {
   provider: string, modelFamily: string, observation: string,
   confidence?: number, witnessId?: string
-}): WitnessAttestation {
+}, pool = QUESTION): WitnessAttestation {
   const kp = generateKeyPair()
   return createAttestation({
     witnessId: opts.witnessId ?? `w-${Math.random().toString(36).slice(2, 8)}`,
@@ -25,7 +29,13 @@ function makeAttestation(opts: {
     modelFamily: opts.modelFamily,
     observation: opts.observation,
     confidence: opts.confidence ?? 0.9,
+    pool,
   })
+}
+
+/** The relying party's own list, here built from the attestations under test. */
+function accepting(...atts: WitnessAttestation[]) {
+  return Object.fromEntries(atts.map(a => [a.witnessId, { publicKey: a.publicKey, provider: a.provider, modelFamily: a.modelFamily }]))
 }
 
 describe('Witness Pool — Creation', () => {
@@ -70,7 +80,7 @@ describe('Attestation — Create & Verify', () => {
 
 describe('Witness Pool — Add Attestation', () => {
   it('adds verified attestation to pool', () => {
-    let pool = createWitnessPool({ context: 'test', quorum: 2 })
+    let pool = askedAs(createWitnessPool({ context: 'test', quorum: 2 }))
     const att = makeAttestation({ provider: 'anthropic', modelFamily: 'claude', observation: 'yes' })
     pool = addAttestation(pool, att)
     assert.equal(pool.attestations.length, 1)
@@ -78,14 +88,17 @@ describe('Witness Pool — Add Attestation', () => {
   })
 
   it('transitions to quorum_met when quorum reached', () => {
-    let pool = createWitnessPool({ context: 'test', quorum: 2 })
-    pool = addAttestation(pool, makeAttestation({ provider: 'anthropic', modelFamily: 'claude', observation: 'yes' }))
-    pool = addAttestation(pool, makeAttestation({ provider: 'openai', modelFamily: 'gpt', observation: 'yes' }))
+    const atts = [
+      makeAttestation({ provider: 'anthropic', modelFamily: 'claude', observation: 'yes' }),
+      makeAttestation({ provider: 'openai', modelFamily: 'gpt', observation: 'yes' }),
+    ]
+    let pool = askedAs(createWitnessPool({ context: 'test', quorum: 2, trustedWitnesses: accepting(...atts) }))
+    for (const a of atts) pool = addAttestation(pool, a)
     assert.equal(pool.status, 'quorum_met')
   })
 
   it('rejects duplicate witness', () => {
-    let pool = createWitnessPool({ context: 'test', quorum: 3 })
+    let pool = askedAs(createWitnessPool({ context: 'test', quorum: 3 }))
     const att = makeAttestation({ provider: 'anthropic', modelFamily: 'claude', observation: 'yes', witnessId: 'w-dup' })
     pool = addAttestation(pool, att)
     assert.throws(() => addAttestation(pool, att), /already attested/)
@@ -94,7 +107,7 @@ describe('Witness Pool — Add Attestation', () => {
   it('rejects attestation with invalid signature', () => {
     const att = makeAttestation({ provider: 'openai', modelFamily: 'gpt', observation: 'yes' })
     const forged = { ...att, signature: 'deadbeef'.repeat(16) }
-    let pool = createWitnessPool({ context: 'test', quorum: 2 })
+    let pool = askedAs(createWitnessPool({ context: 'test', quorum: 2 }))
     assert.throws(() => addAttestation(pool, forged), /signature invalid/)
   })
 })
@@ -144,7 +157,7 @@ describe('Diversity Scoring', () => {
 
 describe('Consensus Evaluation', () => {
   it('fails below quorum', () => {
-    let pool = createWitnessPool({ context: 'test', quorum: 3 })
+    let pool = askedAs(createWitnessPool({ context: 'test', quorum: 3 }))
     pool = addAttestation(pool, makeAttestation({ provider: 'anthropic', modelFamily: 'claude', observation: 'yes' }))
     const result = evaluateWitnessConsensus(pool)
     assert.equal(result.reached, false)
@@ -152,10 +165,13 @@ describe('Consensus Evaluation', () => {
   })
 
   it('reaches consensus with diverse agreeing witnesses', () => {
-    let pool = createWitnessPool({ context: 'Is API healthy?', quorum: 3, minDiversityScore: 0.3 })
-    pool = addAttestation(pool, makeAttestation({ provider: 'anthropic', modelFamily: 'claude', observation: 'healthy' }))
-    pool = addAttestation(pool, makeAttestation({ provider: 'openai', modelFamily: 'gpt', observation: 'healthy' }))
-    pool = addAttestation(pool, makeAttestation({ provider: 'google', modelFamily: 'gemini', observation: 'healthy' }))
+    const atts = [
+      makeAttestation({ provider: 'anthropic', modelFamily: 'claude', observation: 'healthy' }),
+      makeAttestation({ provider: 'openai', modelFamily: 'gpt', observation: 'healthy' }),
+      makeAttestation({ provider: 'google', modelFamily: 'gemini', observation: 'healthy' }),
+    ]
+    let pool = askedAs(createWitnessPool({ context: 'Is API healthy?', quorum: 3, minDiversityScore: 0.3, trustedWitnesses: accepting(...atts) }))
+    for (const a of atts) pool = addAttestation(pool, a)
     const result = evaluateWitnessConsensus(pool)
     assert.equal(result.reached, true)
     assert.equal(result.consensusObservation, 'healthy')
@@ -164,20 +180,26 @@ describe('Consensus Evaluation', () => {
   })
 
   it('fails consensus when no majority', () => {
-    let pool = createWitnessPool({ context: 'test', quorum: 3, minDiversityScore: 0.0 })
-    pool = addAttestation(pool, makeAttestation({ provider: 'anthropic', modelFamily: 'claude', observation: 'yes' }))
-    pool = addAttestation(pool, makeAttestation({ provider: 'openai', modelFamily: 'gpt', observation: 'no' }))
-    pool = addAttestation(pool, makeAttestation({ provider: 'google', modelFamily: 'gemini', observation: 'maybe' }))
+    const atts = [
+      makeAttestation({ provider: 'anthropic', modelFamily: 'claude', observation: 'yes' }),
+      makeAttestation({ provider: 'openai', modelFamily: 'gpt', observation: 'no' }),
+      makeAttestation({ provider: 'google', modelFamily: 'gemini', observation: 'maybe' }),
+    ]
+    let pool = askedAs(createWitnessPool({ context: 'test', quorum: 3, minDiversityScore: 0.0, trustedWitnesses: accepting(...atts) }))
+    for (const a of atts) pool = addAttestation(pool, a)
     const result = evaluateWitnessConsensus(pool)
     assert.equal(result.reached, false)
     assert.equal(result.failureReason, 'no_majority')
   })
 
   it('fails consensus when diversity too low (Sybil resistance)', () => {
-    let pool = createWitnessPool({ context: 'test', quorum: 3, minDiversityScore: 0.7 })
-    pool = addAttestation(pool, makeAttestation({ provider: 'openai', modelFamily: 'gpt', observation: 'yes' }))
-    pool = addAttestation(pool, makeAttestation({ provider: 'openai', modelFamily: 'gpt', observation: 'yes' }))
-    pool = addAttestation(pool, makeAttestation({ provider: 'openai', modelFamily: 'gpt', observation: 'yes' }))
+    const atts = [
+      makeAttestation({ provider: 'openai', modelFamily: 'gpt', observation: 'yes' }),
+      makeAttestation({ provider: 'openai', modelFamily: 'gpt', observation: 'yes' }),
+      makeAttestation({ provider: 'openai', modelFamily: 'gpt', observation: 'yes' }),
+    ]
+    let pool = askedAs(createWitnessPool({ context: 'test', quorum: 3, minDiversityScore: 0.7, trustedWitnesses: accepting(...atts) }))
+    for (const a of atts) pool = addAttestation(pool, a)
     const result = evaluateWitnessConsensus(pool)
     assert.equal(result.reached, false)
     assert.equal(result.failureReason, 'low_diversity')
@@ -186,13 +208,13 @@ describe('Consensus Evaluation', () => {
 
 describe('wouldIncreaseDiversity', () => {
   it('returns true when adding a new provider', () => {
-    let pool = createWitnessPool({ context: 'test', quorum: 3 })
+    let pool = askedAs(createWitnessPool({ context: 'test', quorum: 3 }))
     pool = addAttestation(pool, makeAttestation({ provider: 'anthropic', modelFamily: 'claude', observation: 'x' }))
     assert.equal(wouldIncreaseDiversity(pool, 'openai', 'gpt'), true)
   })
 
   it('returns false when adding same provider and family', () => {
-    let pool = createWitnessPool({ context: 'test', quorum: 5 })
+    let pool = askedAs(createWitnessPool({ context: 'test', quorum: 5 }))
     pool = addAttestation(pool, makeAttestation({ provider: 'anthropic', modelFamily: 'claude', observation: 'x' }))
     pool = addAttestation(pool, makeAttestation({ provider: 'openai', modelFamily: 'gpt', observation: 'x' }))
     pool = addAttestation(pool, makeAttestation({ provider: 'google', modelFamily: 'gemini', observation: 'x' }))
