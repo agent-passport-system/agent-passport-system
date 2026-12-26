@@ -1,5 +1,30 @@
 # Changelog
 
+## 9.0.9 (unreleased)
+
+**Breaking security release.** It fixes two problems in governance changes. Both exist in every release from 1.15.0 to 10.0.1, so also in 9.0.8. Changes that need approvals stop loading through `loadGovernanceArtifact` and need new approvals.
+
+Installing the release does not by itself give an application the new authorization check. Review the [migration instructions](https://github.com/agent-passport-system/agent-passport-system/blob/v9.0.9/MIGRATION.md) before upgrading.
+
+### Security
+
+- `loadGovernanceArtifact` no longer takes the kind of change from the issuer. Before, a removal that the issuer left unlabeled, or called neutral, loaded with no approvals. The policy's new `classifyChange` compares the old and new rules. Without it, a change of the content, type, issuer, lifecycle, metadata or an unknown member is held to the removal threshold.
+- `loadGovernanceArtifact` no longer counts approvals. An approval in its format signs an artifact ID and a content hash and not the change, so genuine approvals could be used again for a different change. A change that needs approvals now returns `valid: false`.
+- `loadGovernanceArtifact` applies the documented defaults when a policy leaves out a guard against weakening, and asks for an approval when `requireApprovals` cannot be read. Before, the guard was off.
+- `loadGovernanceArtifact` treats a load as the first one only when the caller passes `null` for the artifact in force. Before, leaving the argument out removed the protection. This refuses a load only under a policy that guards removals, as the default does. Only `authorizeGovernanceTransition` requires an explicit first establishment under every policy.
+
+### Added
+
+- `authorizeGovernanceTransition` and `approveGovernanceTransition`. An approval covers one change: the governed system, the exact state in force, the exact new artifact, the policy and a time window. The answer is `authorized`, `refused` or `indeterminate`, for the supplied state, policy and time. Committing the change, and committing it once, stays with the application.
+- `checkGovernanceInForce` answers whether an artifact is the committed one and inside its dates, at the moment of the call. It is not continuous enforcement.
+- `adoptGovernanceState` records rules that are already in force, as a starting point. It does not authorize them, and later states keep the mark.
+- `checkHistoricalGovernanceApprovals` reports what approvals in the earlier format show. It gives no verdict.
+- `governanceArtifactDigest`, `governancePolicyDigest` and `governanceApprovalSignContent` for implementers, with test vectors in `fixtures/governance-transition`.
+
+### Deprecated
+
+- `approverPrincipals` in `GovernanceLoadPolicy`. It has no effect.
+
 ## 9.0.8 (2026-12-26)
 
 This security release changes how several authority checks handle trust. Some calls that succeeded in earlier versions will now refuse until the application supplies its trusted records.
