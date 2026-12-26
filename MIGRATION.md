@@ -1,3 +1,43 @@
+# 8.2.8: approvals cover the change
+
+**This patch release breaks some calls on purpose.** An application that updates automatically can refuse to load its rules until you follow the table below.
+
+Two problems in governance changes are fixed. Both exist in every release from 1.15.0 to 10.0.1, so also in 8.2.7.
+
+- `loadGovernanceArtifact` took the kind of change from the issuer. A removal without a label loaded with no approvals.
+- An approval signed an artifact ID and a content hash, and not the change. Genuine approvals could be used again for another predecessor, type, lifecycle, date, issuer or system.
+
+**Installing this release does not give your application the new guarantee.** There are four different states:
+
+1. **The package is installed.** Changes that need approvals stop loading through `loadGovernanceArtifact`, whatever approvals they carry.
+2. **You keep using `loadGovernanceArtifact`.** It still loads changes your policy does not guard and changes your own comparison finds harmless. Its `valid` is not an authorization.
+3. **You move to `authorizeGovernanceTransition`.** Each change is checked against the state you supply.
+4. **Your application enforces the answer.** It stores the state, commits with a compare and set, and keeps checking while it runs. The SDK cannot check that it does.
+
+| If you call `loadGovernanceArtifact` | Now |
+|---|---|
+| for a change that needs approvals | `valid` is false. Collect new approvals and use `authorizeGovernanceTransition` |
+| for a first load | Pass `null` as the third argument. Leaving it out no longer means that nothing is in force, and a policy that guards removals then refuses the load. The default policy does. A policy without that guard still loads it |
+| at a restart, for rules already in force | Do not load them again, because that is not a change. Keep them where the issuer cannot write, and check them with `adoptGovernanceState` once and `checkGovernanceInForce` at each start. `verifyGovernanceArtifact` checks them without a stored state. With `null`, an artifact that names a predecessor needs the approvals of a removal, so it is refused |
+| for a harmless change | Add `classifyChange` to the policy, with your own comparison of the old and new rules |
+| for the same rules with a new version | Nothing, if the type, issuer, lifecycle, metadata and unknown members are also the same. The dates and the issuer's flags are not compared. A `breaking` flag or a weakening label still asks for approvals |
+| with `blockWeakeningWithoutApproval: false` | Nothing, unless `requireApprovals` or a `breaking` artifact asks for approvals. Changes are not guarded otherwise |
+
+A policy that leaves out `requireApprovalsForRemoval`, `requireApprovalsForWeakening` or `blockWeakeningWithoutApproval`, for example one read from JSON, now gets the documented defaults 2, 1 and true. Before, the guard was off.
+
+`approverPrincipals` in this policy has no effect any more. `approverAuthority: 'established'` is not returned.
+
+**To move an existing system:**
+
+1. Review the rules you run today by hand, and above all every change that loaded without a label or on old approvals. This release does not confirm them.
+2. Record them once with `adoptGovernanceState`. It refuses rules whose issuer signature does not verify or whose dates have no time and offset. Have those signed again first. This is a starting point and not an authorization of those rules, and the mark stays on every later state.
+3. Store the state where the issuer cannot write, and give it a compare and set. Store exactly the artifact that was authorized, and compare its digest with the state before the transaction ends.
+4. Write the new policy: a name for the system, a revision, issuers and approvers with their principals, and the longest approval window.
+5. Ask the approvers to sign again with `approveGovernanceTransition`. Old approvals cannot be converted.
+6. Before each decision that depends on the rules, or at an interval you can justify, read the state again and call `checkGovernanceInForce`. A check at the start of a process does not cover what is committed later.
+
+[Governance transitions](docs/governance/transitions.md) has a complete example and the list of duties.
+
 # 8.2.7: name the parties you trust
 
 Five checks now need to know whom you trust. Take the values from your own records, never from the
