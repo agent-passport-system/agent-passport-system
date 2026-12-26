@@ -341,8 +341,8 @@ export function loadGovernanceArtifact(
   if (change.error) errors.push(change.error)
   const notEstablished = change.classification === 'not_established'
   const changeApprovals = !(change.weakening && policy.blockWeakeningWithoutApproval) ? 0
-    : notEstablished ? Math.max(policy.requireApprovalsForRemoval, policy.requireApprovalsForWeakening)
-    : change.removal ? policy.requireApprovalsForRemoval : policy.requireApprovalsForWeakening
+    // A removal is also a weakening, so a policy that asks less for a removal does not lower the number.
+    : change.removal ? Math.max(policy.requireApprovalsForRemoval, policy.requireApprovalsForWeakening) : policy.requireApprovalsForWeakening
   const breaking = artifact.breaking && !policy.allowBreakingWithoutApproval
 
   const approvalsValid = !(policy.requireApprovals > 0)

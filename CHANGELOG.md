@@ -2,7 +2,7 @@
 
 ## 10.0.2 (unreleased)
 
-This security release fixes two problems in governance changes. Both exist in every release from 1.15.0 to 10.0.1. Changes that need approvals stop loading through `loadGovernanceArtifact` and need new approvals.
+**Breaking security release.** It fixes two problems in governance changes. Both exist in every release from 1.15.0 to 10.0.1. Changes that need approvals stop loading through `loadGovernanceArtifact` and need new approvals.
 
 Installing the release does not by itself give an application the new authorization check. Review the [migration instructions](https://github.com/agent-passport-system/agent-passport-system/blob/v10.0.2/MIGRATION.md) before upgrading.
 

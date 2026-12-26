@@ -59,7 +59,8 @@ function snapshot<T>(value: T, depth = 0): T {
   for (const key of keys) {
     if (list && key === 'length') continue
     const d = Object.getOwnPropertyDescriptor(value, key)
-    if (typeof key !== 'string' || !d || !d.enumerable || !('value' in d)) throw new TypeError('not plain JSON data')
+    // An accessor has no `value`, so the call below refuses it like any other undefined value.
+    if (typeof key !== 'string' || !d || !d.enumerable) throw new TypeError('not plain JSON data')
     Object.defineProperty(out, key, { value: snapshot(d.value, depth + 1), enumerable: true })
   }
   return Object.freeze(out)
@@ -379,7 +380,7 @@ export function authorizeGovernanceTransition(input: {
   const best = new Map<string, { index: number; publicKey: string; until: number; expiresAt: string }>()
   const reject = (index: number, reason: GovernanceApprovalRejection) => { r.rejected.push({ index, reason }) }
   const check = (a: unknown, index: number): void => {
-    if (isRecord(a) && isText(a.domain) && a.domain !== GOVERNANCE_APPROVAL_CONTRACT) return reject(index, 'UNSUPPORTED_CONTRACT')
+    if (isRecord(a) && Object.hasOwn(a, 'domain') && a.domain !== GOVERNANCE_APPROVAL_CONTRACT) return reject(index, 'UNSUPPORTED_CONTRACT')
     if (!usableApproval(a)) return reject(index, 'NOT_USABLE')
     if (a.governanceDomain !== policy.governanceDomain) return reject(index, 'ANOTHER_DOMAIN')
     const { from, to: target } = a.transition

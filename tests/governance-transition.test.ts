@@ -149,6 +149,7 @@ describe('which approvals count', () => {
     assert.equal(one(null), 'NOT_USABLE')
     assert.equal(one({ ...a, note: 1 }), 'NOT_USABLE')
     assert.equal(one({ ...a, domain: 'aps:governance-approval:v2' }), 'UNSUPPORTED_CONTRACT')
+    for (const domain of ['', null, 1, ['aps:governance-approval:v1'], 'APS:governance-approval:v1']) assert.equal(one(resign(a, alice, b => { b.domain = domain })), 'UNSUPPORTED_CONTRACT', String(domain))
     assert.equal(one({ ...a, signature: both[1].signature }), 'SIGNATURE_INVALID')
     assert.equal(one({ ...a, expiresAt: '2026-12-27T00:00:00Z' }), 'SIGNATURE_INVALID')
     assert.equal(one(resign(a, stranger, b => { b.approver.publicKey = stranger.publicKey })), 'APPROVER_NOT_AUTHORIZED')
@@ -160,6 +161,9 @@ describe('which approvals count', () => {
     assert.equal(one(resign(a, alice, b => { b.expiresAt = 'soon' })), 'NOT_USABLE')
     assert.equal(one(resign(a, alice, b => { b.expiresAt = b.approvedAt })), 'NOT_USABLE')
     assert.equal(one(resign(a, alice, b => { b.transition.to.sequence = 3 })), 'ANOTHER_ARTIFACT')
+    // The approver signed a revision that disagrees with the policy digest beside it.
+    assert.equal(one(resign(a, alice, b => { b.policy.revision = 'r0' })), 'ANOTHER_POLICY')
+    assert.equal(one(resign(a, alice, b => { b.policy.digest = governancePolicyDigest(policy({ revision: 'r0' })) })), 'ANOTHER_POLICY')
   })
   it('counts one principal once, however many keys or copies', () => {
     const second = approve(weaker, who(alice2, 'alice'))
@@ -199,6 +203,20 @@ describe('first establishment and adoption', () => {
     assert.equal(answer(ask({ current: NONE, proposed: first, approvals: [approve(first, undefined, { current: NONE })] })), 'authorized')
     assert.match(answer(ask({ current: NONE, proposed: next() })), /PREDECESSOR_MISMATCH/)
   })
+  it('is not a way around the rules of an established system', () => {
+    // The artifact claims to be a first one, is pinned, and carries approvals for a first establishment.
+    const reset = artifact({ artifactId: 'gov_9', content: 'F1' }), p = policy({ establishment: { artifactDigest: governanceArtifactDigest(reset) } })
+    const approvals = [who(alice, 'alice'), who(bob, 'bob')].map(by => approve(reset, by, { current: NONE, policy: p }))
+    assert.equal(ask({ current: NONE, proposed: reset, approvals, policy: p }).decision, 'authorized')
+    assert.equal(answer(ask({ proposed: reset, approvals, policy: p })), 'refused PREDECESSOR_MISMATCH NOT_ENOUGH_APPROVALS ANOTHER_STARTING_STATE ANOTHER_STARTING_STATE')
+    // With the right predecessor it is a removal like any other: the pin does not apply.
+    const linked = next({ content: 'F1', changeType: 'initial', additions: [] }), q = policy({ establishment: { artifactDigest: governanceArtifactDigest(linked) } })
+    assert.equal(answer(ask({ proposed: linked, policy: q })), 'refused NOT_ENOUGH_APPROVALS')
+    // A state that is damaged, missing or from another system does not become a first establishment.
+    for (const current of [undefined, null, {}, { established: true }, { established: 'false' }, { established: false, state: state() }, { established: true, state: null, artifact: first }]) {
+      assert.equal(ask({ current: current as never, proposed: reset, approvals, policy: p }).decision, 'indeterminate')
+    }
+  })
   it('keeps the adoption mark on every later state', () => {
     const adopted = adoptGovernanceState({ governanceDomain: 'example/prod', artifact: first, recordedAt: '2026-12-20T00:00:00Z' })
     assert.equal(adopted.origin, 'adopted')
@@ -230,6 +248,7 @@ describe('the proposed artifact', () => {
     const shifty = { ...weaker } as Over
     Object.defineProperty(shifty, 'content', { enumerable: true, get: () => (n++ ? 'F1 F2' : 'F1 F2 F3 F4') })
     assert.equal(answer(ask({ proposed: shifty as never })), 'refused ARTIFACT_NOT_USABLE')
+    assert.equal(answer(ask({ classifyChange: (_a, b) => { (b as any).added = 1; return { changeType: 'neutral', removals: [] } } })), 'refused COMPARISON_FAILED NOT_ENOUGH_APPROVALS')
     let seen: unknown // -0 and 0 have one digest, so the comparison has to see one value
     ask({ proposed: next({ metadata: { n: -0 } }), classifyChange: (_a, b) => { seen = b.metadata.n; return { changeType: 'neutral', removals: [] } } })
     assert.equal(Object.is(seen, 0), true)
@@ -370,6 +389,17 @@ describe('properties', () => {
     })
     for (const n of ['domain', 'governanceDomain', 'transition.from.sequence', 'transition.from.digest', 'transition.to.sequence', 'transition.to.digest', 'policy.revision',
       'policy.digest', 'approver.principalId', 'approver.publicKey', 'approvedAt', 'expiresAt', 'signature', '.new']) assert.ok(names.includes(n), n)
+  })
+  it('an approval whose approver signed any other value does not count either', () => {
+    const paths = (o: any, p: string[] = []): string[][] => o && typeof o === 'object' ? [...(p.length ? [p] : []), ...Object.keys(o).flatMap(k => paths(o[k], [...p, k]))] : [p]
+    const { signature: _s, ...body } = both[0]
+    let n = 0
+    for (const path of paths(body)) for (const value of ['', ' ', 'x', null, 0, 1, 2, -1, 1.5, true, [], {}, ['x'], '2026-12-26']) {
+      const a = resign(both[0], alice, b => { let o = b; for (const k of path.slice(0, -1)) o = o[k]; o[path.at(-1)!] = value })
+      if (canonicalize(a.transition) === canonicalize(both[0].transition) && canonicalize({ ...a, signature: 0 }) === canonicalize({ ...both[0], signature: 0 })) continue // the same value
+      assert.deepEqual(removal({ approvals: [a, both[1]] }).counted.map(c => c.principalId), ['bob'], `${path.join('.')} = ${JSON.stringify(value)}`); n++
+    }
+    assert.ok(n > 200, String(n))
   })
   it('approvals stop counting when any single member of the artifact changes and the issuer signs it again', () => {
     const { signature: _s, content: _c, ...signed } = { ...weaker, credentialLifecycle: { maxAgeSeconds: 5 }, metadata: { a: { b: [1] } } } as any

@@ -1,5 +1,7 @@
 # 10.0.2: approvals cover the change
 
+**This patch release breaks some calls on purpose.** An application that updates automatically can refuse to load its rules until you follow the table below.
+
 Two problems in governance changes are fixed. Both exist in every release from 1.15.0 to 10.0.1.
 
 - `loadGovernanceArtifact` took the kind of change from the issuer. A removal without a label loaded with no approvals.

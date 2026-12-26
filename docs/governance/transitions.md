@@ -70,7 +70,9 @@ A change with a later `effectiveFrom` is refused until that time. To schedule on
 
 ## How many approvals
 
-Your comparison of the old rules with the new ones decides. Without a comparison, every change needs `approvalsForRemoval`. The issuer's own label can raise the number and never lower it. A member of the artifact that this SDK version does not know also raises it to `approvalsForRemoval`, because nobody compared what it means, and `uninterpretedMembers` names it.
+For a first establishment, your policy fixes it: one exact artifact, or a number of approvals. The issuer's label and unknown members change nothing there, and `uninterpretedMembers` still names them.
+
+For every later change, your comparison of the old rules with the new ones decides. Without a comparison, every change needs `approvalsForRemoval`. The issuer's own label can raise the number and never lower it. A member of the artifact that this SDK version does not know also raises it to `approvalsForRemoval`, because nobody compared what it means, and `uninterpretedMembers` names it.
 
 Compare what each rule says. `classifyGovernanceChange` compares identifiers, so it misses a rule that keeps its name and loses its force. A comparison also has to look at the type, the dates, the metadata and the credential lifecycle when they matter to your system. The SDK reads only the dates.
 
@@ -80,8 +82,8 @@ Principals are the names your policy gives to keys. One person behind two names 
 
 `authorizeGovernanceTransition` keeps no state and reads no clock. Your application has to:
 
-1. Store the current state where the issuer cannot write.
-2. Commit with a compare and set on the old sequence and digest. Two changes can both be authorized from one state, and only this step stops the second one.
+1. Store the current state where the issuer cannot write. If the store is empty when it should not be, or cannot be read, stop. Answering `{ established: false }` then would reopen the first establishment.
+2. Commit with a compare and set on the old sequence and digest. Two changes can both be authorized from one state, and the same approvals give the same answer until a commit. Only this step stops the second one. The store has to do it as one atomic step, must not lose a confirmed write, and every writer has to use it.
 3. Keep the state, the policy and the time it checked true until the commit. If the policy or an approver key changed in between, ask again. The simplest way is to authorize and commit in one database transaction that also reads the policy.
 4. Give the policy a new `revision` every time it takes effect. That also withdraws approvals that are still open.
 5. Take the time from a clock you trust.
@@ -125,7 +127,7 @@ An approval signs the RFC 8785 JCS bytes of these members, in UTF-8, with Ed2551
 - Every digest is `sha256` over the JCS bytes of `{ "domain": tag, "value": value }`. The tags are `aps:governance-artifact-digest:v1` and `aps:governance-policy-digest:v1`.
 - The artifact digest covers every member except `content`, which `contentHash` stands for, and the issuer's `signature`. Unknown members and members that are `null` are covered. The issuer's own signature leaves out members that are `null`, so two artifacts can share a signature and never a digest.
 - The policy digest covers the whole policy object, and a policy with an unknown member is not used.
-- Keys are 64 lower case hexadecimal characters. Times are RFC 3339 with `Z` or an offset.
+- Keys in policies and approvals are 64 lower case hexadecimal characters. The `issuer` of an artifact keeps its published format, which allows upper case, and is compared without regard to case. Times are RFC 3339 with `Z` or an offset.
 - Input has to be plain JSON data: no accessors, no class instances, no unpaired surrogates, no integers outside the safe range, at most 64 levels deep. `-0` is read as `0`.
 
 A digest shows that two parties mean the same data. It does not show that they read it the same way. Other implementations have to agree on the list above, and on what each member means, before they accept each other's approvals. [`governance-transition-v1.json`](https://github.com/agent-passport-system/agent-passport-system/blob/main/fixtures/governance-transition/governance-transition-v1.json) holds test cases with the expected answers and signed bytes.

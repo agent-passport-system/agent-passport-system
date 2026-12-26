@@ -82,6 +82,8 @@ describe('governance approvals', () => {
   it('no number of approvals in the earlier format makes a change load', () => {
     for (const ap of [[], [by(a1)], [by(a1), by(a2)], [by(a1), by(a2), by(k())]]) for (const who of [undefined, {}, two]) {
       const r = load(ap, who); assert.equal(r.valid, false); assert.equal(r.approverAuthority, 'not_established')
+      const all = A.loadGovernanceArtifact(A.createGovernanceEnvelope(art, ap as never), { ...A.DEFAULT_LOAD_POLICY, requireApprovals: 2 }, null)
+      assert.equal(all.approvalsValid, false); assert.ok(all.errors.includes('Requires 2 approvals'))
     }
   })
   it('does not require approvers when the policy needs no approvals', () => {
@@ -116,6 +118,10 @@ describe('governance kind of change', () => {
     assert.equal(load(next({ content: 'F-001\nF-002\nF-003', removals: ['F-002'] }), more).valid, false)
     assert.equal(load(next({}), { blockWeakeningWithoutApproval: false }).valid, true)
     assert.equal(load(next({}), { blockWeakeningWithoutApproval: false, classifyChange: () => { throw new Error() } }).valid, false)
+  })
+  it('a removal never needs less than a weakening', () => {
+    const more = { requireApprovalsForRemoval: 0, requireApprovalsForWeakening: 1, classifyChange: byRules }
+    for (const changeType of ['weakening', 'mixed', 'neutral']) assert.equal(load(next({ changeType }), more).valid, false)
   })
   it('does not take a missing predecessor for a first load', () => {
     const env = A.createGovernanceEnvelope(v1), policy = { ...A.DEFAULT_LOAD_POLICY, allowedIssuers: [issuer.publicKey] }
