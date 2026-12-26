@@ -496,59 +496,209 @@ export function getTaskStatus(unit: TaskUnit): TaskStatus {
   return 'draft'
 }
 
-// Validate the entire unit's integrity — every signature, every link
-export function validateTaskUnit(unit: TaskUnit): { valid: boolean; errors: string[] } {
+/** The operator's signature on an assignment and, once accepted, the agent's. */
+function assignmentSignatureErrors(a: TaskAssignment, operatorPublicKey: string): string[] {
   const errors: string[] = []
+  const { operatorSignature, agentSignature, acceptedAt, ...content } = a
+  const signed = (body: unknown, signature: string | undefined, key: string): boolean => {
+    try { return typeof signature === 'string' && verify(canonicalize(body), signature, key) } catch { return false }
+  }
+  if (!signed(content, operatorSignature, operatorPublicKey)) {
+    errors.push(`Assignment ${a.assignmentId}: invalid operator signature`)
+  }
+  if ((acceptedAt != null || agentSignature != null)
+    && !signed({ assignmentId: a.assignmentId, taskId: a.taskId, acceptedAt }, agentSignature, a.agentPublicKey)) {
+    errors.push(`Assignment ${a.assignmentId}: invalid agent acceptance signature`)
+  }
+  return errors
+}
+
+/**
+ * Validate the unit's integrity: every signature, and every link between its
+ * records. The operator is whoever the brief names in createdBy. This does not
+ * show that the named operator is one you accept, so compare brief.createdBy
+ * with your own record before relying on the result.
+ *
+ * A missing list of records counts as an empty one. A record that lacks a
+ * required top-level field makes the unit invalid instead of throwing. This is
+ * not a full schema check. It does not look inside evidence metadata or
+ * completion metrics, or at the type of fields it only carries.
+ */
+export function validateTaskUnit(unit: TaskUnit): { valid: boolean; errors: string[] } {
+  try {
+    return checkTaskUnit({
+      ...unit,
+      assignments: unit.assignments ?? [],
+      evidencePackets: unit.evidencePackets ?? [],
+      reviews: unit.reviews ?? [],
+      handoffs: unit.handoffs ?? [],
+      deliverables: unit.deliverables ?? [],
+    })
+  } catch (e) {
+    return { valid: false, errors: [`Task unit is incomplete or malformed: ${(e as Error).message}`] }
+  }
+}
+
+/** Required fields that are absent, or of a type the checks below cannot compare. */
+function unusableFields(unit: TaskUnit): string[] {
+  const errors: string[] = []
+  const text = (v: unknown): boolean => typeof v === 'string' && v !== ''
+  const present = (v: unknown): boolean => v !== undefined && v !== null
+  const need = <T extends object>(label: string, record: T, usable: (v: unknown) => boolean, ...fields: (keyof T & string)[]): void => {
+    for (const f of fields) if (!usable(record[f])) errors.push(`${label} ${f} is missing or unusable`)
+  }
+  const { brief, completion } = unit
+  need('Brief', brief, text, 'taskId', 'createdBy')
+  need('Brief', brief, Array.isArray, 'roles', 'deliverables', 'acceptanceCriteria')
+  need('Brief', brief, present, 'version', 'title', 'description', 'createdAt', 'status')
+  for (const [i, r] of (brief.roles ?? []).entries()) need(`Brief role ${i}`, r, text, 'role')
+  for (const [i, s] of (brief.deliverables ?? []).entries()) need(`Brief deliverable ${i}`, s, text, 'deliverableId', 'producedBy')
+  for (const [i, a] of unit.assignments.entries()) {
+    need(`Assignment ${i}`, a, text, 'assignmentId', 'role', 'agentPublicKey', 'delegationId')
+    need(`Assignment ${i}`, a, present, 'agentId', 'assignedAt')
+  }
+  for (const [i, p] of unit.evidencePackets.entries()) {
+    need(`Evidence ${i}`, p, text, 'packetId', 'role')
+    need(`Evidence ${i}`, p, Array.isArray, 'claims')
+    need(`Evidence ${i}`, p, present, 'submittedAt', 'metadata')
+    for (const [j, c] of (p.claims ?? []).entries()) need(`Evidence ${i} claim ${j}`, c, present, 'claimId', 'claim', 'confidence')
+  }
+  for (const [i, r] of unit.reviews.entries()) {
+    need(`Review ${i}`, r, text, 'reviewId', 'verdict')
+    need(`Review ${i}`, r, Number.isFinite, 'score', 'threshold')
+    need(`Review ${i}`, r, present, 'reviewedAt', 'rationale')
+  }
+  for (const [i, h] of unit.handoffs.entries()) {
+    need(`Handoff ${i}`, h, text, 'handoffId', 'fromRole', 'toRole')
+    need(`Handoff ${i}`, h, present, 'handoffAt')
+  }
+  for (const [i, d] of unit.deliverables.entries()) {
+    need(`Deliverable ${i}`, d, text, 'deliverableId', 'role')
+    need(`Deliverable ${i}`, d, Array.isArray, 'evidencePacketIds')
+    need(`Deliverable ${i}`, d, present, 'submittedAt', 'content', 'citationCount', 'gapsFlagged')
+  }
+  if (completion !== undefined && completion !== null) {
+    need('Completion', completion, Array.isArray, 'deliverableIds')
+    need('Completion', completion, present, 'completedAt', 'status', 'metrics')
+  }
+  return errors
+}
+
+function checkTaskUnit(unit: TaskUnit): { valid: boolean; errors: string[] } {
+  const errors = unusableFields(unit)
+  if (errors.length > 0) return { valid: false, errors }
+  const { taskId, createdBy: operator } = unit.brief
+  const sameKey = (a: unknown, b: unknown): boolean =>
+    typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase()
+  const holdsRole = (key: string, role: string): boolean =>
+    unit.assignments.some(a => a.role === role && sameKey(a.agentPublicKey, key))
+  const requireUnique = (kind: string, ids: string[]): void => {
+    for (const id of new Set(ids.filter((id, i) => ids.indexOf(id) !== i))) errors.push(`${kind} ${id}: id used more than once`)
+  }
 
   // 1. Brief
   const briefResult = verifyTaskBrief(unit.brief)
   errors.push(...briefResult.errors)
 
-  // 2. Assignments reference valid roles
+  // References below are by id, so an id has to name one record.
+  requireUnique('Assignment', unit.assignments.map(a => a.assignmentId))
+  requireUnique('Evidence', unit.evidencePackets.map(p => p.packetId))
+  requireUnique('Review', unit.reviews.map(r => r.reviewId))
+  requireUnique('Handoff', unit.handoffs.map(h => h.handoffId))
+  requireUnique('Deliverable', unit.deliverables.map(d => d.deliverableId))
+
+  // 2. Assignments are signed by the operator and reference valid roles
   for (const a of unit.assignments) {
-    if (a.taskId !== unit.brief.taskId) {
+    if (a.taskId !== taskId) {
       errors.push(`Assignment ${a.assignmentId}: taskId mismatch`)
     }
-    const roleExists = unit.brief.roles.some(r => r.role === a.role)
-    if (!roleExists) {
+    const role = unit.brief.roles.find(r => r.role === a.role)
+    if (!role) {
       errors.push(`Assignment ${a.assignmentId}: role "${a.role}" not in brief`)
+    } else if (role.assignedTo != null
+      && (!sameKey(role.assignedTo, a.agentPublicKey) || role.delegationId !== a.delegationId)) {
+      errors.push(`Assignment ${a.assignmentId}: does not match the brief's assignment of role "${a.role}"`)
     }
+    if (!sameKey(a.assignedBy, operator)) {
+      errors.push(`Assignment ${a.assignmentId}: not assigned by the operator`)
+    }
+    errors.push(...assignmentSignatureErrors(a, operator))
   }
 
-  // 3. Evidence packets reference this task
+  // 3. Evidence packets reference this task and come from an assigned agent
   for (const p of unit.evidencePackets) {
-    if (p.taskId !== unit.brief.taskId) {
+    if (p.taskId !== taskId) {
       errors.push(`Evidence ${p.packetId}: taskId mismatch`)
+    }
+    if (!holdsRole(p.submittedBy, p.role)) {
+      errors.push(`Evidence ${p.packetId}: submitter is not assigned role "${p.role}"`)
     }
     const evidResult = verifyEvidence(p)
     errors.push(...evidResult.errors)
   }
 
-  // 4. Reviews reference valid packets
+  // 4. Reviews are the operator's and reference valid packets
   for (const r of unit.reviews) {
-    if (r.taskId !== unit.brief.taskId) {
+    if (r.taskId !== taskId) {
       errors.push(`Review ${r.reviewId}: taskId mismatch`)
     }
     const packetExists = unit.evidencePackets.some(p => p.packetId === r.packetId)
     if (!packetExists) {
       errors.push(`Review ${r.reviewId}: references unknown packet ${r.packetId}`)
     }
+    if (!sameKey(r.reviewedBy, operator)) {
+      errors.push(`Review ${r.reviewId}: not signed by the operator`)
+    }
+    if (r.verdict === 'approve' && !(r.score >= r.threshold)) {
+      errors.push(`Review ${r.reviewId}: approved below its threshold`)
+    }
     const revResult = verifyReview(r)
     errors.push(...revResult.errors)
   }
 
-  // 5. Handoffs require approved reviews
+  // 5. Handoffs are the operator's and move the evidence that was approved
   for (const h of unit.handoffs) {
+    if (h.taskId !== taskId) {
+      errors.push(`Handoff ${h.handoffId}: taskId mismatch`)
+    }
     const review = unit.reviews.find(r => r.reviewId === h.reviewId)
     if (!review) {
       errors.push(`Handoff ${h.handoffId}: references unknown review ${h.reviewId}`)
-    } else if (review.verdict !== 'approve') {
-      errors.push(`Handoff ${h.handoffId}: review not approved (verdict: ${review.verdict})`)
+    } else {
+      if (review.verdict !== 'approve') {
+        errors.push(`Handoff ${h.handoffId}: review not approved (verdict: ${review.verdict})`)
+      }
+      if (review.packetId !== h.packetId) {
+        errors.push(`Handoff ${h.handoffId}: review is for another packet`)
+      }
     }
+    const packet = unit.evidencePackets.find(p => p.packetId === h.packetId)
+    if (!packet) {
+      errors.push(`Handoff ${h.handoffId}: references unknown packet ${h.packetId}`)
+    } else if (!sameKey(packet.submittedBy, h.fromAgent) || packet.role !== h.fromRole) {
+      errors.push(`Handoff ${h.handoffId}: sender did not submit packet ${h.packetId}`)
+    }
+    if (!holdsRole(h.toAgent, h.toRole)) {
+      errors.push(`Handoff ${h.handoffId}: receiver is not assigned role "${h.toRole}"`)
+    }
+    errors.push(...verifyHandoff(h, operator).errors.map(e => `Handoff ${h.handoffId}: ${e}`))
   }
 
-  // 6. Deliverables reference valid evidence
+  // 6. Deliverables answer the brief, come from the assigned producer and
+  //    reference valid evidence
   for (const d of unit.deliverables) {
+    if (d.taskId !== taskId) {
+      errors.push(`Deliverable ${d.deliverableId}: taskId mismatch`)
+    }
+    const spec = unit.brief.deliverables.find(s => s.deliverableId === d.specId)
+    if (!spec) {
+      errors.push(`Deliverable ${d.deliverableId}: spec ${d.specId} not in brief`)
+    } else if (spec.producedBy !== d.role) {
+      errors.push(`Deliverable ${d.deliverableId}: brief assigns this to role "${spec.producedBy}"`)
+    }
+    if (!holdsRole(d.submittedBy, d.role)) {
+      errors.push(`Deliverable ${d.deliverableId}: submitter is not assigned role "${d.role}"`)
+    }
     const delivResult = verifyDeliverable(d)
     errors.push(...delivResult.errors)
     for (const pId of d.evidencePacketIds) {
@@ -559,9 +709,20 @@ export function validateTaskUnit(unit: TaskUnit): { valid: boolean; errors: stri
     }
   }
 
-  // 7. Completion
-  if (unit.completion) {
-    const compResult = verifyCompletion(unit.completion, unit.brief.createdBy)
+  // 7. Completion closes this task and lists what the unit holds
+  if (unit.completion != null) {
+    if (unit.completion.taskId !== taskId) {
+      errors.push('Completion: taskId mismatch')
+    }
+    if (!sameKey(unit.completion.completedBy, operator)) {
+      errors.push('Completion: not completed by the operator')
+    }
+    const listed = new Set(unit.completion.deliverableIds)
+    const held = new Set(unit.deliverables.map(d => d.deliverableId))
+    if (listed.size !== held.size || [...listed].some(id => !held.has(id))) {
+      errors.push('Completion: deliverables listed do not match the deliverables in the unit')
+    }
+    const compResult = verifyCompletion(unit.completion, operator)
     errors.push(...compResult.errors)
   }
 

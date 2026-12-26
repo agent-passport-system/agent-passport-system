@@ -201,7 +201,7 @@ describe('Governance Artifact Provenance', () => {
         issuerPrivateKey: issuer.privateKey, issuerPublicKey: issuer.publicKey,
       })
       const a1 = approveArtifact(artifact, approver1.privateKey, approver1.publicKey)
-      const policy: GovernanceLoadPolicy = { ...DEFAULT_LOAD_POLICY, requireApprovals: 2 }
+      const policy: GovernanceLoadPolicy = { ...DEFAULT_LOAD_POLICY, requireApprovals: 2, approverPrincipals: { [approver1.publicKey]: 'approver-1', [approver2.publicKey]: 'approver-2' } }
 
       // 1 approval — should fail
       const r1 = loadGovernanceArtifact(createGovernanceEnvelope(artifact, [a1]), policy)
@@ -237,7 +237,7 @@ describe('Governance Artifact Provenance', () => {
       const a1 = approveArtifact(artifact, approver1.privateKey, approver1.publicKey)
       const envelope = createGovernanceEnvelope(artifact, [a1])
       const policy: GovernanceLoadPolicy = {
-        ...DEFAULT_LOAD_POLICY, allowBreakingWithoutApproval: false,
+        ...DEFAULT_LOAD_POLICY, allowBreakingWithoutApproval: false, approverPrincipals: { [approver1.publicKey]: 'approver-1', [approver2.publicKey]: 'approver-2' },
       }
       const result = loadGovernanceArtifact(envelope, policy)
       assert.equal(result.valid, true)
@@ -349,7 +349,7 @@ describe('Governance Artifact Provenance', () => {
       const a1 = approveArtifact(v2, approver1.privateKey, approver1.publicKey)
       const a2 = approveArtifact(v2, approver2.privateKey, approver2.publicKey)
       const envelope = createGovernanceEnvelope(v2, [a1, a2])
-      const result = loadGovernanceArtifact(envelope, DEFAULT_LOAD_POLICY, v1)
+      const result = loadGovernanceArtifact(envelope, { ...DEFAULT_LOAD_POLICY, approverPrincipals: { [approver1.publicKey]: 'approver-1', [approver2.publicKey]: 'approver-2' } }, v1)
       assert.equal(result.valid, true)
       assert.equal(result.weakeningApproved, true)
     })
@@ -367,7 +367,7 @@ describe('Governance Artifact Provenance', () => {
       // DEFAULT_LOAD_POLICY: requireApprovalsForWeakening = 1 (less than removal = 2)
       const a1 = approveArtifact(v2, approver1.privateKey, approver1.publicKey)
       const envelope = createGovernanceEnvelope(v2, [a1])
-      const result = loadGovernanceArtifact(envelope, DEFAULT_LOAD_POLICY, v1)
+      const result = loadGovernanceArtifact(envelope, { ...DEFAULT_LOAD_POLICY, approverPrincipals: { [approver1.publicKey]: 'approver-1', [approver2.publicKey]: 'approver-2' } }, v1)
       assert.equal(result.valid, true)
       assert.equal(result.weakeningApproved, true)
     })

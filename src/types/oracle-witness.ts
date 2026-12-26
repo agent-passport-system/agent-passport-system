@@ -23,13 +23,23 @@ export interface WitnessAttestation {
   observation: string
   /** Confidence score 0-1 */
   confidence: number
-  /** Ed25519 signature over canonical(witnessId + observation + confidence + timestamp) */
+  /** The pool and question this answer was given for. Both are signed. An
+   *  attestation without them still verifies as a signature, but it does not say
+   *  which question it answers, so it cannot support consensus. */
+  poolId?: string
+  context?: string
+  /** Ed25519 signature over canonical(witnessId + observation + confidence +
+   *  timestamp), plus poolId and context when present */
   signature: string
   timestamp: string
 }
 
 /** A pool of witnesses for a specific observation context */
 export interface WitnessPool {
+  /** Witnesses the relying party accepts, by witness id. Key, provider and
+   *  model family come from here, never from the attestation. Without it a pool
+   *  collects attestations but cannot reach quorum or consensus. */
+  trustedWitnesses?: Record<string, { publicKey: string; provider: string; modelFamily: string }>
   poolId: string
   /** The question or observation context */
   context: string
@@ -77,11 +87,15 @@ export interface WitnessConsensusResult {
   /** Diversity score of the agreeing witnesses */
   diversityScore: DiversityScore
   /** Reason if consensus was not reached */
-  failureReason?: 'below_quorum' | 'no_majority' | 'low_diversity' | 'low_confidence'
+  failureReason?: 'below_quorum' | 'witness_trust_not_established' | 'attestation_not_bound' | 'no_majority' | 'low_diversity' | 'low_confidence'
 }
 
 /** Configuration for creating a witness pool */
 export interface WitnessPoolConfig {
+  /** Witnesses the relying party accepts, by witness id. Key, provider and
+   *  model family come from here, never from the attestation. Without it a pool
+   *  collects attestations but cannot reach quorum or consensus. */
+  trustedWitnesses?: Record<string, { publicKey: string; provider: string; modelFamily: string }>
   context: string
   quorum?: number           // default: 3
   minDiversityScore?: number // default: 0.5
