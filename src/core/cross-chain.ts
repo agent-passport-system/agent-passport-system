@@ -426,6 +426,23 @@ export function revokePermit(permit: CrossChainPermit): CrossChainPermit {
 // It is the deterministic gate that prevents the confused deputy.
 // ══════════════════════════════════════════════════════════════════
 
+/** A permit names each principal twice, by id and by key, and its signatures
+ *  are checked against the keys it carries. The id is what the flow decision
+ *  matches on, so the key has to be shown to belong to it first. */
+function permitKeysBelongToPrincipals(
+  permit: CrossChainPermit,
+  resolve?: (principalId: string) => string | undefined,
+): boolean {
+  // Hexadecimal keys verify in either letter case, so compare them in one.
+  return [permit.sourceContext, permit.destinationContext].every(c => {
+    const expected = resolve
+      ? resolve(c.principalId)
+      : /^[0-9a-f]{64}$/i.test(c.principalId) ? c.principalId : undefined
+    return typeof expected === 'string' && typeof c.principalPublicKey === 'string'
+      && expected.toLowerCase() === c.principalPublicKey.toLowerCase()
+  })
+}
+
 /**
  * Check whether an outbound action is authorized given the taint
  * on its input data and the delegation chain authorizing the action.
@@ -451,6 +468,10 @@ export function checkDataFlow(opts: {
   permits: CrossChainPermit[]
   /** Current execution frame (for laundering detection) */
   frame?: ExecutionFrame
+  /** The relying party's own record of which key belongs to a principal id.
+   *  Needed when principal ids are names. An id that is itself a public key
+   *  is its own binding. */
+  resolvePrincipalKey?: (principalId: string) => string | undefined
 }): FlowCheckResult {
   const now = new Date().toISOString()
 
@@ -504,6 +525,7 @@ export function checkDataFlow(opts: {
       p.destinationContext.allowedScopes.some(s =>
         s === '*' || s === opts.actionScope || opts.actionScope.startsWith(s + ':')
       ) &&
+      permitKeysBelongToPrincipals(p, opts.resolvePrincipalKey) &&
       verifyCrossChainPermit(p) // Defense-in-depth: verify signatures inline (review finding F-4)
     )
 
@@ -527,7 +549,9 @@ export function checkDataFlow(opts: {
     !p.revoked &&
     permitUnexpired(p) &&
     p.sourceContext.principalId === foreignPrincipals[0] &&
-    p.destinationContext.principalId === opts.actionPrincipalId
+    p.destinationContext.principalId === opts.actionPrincipalId &&
+    permitKeysBelongToPrincipals(p, opts.resolvePrincipalKey) &&
+    verifyCrossChainPermit(p)
   )
 
   return {

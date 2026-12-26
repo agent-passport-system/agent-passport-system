@@ -24,11 +24,12 @@ import type {
 
 export function createWitnessPool(config: WitnessPoolConfig): WitnessPool {
   return {
-    poolId: `wp_${randomUUID().slice(0, 8)}`,
+    poolId: `wp_${randomUUID()}`,
     context: config.context,
     quorum: config.quorum ?? 3,
     minDiversityScore: config.minDiversityScore ?? 0.5,
     attestations: [],
+    ...(config.trustedWitnesses ? { trustedWitnesses: structuredClone(config.trustedWitnesses) } : {}),
     createdAt: new Date().toISOString(),
     status: 'collecting',
   }
@@ -46,16 +47,21 @@ export function createAttestation(params: {
   modelFamily: string
   observation: string
   confidence: number
+  /** The pool being answered. Without it the attestation cannot count toward
+   *  consensus. */
+  pool?: Pick<WitnessPool, 'poolId' | 'context'>
 }): WitnessAttestation {
   if (params.confidence < 0 || params.confidence > 1) {
     throw new Error('Confidence must be between 0 and 1')
   }
   const timestamp = new Date().toISOString()
+  const question = params.pool ? { poolId: params.pool.poolId, context: params.pool.context } : {}
   const payload = canonicalizeForWrite({
     witnessId: params.witnessId,
     observation: params.observation,
     confidence: params.confidence,
     timestamp,
+    ...question,
   })
   const signature = sign(payload, params.privateKey)
   return {
@@ -65,20 +71,34 @@ export function createAttestation(params: {
     modelFamily: params.modelFamily,
     observation: params.observation,
     confidence: params.confidence,
+    ...question,
     signature,
     timestamp,
   }
 }
 
+/** Checks the signature only. A valid signature does not show that the answer
+ *  belongs to a given pool, that the witness is one you accept, or that the
+ *  answer is recent or still true. */
 export function verifyWitnessAttestation(att: WitnessAttestation): boolean {
+  const named = [att.poolId, att.context].filter(v => v !== undefined).length
+  if (named === 1) return false
   const payload = canonicalize({
     witnessId: att.witnessId,
     observation: att.observation,
     confidence: att.confidence,
     timestamp: att.timestamp,
+    ...(named === 2 ? { poolId: att.poolId, context: att.context } : {}),
   })
   return verify(payload, att.signature, att.publicKey)
 }
+
+/** Hexadecimal keys verify in either letter case, so compare them in one. */
+const sameKey = (a: unknown, b: unknown): boolean =>
+  typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase()
+
+const answersPool = (att: WitnessAttestation, pool: WitnessPool): boolean =>
+  att.poolId === pool.poolId && att.context === pool.context
 
 // ══════════════════════════════════════
 // ADD ATTESTATION TO POOL
@@ -95,11 +115,26 @@ export function addAttestation(pool: WitnessPool, att: WitnessAttestation): Witn
   if (pool.attestations.some(a => a.witnessId === att.witnessId)) {
     throw new Error(`Witness ${att.witnessId} already attested`)
   }
+  if (pool.attestations.some(a => sameKey(a.publicKey, att.publicKey))) {
+    throw new Error(`Key for witness ${att.witnessId} already attested`)
+  }
+  const bound = att.poolId !== undefined
+  if ((bound || pool.trustedWitnesses) && !answersPool(att, pool)) {
+    throw new Error(`Attestation from witness ${att.witnessId} is not bound to this pool`)
+  }
+  let accepted = att
+  if (pool.trustedWitnesses) {
+    const known = Object.hasOwn(pool.trustedWitnesses, att.witnessId) ? pool.trustedWitnesses[att.witnessId] : undefined
+    if (!known || !sameKey(known.publicKey, att.publicKey)) {
+      throw new Error(`Witness ${att.witnessId} is not accepted by this pool`)
+    }
+    accepted = { ...att, provider: known.provider, modelFamily: known.modelFamily }
+  }
   const updated = {
     ...pool,
-    attestations: [...pool.attestations, att],
+    attestations: [...pool.attestations, accepted],
   }
-  if (updated.attestations.length >= pool.quorum) {
+  if (pool.trustedWitnesses && updated.attestations.length >= pool.quorum) {
     updated.status = 'quorum_met'
   }
   return updated
@@ -184,6 +219,25 @@ export function evaluateWitnessConsensus(pool: WitnessPool, config?: {
       agreementRatio: 0, weightedConfidence: 0,
       diversityScore: computeDiversityScore(pool.attestations),
       failureReason: 'below_quorum',
+    }
+  }
+
+  // Attestations from keys nobody vouched for are not independent witnesses.
+  const trusted = pool.trustedWitnesses
+  const established = trusted !== undefined
+    && new Set(pool.attestations.map(a => String(a.publicKey).toLowerCase())).size === pool.attestations.length
+    && pool.attestations.every(a => Object.hasOwn(trusted, a.witnessId)
+      && sameKey(trusted[a.witnessId].publicKey, a.publicKey)
+      && trusted[a.witnessId].provider === a.provider
+      && trusted[a.witnessId].modelFamily === a.modelFamily
+      && verifyWitnessAttestation(a))
+  if (!established || !pool.attestations.every(a => answersPool(a, pool))) {
+    return {
+      reached: false, consensusObservation: null,
+      agreementCount: 0, totalCount: pool.attestations.length,
+      agreementRatio: 0, weightedConfidence: 0,
+      diversityScore: computeDiversityScore(pool.attestations),
+      failureReason: established ? 'attestation_not_bound' : 'witness_trust_not_established',
     }
   }
 

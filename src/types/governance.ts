@@ -68,6 +68,9 @@ export interface GovernanceVerification {
   chainValid: boolean          // version chain is consistent
   notExpired: boolean
   approvalsValid: boolean      // all approval signatures valid
+  /** 'not_established' when approvals were required and the policy names no
+   *  approver principals. Such a result is never valid. */
+  approverAuthority?: 'established' | 'not_established' | 'not_required'
   weakeningApproved: boolean   // weakening changes have sufficient approvals
 }
 
@@ -102,6 +105,11 @@ export interface GovernanceLoadPolicy {
    *  An empty list used to skip the check entirely, which made "no anchors"
    *  and "all anchors" the same input. */
   allowedIssuers: string[]
+  /** Which principal each approver key belongs to, from the relying party's own
+   *  records. An approval counts only when its key is listed here, and each
+   *  principal counts once however many keys it holds. Absent means approver
+   *  authority cannot be established, so no approval counts. */
+  approverPrincipals?: Record<string, string>
   allowExpired: boolean            // default false
   allowBreakingWithoutApproval: boolean  // default false
   // Gap 8B: Differential thresholds for governance weakening
