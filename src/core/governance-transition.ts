@@ -39,12 +39,20 @@ const isTexts = (v: unknown): v is string[] => Array.isArray(v) && v.every(x => 
 const hasOnly = (v: unknown, names: readonly string[]): v is Record<string, unknown> =>
   isRecord(v) && Object.keys(v).length === names.length && names.every(n => Object.hasOwn(v, n))
 
+/** An unpaired surrogate has no UTF-8 form. Node writes U+FFFD in its place, so two different texts would
+ *  have one hash. */
+const wellFormed = (s: string): boolean => !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(s)
+
 /** A frozen private copy of plain JSON data. Everything is read once, here, so a getter, a proxy or a
  *  comparison function cannot show one value to a check and another to the digest. Anything that is not
  *  plain JSON is refused, because it could serialize to the bytes of a different value. */
 function snapshot<T>(value: T, depth = 0): T {
   if (depth > 64) throw new TypeError('nested too deeply')
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') return value
+  if (value === null || typeof value === 'boolean') return value
+  if (typeof value === 'string') {
+    if (!wellFormed(value)) throw new TypeError('unpaired surrogate')
+    return value
+  }
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) throw new TypeError('not a JSON number')
     return (value === 0 ? 0 : value) as T // -0 and 0 have the same bytes
@@ -67,16 +75,21 @@ function snapshot<T>(value: T, depth = 0): T {
 }
 
 /** The snapshot, or null when the value cannot be read as plain JSON data. */
-function read<T>(value: T): T | null {
-  try { return value === undefined ? null : snapshot(value) } catch { return null }
+function read<T>(value: T, depth = 0): T | null {
+  try { return value === undefined ? null : snapshot(value, depth) } catch { return null }
 }
 
-function readEntry(list: readonly unknown[], i: number): unknown {
-  try { return read(list[i]) } catch { return null }
+/** Each entry read by itself, so one that cannot be read does not hide the others. Null when the list
+ *  itself cannot be read. */
+function readList(list: unknown): unknown[] | null {
+  try {
+    if (!Array.isArray(list)) return null
+    return Array.from({ length: list.length }, (_, i) => read(Object.getOwnPropertyDescriptor(list, i)?.value))
+  } catch { return null }
 }
 
-/** The last moment of the year 9999. An offset can put an expiry after it, and RFC 3339 cannot write that. */
-const LAST_WRITABLE = 253402300799999
+/** The years 0000 to 9999 in UTC. An offset can put a time outside them, and RFC 3339 cannot write that. */
+const FIRST_WRITABLE = -62167219200000, LAST_WRITABLE = 253402300799999
 
 function digest(domain: string, value: unknown): string {
   return 'sha256:' + createHash('sha256').update(canonicalizeJCSForWrite({ domain, value }), 'utf8').digest('hex')
@@ -99,15 +112,10 @@ const ARTIFACT_MEMBERS: Record<string, (v: unknown) => boolean> = {
 }
 const OPTIONAL_ARTIFACT_MEMBERS: Record<string, (v: unknown) => boolean> = { credentialLifecycle: isRecord }
 
-/** An unpaired surrogate has no UTF-8 form. Node writes U+FFFD in its place, so two different contents
- *  would have one hash. */
-const wellFormed = (s: string): boolean => !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(s)
-
 function usableArtifact(a: unknown): a is GovernanceArtifact {
   return isRecord(a)
     && Object.entries(ARTIFACT_MEMBERS).every(([name, ok]) => Object.hasOwn(a, name) && ok(a[name]))
     && Object.entries(OPTIONAL_ARTIFACT_MEMBERS).every(([name, ok]) => !Object.hasOwn(a, name) || ok(a[name]))
-    && wellFormed(a.content as string)
 }
 const uninterpreted = (a: GovernanceArtifact): string[] =>
   Object.keys(a).filter(k => !Object.hasOwn(ARTIFACT_MEMBERS, k) && !Object.hasOwn(OPTIONAL_ARTIFACT_MEMBERS, k)).sort()
@@ -184,7 +192,7 @@ type Current = { from: null } | { from: { sequence: number; digest: string }; st
 
 function readCurrent(input: CurrentGovernance | undefined | null, governanceDomain: string): Current | GovernanceReason {
   if (input === undefined || input === null) return 'STATE_NOT_SUPPLIED'
-  const c = read(input) as CurrentGovernance | null
+  const c = read(input, -1) as CurrentGovernance | null // the artifact in it has the full depth to itself
   if (hasOnly(c, ['established']) && c.established === false) return { from: null }
   if (!hasOnly(c, ['established', 'state', 'artifact']) || c.established !== true || !usableState(c.state)) return 'STATE_NOT_USABLE'
   const state = c.state, artifact = c.artifact
@@ -314,7 +322,7 @@ export function authorizeGovernanceTransition(input: {
     args = { current, proposed, approvals, policy, now, classifyChange }
   } catch { return incomplete('STATE_NOT_SUPPLIED') }
   const now = parseRfc3339(args.now)
-  if (!now.ok) return incomplete('TIME_NOT_SUPPLIED')
+  if (!now.ok || now.ms < FIRST_WRITABLE || now.ms > LAST_WRITABLE) return incomplete('TIME_NOT_SUPPLIED')
   r.evaluatedAt = args.now as string
   const policy = read(args.policy)
   if (!usablePolicy(policy)) return incomplete('POLICY_NOT_USABLE')
@@ -326,7 +334,8 @@ export function authorizeGovernanceTransition(input: {
   const compare = args.classifyChange
   if (policy.comparison !== null && typeof compare !== 'function') return incomplete('COMPARISON_NOT_SUPPLIED')
   if (policy.comparison === null && compare !== undefined) return incomplete('COMPARISON_NOT_DECLARED')
-  if (!Array.isArray(args.approvals)) return incomplete('APPROVALS_NOT_SUPPLIED')
+  const approvals = readList(args.approvals)
+  if (approvals === null) return incomplete('APPROVALS_NOT_SUPPLIED')
 
   // 2. The proposed artifact. Without a usable one there is nothing to approve.
   r.decision = 'refused'
@@ -418,8 +427,7 @@ export function authorizeGovernanceTransition(input: {
     if (known) reject(known.index, 'PRINCIPAL_ALREADY_COUNTED')
     best.set(principalId, { index, publicKey, until: until.ms, expiresAt: a.expiresAt })
   }
-  // Each one is read by itself, so one that cannot be read does not hide the others.
-  for (let i = 0; i < args.approvals.length; i++) check(readEntry(args.approvals, i), i)
+  approvals.forEach(check)
   r.rejected.sort((a, b) => a.index - b.index)
   const counted = [...best.entries()].sort((a, b) => b[1].until - a[1].until || (a[0] < b[0] ? -1 : 1))
   r.counted = counted.map(([principalId, v]) => ({ principalId, publicKey: v.publicKey, expiresAt: v.expiresAt }))
@@ -478,7 +486,7 @@ export function checkHistoricalGovernanceApprovals(input: {
   /** Principal of each key, from your own records of that time. */
   approverPrincipals?: Record<string, string>
 }): HistoricalGovernanceApprovals {
-  const artifact = read(input.artifact), approvals = Array.isArray(input.approvals) ? input.approvals.map((_, i) => readEntry(input.approvals, i)) : [], who = input.approverPrincipals ? read(input.approverPrincipals) : null
+  const artifact = read(input.artifact), approvals = readList(input.approvals) ?? [], who = input.approverPrincipals ? read(input.approverPrincipals) : null
   const good = isRecord(artifact)
     ? (approvals as GovernanceApproval[]).filter(a => isRecord(a) && typeof a.approver === 'string' && verifyApproval(a as GovernanceApproval, artifact as unknown as GovernanceArtifact)) : []
   const names = who === null ? null : new Set(good.filter(a => Object.hasOwn(who, a.approver)).map(a => who[a.approver]))

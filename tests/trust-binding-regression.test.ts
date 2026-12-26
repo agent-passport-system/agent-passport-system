@@ -119,6 +119,14 @@ describe('governance kind of change', () => {
     assert.equal(load(next({}), { blockWeakeningWithoutApproval: false }).valid, true)
     assert.equal(load(next({}), { blockWeakeningWithoutApproval: false, classifyChange: () => { throw new Error() } }).valid, false)
   })
+  it('a policy that leaves out a guard gets the documented default', () => {
+    for (const name of ['requireApprovalsForRemoval', 'requireApprovalsForWeakening', 'blockWeakeningWithoutApproval']) for (const value of [undefined, null, 'x', NaN]) {
+      assert.equal(load(next({}), { [name]: value }).valid, false, `${name} ${value}`)
+      assert.equal(load(next({}), { [name]: value, classifyChange: () => ({ changeType: 'weakening', removals: [] }) }).valid, false, `${name} ${value}`)
+    }
+  })
+  it('a comparison that answers initial is not usable', () =>
+    assert.equal(load(next({}), { classifyChange: () => ({ changeType: 'initial', removals: [] }) }).valid, false))
   it('a removal never needs less than a weakening', () => {
     const more = { requireApprovalsForRemoval: 0, requireApprovalsForWeakening: 1, classifyChange: byRules }
     for (const changeType of ['weakening', 'mixed', 'neutral']) assert.equal(load(next({ changeType }), more).valid, false)

@@ -7,42 +7,43 @@ import {
   type GovernanceTransitionApproval, type GovernanceTransitionPolicy,
 } from '../../src/index.js'
 
-/** Your database. A transaction that throws must leave nothing behind. */
-export interface Transaction {
-  read(): Promise<{ current: CurrentGovernance; policy: GovernanceTransitionPolicy }>
-  /** One atomic step. It writes `to` and returns true only if the stored sequence and digest are still
-   *  those of `from`, or, when `from.established` is false, only if nothing is stored. */
-  replace(from: CurrentGovernance, to: CurrentGovernance): Promise<boolean>
-}
+/** Your database. */
 export interface Store {
-  transaction<T>(work: (tx: Transaction) => Promise<T>): Promise<T>
-  read: Transaction['read']
+  read(): Promise<{ current: CurrentGovernance; policy: GovernanceTransitionPolicy }>
+  /** One atomic step, for example a single conditional UPDATE. It writes `to` and returns true only if, at
+   *  the moment of the write, all of this holds. Otherwise it writes nothing and returns false.
+   *  - The stored sequence and digest are those of `from`, or nothing is stored when `from.established` is false.
+   *  - The policy in force still has the revision `only.policyRevision`.
+   *  - The store's own clock is before `only.validUntil`, unless that is null. */
+  replace(from: CurrentGovernance, to: CurrentGovernance, only: { policyRevision: string; validUntil: string | null }): Promise<boolean>
   /** A clock you trust, as RFC 3339. */
   now(): string
 }
 
-/** Your comparison, declared in the policy as { id: 'rule-lines', version: '1' }. Here a rule is a line,
- *  and anything outside the text counts as a removal. */
+/** Members that every new version changes, and the issuer's own claims. */
+const ABOUT_THE_VERSION = ['artifactId', 'version', 'previousVersion', 'previousArtifactId', 'supersedes', 'createdAt', 'effectiveFrom',
+  'contentHash', 'signature', 'changeType', 'additions', 'modifications', 'removals', 'breaking', 'rollbackAllowed']
+
+/** Your comparison, declared in the policy as { id: 'rule-lines', version: '1' }. This one is right only if
+ *  a rule is a line, the order does not matter, and a line can restrict and never allow. Every member
+ *  outside the text, except the ones listed above, counts as a removal when it changes. */
 const compareRuleLines: GovernanceComparison = (current, proposed) => {
-  const rest = (a: GovernanceArtifact) => JSON.stringify([a.artifactType, a.credentialLifecycle, a.metadata, a.expiresAt])
+  const rest = (a: GovernanceArtifact) =>
+    JSON.stringify(Object.entries(a).filter(([name]) => name !== 'content' && !ABOUT_THE_VERSION.includes(name)).sort())
   const next = proposed.content.split('\n')
   const removals = current.content.split('\n').filter(line => !next.includes(line))
   if (rest(current) !== rest(proposed)) removals.push('something outside the text changed')
   return { changeType: removals.length > 0 ? 'weakening' : 'strengthening', removals }
 }
 
-/** Authorize and commit, in one transaction that also reads the policy. */
+/** Authorize, then commit under the conditions the answer depends on. */
 export async function applyChange(store: Store, proposed: GovernanceArtifact, approvals: GovernanceTransitionApproval[]): Promise<void> {
-  await store.transaction(async tx => {
-    const { current, policy } = await tx.read()
-    const answer = authorizeGovernanceTransition({ current, proposed, approvals, policy, now: store.now(), classifyChange: compareRuleLines })
-    if (answer.decision !== 'authorized') throw new Error(`${answer.decision}: ${answer.reasons.join(', ')}`)
-    if (!await tx.replace(current, { established: true, state: answer.proposedState, artifact: proposed })) {
-      throw new Error('the state changed, ask again')
-    }
-    // The answer may have run out while the store was working. Throwing takes the change back.
-    if (answer.validUntil !== null && Date.parse(store.now()) >= Date.parse(answer.validUntil)) throw new Error('too late, ask again')
-  })
+  const { current, policy } = await store.read()
+  const answer = authorizeGovernanceTransition({ current, proposed, approvals, policy, now: store.now(), classifyChange: compareRuleLines })
+  if (answer.decision !== 'authorized') throw new Error(`${answer.decision}: ${answer.reasons.join(', ')}`)
+  const next: CurrentGovernance = { established: true, state: answer.proposedState, artifact: proposed }
+  const committed = await store.replace(current, next, { policyRevision: policy.revision, validUntil: answer.validUntil })
+  if (!committed) throw new Error('the state, the policy or the time moved on, ask again')
 }
 
 /** Call this before a decision that depends on the rules, and not only when the process starts. */

@@ -17,7 +17,7 @@ import type {
   GovernanceDiff, CredentialLifecyclePolicy,
 } from '../types/governance.js'
 
-import { ANY_ISSUER } from '../types/governance.js'
+import { ANY_ISSUER, DEFAULT_LOAD_POLICY } from '../types/governance.js'
 
 export { DEFAULT_LOAD_POLICY, ANY_ISSUER } from '../types/governance.js'
 
@@ -271,7 +271,7 @@ function sameRules(a: GovernanceArtifact, b: GovernanceArtifact): boolean {
   try { return rules(a) === rules(b) } catch { return false }
 }
 
-const CHANGE_TYPES: readonly unknown[] = ['strengthening', 'neutral', 'weakening', 'mixed', 'initial']
+const CHANGE_TYPES: readonly unknown[] = ['strengthening', 'neutral', 'weakening', 'mixed']
 
 /** Load a governance artifact under a policy.
  *
@@ -282,7 +282,8 @@ const CHANGE_TYPES: readonly unknown[] = ['strengthening', 'neutral', 'weakening
  *
  *  @param previousArtifact the artifact in force from your own records, or `null` when nothing is in
  *    force yet. Leaving it out is not a first load: the change is then held to the removal threshold.
- *    Rules that are already in force are not loaded again at a restart, see MIGRATION.md. */
+ *    Rules that are already in force are not loaded again at a restart, see MIGRATION.md.
+ *  @throws when the envelope holds no artifact. */
 export function loadGovernanceArtifact(
   envelope: GovernanceEnvelope,
   policy: GovernanceLoadPolicy,
@@ -341,9 +342,13 @@ export function loadGovernanceArtifact(
   const change = resolveChange(artifact, previousArtifact, policy)
   if (change.error) errors.push(change.error)
   const notEstablished = change.classification === 'not_established'
-  const changeApprovals = !(change.weakening && policy.blockWeakeningWithoutApproval) ? 0
+  // A guard that is missing or unreadable, as in a policy read from JSON, has its documented default.
+  const count = (v: unknown, standard: number) => Number.isSafeInteger(v) && (v as number) >= 0 ? v as number : standard
+  const forWeakening = count(policy.requireApprovalsForWeakening, DEFAULT_LOAD_POLICY.requireApprovalsForWeakening)
+  const forRemoval = count(policy.requireApprovalsForRemoval, DEFAULT_LOAD_POLICY.requireApprovalsForRemoval)
+  const changeApprovals = !change.weakening || policy.blockWeakeningWithoutApproval === false ? 0
     // A removal is also a weakening, so a policy that asks less for a removal does not lower the number.
-    : change.removal ? Math.max(policy.requireApprovalsForRemoval, policy.requireApprovalsForWeakening) : policy.requireApprovalsForWeakening
+    : change.removal ? Math.max(forRemoval, forWeakening) : forWeakening
   const breaking = artifact.breaking && !policy.allowBreakingWithoutApproval
 
   const approvalsValid = !(policy.requireApprovals > 0)

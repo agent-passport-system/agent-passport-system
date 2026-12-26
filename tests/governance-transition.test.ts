@@ -9,7 +9,7 @@ import {
   authorizeGovernanceTransition, approveGovernanceTransition, checkGovernanceInForce, adoptGovernanceState,
   checkHistoricalGovernanceApprovals, governanceArtifactDigest, governancePolicyDigest, governanceApprovalSignContent,
 } from '../src/index.js'
-import { applyChange, rulesInForce, type Store, type Transaction } from '../fixtures/governance-transition/example.js'
+import { applyChange, rulesInForce, type Store } from '../fixtures/governance-transition/example.js'
 import type {
   CurrentGovernance, GovernanceArtifact, GovernanceState, GovernanceTransitionApproval, GovernanceTransitionPolicy, GovernanceTransitionResult,
 } from '../src/index.js'
@@ -185,6 +185,12 @@ describe('which approvals count', () => {
       assert.equal(r.decision, 'authorized'); assert.deepEqual(r.rejected, [{ index: 1, reason: 'NOT_USABLE' }])
     }
   })
+  it('does not run an accessor in the list, and names malformed text as not usable', () => {
+    let calls = 0
+    const list = [both[0]]; Object.defineProperty(list, 1, { enumerable: true, get: () => { calls++; return both[1] } })
+    assert.equal(answer(removal({ approvals: list })), 'refused NOT_ENOUGH_APPROVALS NOT_USABLE'); assert.equal(calls, 0)
+    assert.equal(one({ ...both[0], approver: { ...both[0].approver, principalId: 'a\uD800' } }), 'NOT_USABLE')
+  })
   it('counts one principal once, however many keys or copies', () => {
     const second = approve(weaker, who(alice2, 'alice'))
     const r = removal({ approvals: [both[0], both[0], second] })
@@ -260,6 +266,7 @@ describe('the proposed artifact', () => {
     assert.equal(c({ ...next(), additions: [1] }), 'refused ARTIFACT_NOT_USABLE')
     assert.equal(c(next({ credentialLifecycle: 'never expires' })), 'refused ARTIFACT_NOT_USABLE')
     assert.equal(c(Object.defineProperty({ ...next() }, 'hidden', { value: 1 })), 'refused ARTIFACT_NOT_USABLE')
+    assert.equal(c({ ...next(), metadata: { 'k\uD800': 1 } }), 'refused ARTIFACT_NOT_USABLE')
     assert.equal(c(next({ content: 'a\uD800' })), 'refused ARTIFACT_NOT_USABLE')
     assert.equal(c({ ...next(), content: 'F1' }), 'refused CONTENT_HASH_MISMATCH')
     assert.equal(c({ ...next(), version: '3' }), 'refused ISSUER_SIGNATURE_INVALID')
@@ -281,6 +288,13 @@ describe('the proposed artifact', () => {
     assert.equal(Object.is(seen, 0), true)
     assert.equal(answer(ask({ classifyChange: (_a, b) => { (b as any).content = ''; return { changeType: 'neutral', removals: [] } } })), 'refused COMPARISON_FAILED NOT_ENOUGH_APPROVALS')
   })
+  it('an artifact at the depth limit stays usable as the rules in force', () => {
+    const nested = (levels: number) => { let v: unknown = 1; for (let i = 0; i < levels; i++) v = { v }; return next({ metadata: v as Over }) }
+    const deepest = nested(63), current = at(deepest, { sequence: 2, origin: 'transition' })
+    assert.equal(ask({ proposed: deepest }).decision, 'authorized')
+    assert.equal(answer(ask({ proposed: nested(64) })), 'refused ARTIFACT_NOT_USABLE')
+    assert.equal(ask({ current, proposed: next({ artifactId: 'gov_3', version: '3', previousVersion: '2.0', previousArtifactId: 'gov_2' }) }).decision, 'authorized')
+  })
   it('gives a member that is null and a member that is missing different digests', () => {
     const plain = next(), added = { ...plain, note: null } as unknown as GovernanceArtifact // the issuer signature covers neither
     assert.notEqual(governanceArtifactDigest(plain), governanceArtifactDigest(added))
@@ -291,10 +305,12 @@ describe('the proposed artifact', () => {
 describe('what the relying party leaves out is never an authorization', () => {
   it('is indeterminate', () => {
     assert.equal(answer(ask({ now: undefined as never })), 'indeterminate TIME_NOT_SUPPLIED')
-    assert.equal(answer(ask({ now: '2026-12-26' })), 'indeterminate TIME_NOT_SUPPLIED')
+    for (const now of ['2026-12-26', '0000-01-01T00:00:00+01:00', '9999-12-31T23:59:59-01:00']) assert.equal(answer(ask({ now, proposed: next({ effectiveFrom: '0000-01-01T00:00:00+02:00' }) })), 'indeterminate TIME_NOT_SUPPLIED')
     assert.equal(answer(ask({ classifyChange: undefined })), 'indeterminate COMPARISON_NOT_SUPPLIED')
     assert.equal(answer(ask({ policy: policy({ comparison: null }) })), 'indeterminate COMPARISON_NOT_DECLARED')
-    for (const approvals of [undefined, null, {}, 'x']) assert.equal(answer(ask({ approvals: approvals as never })), 'indeterminate APPROVALS_NOT_SUPPLIED')
+    const revoked = Proxy.revocable([], {}); revoked.revoke()
+    const noLength = new Proxy([], { get: () => { throw new Error() }, getOwnPropertyDescriptor: () => { throw new Error() } })
+    for (const approvals of [undefined, null, {}, 'x', revoked.proxy, noLength]) assert.equal(answer(ask({ approvals: approvals as never })), 'indeterminate APPROVALS_NOT_SUPPLIED')
     assert.equal(answer(ask({ current: at(first, { governanceDomain: 'x' }) })), 'indeterminate STATE_OF_ANOTHER_DOMAIN')
     assert.equal(answer(ask({ current: { established: true, state: state(), artifact: weaker } })), 'indeterminate STATE_ARTIFACT_MISMATCH')
     assert.equal(answer(authorizeGovernanceTransition(undefined as never)), 'indeterminate STATE_NOT_SUPPLIED')
@@ -358,24 +374,17 @@ describe('loading committed rules', () => {
 describe('the example in the guide', () => {
   const guide = readFileSync(new URL('../docs/governance/transitions.md', import.meta.url), 'utf8')
   const source = readFileSync(new URL('../fixtures/governance-transition/example.ts', import.meta.url), 'utf8')
-  /** A store with one row, transactions that roll back, and a hook that runs just before the write. */
+  /** A store with one conditional write, and a hook that runs just before it. */
   function store(p: GovernanceTransitionPolicy, current: CurrentGovernance = NONE): Store & { current: CurrentGovernance; policy: GovernanceTransitionPolicy; clock: number; beforeWrite: () => void } {
     const s = {
       current, policy: p, clock: Date.parse(NOW), beforeWrite: () => {}, now: () => new Date(s.clock).toISOString(),
       read: async () => ({ current: s.current, policy: s.policy }),
-      transaction: async <T>(work: (tx: Transaction) => Promise<T>) => {
-        const before = s.current
-        try {
-          return await work({
-            read: s.read,
-            replace: async (from, to) => {
-              s.beforeWrite()
-              const same = from.established ? s.current.established && s.current.state.sequence === from.state.sequence && s.current.state.digest === from.state.digest : !s.current.established
-              if (same) s.current = to
-              return same
-            },
-          })
-        } catch (e) { s.current = before; throw e }
+      replace: async (from: CurrentGovernance, to: CurrentGovernance, while_: { policyRevision: string; validUntil: string | null }) => {
+        s.beforeWrite()
+        const same = from.established ? s.current.established && s.current.state.sequence === from.state.sequence && s.current.state.digest === from.state.digest : !s.current.established
+        if (!same || s.policy.revision !== while_.policyRevision || (while_.validUntil !== null && s.clock >= Date.parse(while_.validUntil))) return false
+        s.current = to
+        return true
       },
     }
     return s
@@ -403,15 +412,23 @@ describe('the example in the guide', () => {
   it('does not commit after validUntil', async () => {
     const s = start(), two = rules('R1'), approvals = signed(s, two, '2026-12-26T12:00:05Z')
     s.beforeWrite = () => { s.clock += 5000 }
-    await assert.rejects(applyChange(s, two, approvals), /too late/)
+    await assert.rejects(applyChange(s, two, approvals), /ask again/)
     assert.equal(s.current.established && s.current.artifact.content, 'R1\nR2')
   })
-  it('does not commit when another change was first, and reads the policy in the same transaction', async () => {
+  it('does not commit when another change was first, or when the policy was replaced', async () => {
     const s = start(), two = rules('R1'), approvals = signed(s, two), other = at(artifact({ content: 'other' }), { sequence: 2, origin: 'transition' })
     s.beforeWrite = () => { s.current = other }
     await assert.rejects(applyChange(s, two, approvals), /ask again/)
-    const t = start(); t.policy = lines({ revision: 'r2' })
+    const t = start(); t.beforeWrite = () => { t.policy = lines({ revision: 'r2', approvers: {} }) }
+    await assert.rejects(applyChange(t, two, approvals), /ask again/)
     await assert.rejects(applyChange(t, two, approvals), /NOT_ENOUGH_APPROVALS/)
+  })
+  it('its comparison notices what it says it notices', async () => {
+    for (const over of [{ issuer: stranger.publicKey }, { artifactType: 'policy' }, { metadata: { m: 1 } }, { expiresAt: '2030-01-01T00:00:00Z' }, { credentialLifecycle: { maxAgeSeconds: 1 } }]) {
+      const s = start(); s.policy = lines({ issuers: { [issuer.publicKey]: 'iris', [stranger.publicKey]: 'sam' } })
+      await assert.rejects(applyChange(s, next({ content: 'R1\nR2', additions: [], ...over }, 'issuer' in over ? stranger : issuer), []), /NOT_ENOUGH_APPROVALS/, JSON.stringify(over))
+    }
+    await applyChange(start(), rules('R2\nR1\nR3', { effectiveFrom: '2026-12-02T00:00:00Z' }), [])
   })
   it('refuses rules that expired', async () => {
     const s = store(lines(), at(artifact({ content: 'R1', expiresAt: LATER })))
