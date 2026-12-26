@@ -72,6 +72,13 @@ export interface GovernanceVerification {
    *  approver principals. Such a result is never valid. */
   approverAuthority?: 'established' | 'not_established' | 'not_required'
   weakeningApproved: boolean   // weakening changes have sufficient approvals
+  /** Whether the kind of change was established by the relying party.
+   *  'initial': no artifact in force was supplied and the new one names none.
+   *  'unchanged': content, type and credential lifecycle equal the artifact in force.
+   *  'established': `policy.classifyChange` compared the two.
+   *  'not_established': they differ, or the artifact in force is missing, and
+   *  nothing but the issuer's label says how. Held to the removal threshold. */
+  changeClassification?: 'initial' | 'unchanged' | 'established' | 'not_established'
 }
 
 /** Wildcard entry for GovernanceLoadPolicy.allowedIssuers: accept an
@@ -116,6 +123,13 @@ export interface GovernanceLoadPolicy {
   requireApprovalsForWeakening: number   // min approvals for weakening changes (default: 1)
   requireApprovalsForRemoval: number     // min approvals for removals (default: 2)
   blockWeakeningWithoutApproval: boolean // hard-block weakening with 0 approvals (default: true)
+  /** The relying party's own comparison of the artifact in force with the new
+   *  one. The issuer's `changeType` is only its claim, so without this function
+   *  every changed artifact needs `requireApprovalsForRemoval` approvals.
+   *  Compare what each rule says and not only its identifier: a rule that keeps
+   *  its identifier and loses its force is a weakening. The issuer's label can
+   *  still raise the requirement. */
+  classifyChange?: (previous: GovernanceArtifact, next: GovernanceArtifact) => Pick<GovernanceDiff, 'changeType' | 'removals'>
 }
 
 export const DEFAULT_LOAD_POLICY: GovernanceLoadPolicy = {
