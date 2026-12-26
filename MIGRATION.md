@@ -1,3 +1,46 @@
+# 10.0.1: name the parties you trust
+
+Five checks now need to know whom you trust. Take the values from your own records, never from the
+artifact being checked. Until you supply them, the approvals, named permits, endorsements and witness
+answers in the table do not count.
+
+| If you call | Add |
+|---|---|
+| `loadGovernanceArtifact` with approvals | `approverPrincipals: { [approverPublicKey]: principalId }` in the policy |
+| `checkDataFlow` with names as principal ids | `resolvePrincipalKey: id => publicKey` |
+| `checkDataFlow` with public keys as principal ids | Nothing |
+| `verifyAgentIdentitySync` or `verifyAgentIdentity`, when you rely on `principal_endorsed` | `trustedPrincipals: { [principalId]: [publicKey] }` in the config |
+| `createWitnessPool` | `trustedWitnesses: { [witnessId]: { publicKey, provider, modelFamily } }` |
+| `createAttestation` | `pool`, so that the answer is signed for that pool and question |
+| `validateTaskUnit` | Nothing. Compare `unit.brief.createdBy` with the operator you accept |
+
+**Witness answers.** Answers made by earlier releases still verify as signatures and never count toward
+consensus, because they do not say which question they answer. Collect them again. Earlier releases refuse
+the new answers, so update witnesses and evaluators together. The binding shows which pool and question an
+answer was given for. It does not show that the answer is recent or still true, and nothing in the pool
+expires. If you need a current answer, decide how old an answer may be, compare each `timestamp` with
+your clock, and open a new pool for each decision. The witness writes the timestamp itself, so a new pool
+is the stronger limit.
+
+**Task units.** A unit with evidence and no assignment is now refused. Assign the agent first. `getTaskStatus`
+still reads what the records say and verifies nothing, so call `validateTaskUnit` before relying on a status. Every record
+needs its required top-level fields, role names have to be text, and a review needs a numeric score and
+threshold. This is not a full schema check: the contents of `metadata` and `metrics`, and the type of fields
+the check only carries, are what the signer wrote. A missing list of records still counts as an empty one.
+In compatibility testing, a complete task unit generated with each of the 146 previously published npm
+versions that provide the task API passed the new validator.
+
+**Receipts.** Upgrading alone changes nothing for code that reads only `valid` from `verifyReceiptContext`, or
+only `verdict` from `verifyOffline`. Those keep their earlier meaning: no check that ran failed. Before
+relying on a receipt, supply `trusted_signers` and `expected_action` and require
+`valid && coverage === 'complete'`, or `verdict === 'accept' && contextCoverage === 'complete'`. Budget
+values have to be `bigint` and policy versions whole numbers, or the check counts as unresolved.
+Even then, verify the signed delegation chain separately, because the receipt carries only the chain's root.
+The expiry check asks whether the receipt was issued before the delegation expired, not whether the
+delegation is in force now.
+
+Review earlier decisions that relied on these five results.
+
 # 10.0.0: approvals are signed and checked in full
 
 `evaluateApprovalRequest` could report an approval that nobody authorized had given. Every
