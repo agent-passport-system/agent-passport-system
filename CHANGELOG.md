@@ -1,5 +1,30 @@
 # Changelog
 
+## 8.2.7 (2026-12-26)
+
+This security release changes how several authority checks handle trust. Some calls that succeeded in earlier versions will now refuse until the application supplies its trusted records.
+
+Task validation now checks additional signatures and relationships between records. Receipt verification preserves existing verdicts while reporting checks that remain unresolved. Upgrading alone does not change how an application that reads only `valid` treats a receipt.
+
+Review the [migration instructions](https://github.com/agent-passport-system/agent-passport-system/blob/v8.2.7/MIGRATION.md) before upgrading.
+
+### Security
+
+- `validateTaskUnit` checks the operator's signature on assignments and handoffs, the agent's acceptance signature, that evidence and deliverables come from the agent assigned to that role, that reviews are the operator's, that every record belongs to the task, and that each id is used once. Before, it accepted an assignment with a forged signature and evidence from an agent nobody had assigned. A unit that holds evidence and no assignment used to pass and is now refused.
+- `evaluateWitnessConsensus` counts only witnesses the pool names in `trustedWitnesses`, one answer for each key, and only answers signed for that pool and question. Before, one key under several names could reach consensus, and an answer to one question could be counted for another.
+- `loadGovernanceArtifact` counts an approval only when the policy's `approverPrincipals` binds its key to a principal, and counts each principal once. Before, one approval listed twice, or approvals from keys made for the purpose, met the threshold.
+- `checkDataFlow` accepts a permit only when the keys it carries belong to the principals it names. Before, a permit signed entirely by other keys allowed the flow.
+- `verifyAgentIdentitySync` and `verifyAgentIdentity` report `principal_endorsed` only for a principal key listed in `trustedPrincipals`, and the first one only for an endorsement of the same agent. Before, an endorsement from an unknown principal, or of another agent, raised the reported strength.
+
+### Added
+
+- `verifyReceiptContext` returns `checked`, `unresolved` and `coverage`. `valid: true` with `coverage: 'partial'` means that nothing failed, not that every check ran. The new optional context fields `trusted_signers` and `expected_action` are refused on a mismatch (`UNTRUSTED_SIGNER`, `ACTION_MISMATCH`). Without them the signer and the action stay unresolved. Verdicts for existing callers are unchanged, so a caller has to require `coverage: 'complete'` to know that every check ran and passed. `unresolved` names the checks that did not run. This is not a complete verification of authorization.
+- `verifyOffline` returns `contextCoverage` and `unresolvedChecks`. Its verdicts are unchanged.
+
+### Fixed
+
+- `validateTaskUnit` reports a malformed unit as invalid instead of throwing, and refuses records without the fields it compares or the other required top-level fields. It is not a full schema check: it does not look inside evidence `metadata` or completion `metrics`, or at the type of fields it only carries. A missing list of records still counts as an empty one.
+
 ## 8.2.6 (2026-12-23)
 
 ### Security

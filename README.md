@@ -37,6 +37,8 @@ flowchart LR
 npm install agent-passport-system
 ```
 
+**Upgrading to 8.2.7?** Some authority checks now refuse until your application names the parties it trusts. Read the [migration instructions for 8.2.7](https://github.com/agent-passport-system/agent-passport-system/blob/v8.2.7/MIGRATION.md) first. `MIGRATION.md` and `CHANGELOG.md` are also in the package.
+
 Also implemented in [Python](https://pypi.org/project/agent-passport-system/), [Go](https://pkg.go.dev/github.com/aeoess/agent-passport-go) and [Rust](https://crates.io/crates/agent-passport-system), each checked against this TypeScript reference through the conformance suite.
 
 Verify any receipt or evidence bundle in your browser at [agent-passport.org/verify.html](https://agent-passport.org/verify.html) (runs locally, nothing is uploaded). Machine-readable docs for agents are at [agent-passport.org/llms.txt](https://agent-passport.org/llms.txt).
