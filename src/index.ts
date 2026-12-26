@@ -873,6 +873,18 @@ export type {
   CredentialLifecyclePolicy,
 } from './types/governance.js'
 
+export {
+  GOVERNANCE_APPROVAL_CONTRACT,
+  authorizeGovernanceTransition, approveGovernanceTransition, checkGovernanceInForce, adoptGovernanceState,
+  checkHistoricalGovernanceApprovals, governanceArtifactDigest, governancePolicyDigest, governanceApprovalSignContent,
+} from './core/governance-transition.js'
+
+export type {
+  CurrentGovernance, GovernanceAdoption, GovernanceApprovalRejection, GovernanceCheck, GovernanceComparison, GovernanceInForceResult,
+  GovernanceReason, GovernanceState, GovernanceTransitionApproval, GovernanceTransitionPolicy, GovernanceTransitionReport, GovernanceTransitionResult,
+  HistoricalGovernanceApprovals,
+} from './types/governance-transition.js'
+
 
 // ── Obligations Model (Module 20) ──
 
