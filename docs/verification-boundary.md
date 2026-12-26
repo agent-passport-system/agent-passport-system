@@ -10,5 +10,14 @@ Verification APIs fall into two categories: authority-aware verification, where 
 - **Execution envelope verification.** `verifyExecutionEnvelope` takes `VerifyEnvelopeOptions`: `trustedSignerPublicKeys`, `originalDecision`, `evaluatorPublicKey`, the `expected` context, and optionally `maxDecisionAgeMs`.
 - **Decision artifact verification.** `verifyDecisionArtifact` takes the three anchors and the original intent and decision.
 - **Attribution consent verification.** `verifyAttributionConsent` and `checkArtifactCitations` require each party to be named by a self-certifying identifier that commits to the key beside it.
+- **Governance approvals.** `loadGovernanceArtifact` counts an approval only under the policy's `approverPrincipals`.
+- **Cross-principal permits.** `checkDataFlow` takes `resolvePrincipalKey` when principal ids are names. An id that is itself a public key is its own binding.
+- **Principal endorsements.** `verifyAgentIdentitySync` and `verifyAgentIdentity` report `principal_endorsed` only under `trustedPrincipals`.
+- **Witness consensus.** `evaluateWitnessConsensus` counts only witnesses in the pool's `trustedWitnesses`, for the pool's own question. It does not establish that an answer is recent or still true.
+
+## Results that need a second look
+
+- **Receipt context.** `verifyReceiptContext` reports `valid` when no check that ran failed. `coverage` is `complete` only when every check ran and passed, and `unresolved` names the ones that did not run. Neither verifies the delegation chain behind the receipt.
+- **Task units.** `validateTaskUnit` checks signatures and the links between records under the operator the brief names. The caller compares that operator with its own record. It is not a full schema check. `getTaskStatus` only reads what the records say and verifies nothing, so call `validateTaskUnit` first.
 
 Artifact timestamps at a verification boundary must be readable RFC 3339 instants with an explicit offset or `Z`.
