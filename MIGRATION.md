@@ -18,8 +18,9 @@ Two problems in governance changes are fixed. Both exist in every release from 1
 |---|---|
 | for a change that needs approvals | `valid` is false. Collect new approvals and use `authorizeGovernanceTransition` |
 | for a first load | Pass `null` as the third argument. Leaving it out no longer means that nothing is in force |
+| at a restart, for rules already in force | Do not load them again, because that is not a change. Keep them where the issuer cannot write, and check them with `adoptGovernanceState` once and `checkGovernanceInForce` at each start. `verifyGovernanceArtifact` checks them without a stored state. Loading version 2 or later with `null` is refused |
 | for a harmless change | Add `classifyChange` to the policy, with your own comparison of the old and new rules |
-| for the same rules with a new version | Nothing, if the type, issuer, lifecycle and metadata are also the same. The dates are not compared |
+| for the same rules with a new version | Nothing, if the type, issuer, lifecycle, metadata and unknown members are also the same. The dates and the issuer's flags are not compared |
 | with `blockWeakeningWithoutApproval: false` | Nothing. Changes are not guarded |
 
 `approverPrincipals` in this policy has no effect any more. `approverAuthority: 'established'` is not returned.
@@ -27,7 +28,7 @@ Two problems in governance changes are fixed. Both exist in every release from 1
 **To move an existing system:**
 
 1. Review the rules you run today by hand, and above all every change that loaded without a label or on old approvals. This release does not confirm them.
-2. Record them once with `adoptGovernanceState`. This is a starting point and not an authorization of those rules, and the mark stays on every later state.
+2. Record them once with `adoptGovernanceState`. It refuses rules whose issuer signature does not verify or whose dates have no time and offset. Have those signed again first. This is a starting point and not an authorization of those rules, and the mark stays on every later state.
 3. Store the state where the issuer cannot write, and give it a compare and set.
 4. Write the new policy: a name for the system, a revision, issuers and approvers with their principals, and the longest approval window.
 5. Ask the approvers to sign again with `approveGovernanceTransition`. Old approvals cannot be converted.

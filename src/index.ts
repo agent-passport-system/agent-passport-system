@@ -884,7 +884,7 @@ export {
 
 export type {
   CurrentGovernance, GovernanceAdoption, GovernanceApprovalRejection, GovernanceCheck, GovernanceComparison, GovernanceInForceResult,
-  GovernanceReason, GovernanceState, GovernanceTransitionApproval, GovernanceTransitionPolicy, GovernanceTransitionResult,
+  GovernanceReason, GovernanceState, GovernanceTransitionApproval, GovernanceTransitionPolicy, GovernanceTransitionReport, GovernanceTransitionResult,
   HistoricalGovernanceApprovals,
 } from './types/governance-transition.js'
 

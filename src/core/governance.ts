@@ -244,7 +244,7 @@ function resolveChange(
   if (!previous) {
     // Only `null` says that nothing is in force. Leaving the argument out says nothing, and an artifact
     // that names a predecessor cannot be judged without it.
-    if (previous === undefined || artifact.previousArtifactId || artifact.previousVersion) return unknown
+    if (previous !== null || artifact.previousArtifactId || artifact.previousVersion) return unknown
     return { ...declared, classification: 'initial' }
   }
   if (sameRules(artifact, previous)) return { ...declared, classification: 'unchanged' }
@@ -281,7 +281,8 @@ const CHANGE_TYPES: readonly unknown[] = ['strengthening', 'neutral', 'weakening
  *  makes a change load here when the policy asks for approvals: use `authorizeGovernanceTransition`.
  *
  *  @param previousArtifact the artifact in force from your own records, or `null` when nothing is in
- *    force yet. Leaving it out is not a first load: the change is then held to the removal threshold. */
+ *    force yet. Leaving it out is not a first load: the change is then held to the removal threshold.
+ *    Rules that are already in force are not loaded again at a restart, see MIGRATION.md. */
 export function loadGovernanceArtifact(
   envelope: GovernanceEnvelope,
   policy: GovernanceLoadPolicy,

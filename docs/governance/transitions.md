@@ -21,41 +21,85 @@ These are four different states. Installing the package reaches only the first o
 
 ## Example
 
+This code is tested. The store is yours to write.
+
 ```ts
 import {
-  authorizeGovernanceTransition, approveGovernanceTransition, checkGovernanceInForce,
+  authorizeGovernanceTransition, checkGovernanceInForce,
+  type CurrentGovernance, type GovernanceArtifact, type GovernanceComparison,
+  type GovernanceTransitionApproval, type GovernanceTransitionPolicy,
 } from 'agent-passport-system'
 
-const policy = {
+/** Your database. A transaction that throws must leave nothing behind. */
+export interface Transaction {
+  read(): Promise<{ current: CurrentGovernance; policy: GovernanceTransitionPolicy }>
+  /** One atomic step. It writes `to` and returns true only if the stored sequence and digest are still
+   *  those of `from`, or, when `from.established` is false, only if nothing is stored. */
+  replace(from: CurrentGovernance, to: CurrentGovernance): Promise<boolean>
+}
+export interface Store {
+  transaction<T>(work: (tx: Transaction) => Promise<T>): Promise<T>
+  read: Transaction['read']
+  /** A clock you trust, as RFC 3339. */
+  now(): string
+}
+
+/** Your comparison, declared in the policy as { id: 'rule-lines', version: '1' }. Here a rule is a line,
+ *  and anything outside the text counts as a removal. */
+const compareRuleLines: GovernanceComparison = (current, proposed) => {
+  const rest = (a: GovernanceArtifact) => JSON.stringify([a.artifactType, a.credentialLifecycle, a.metadata, a.expiresAt])
+  const next = proposed.content.split('\n')
+  const removals = current.content.split('\n').filter(line => !next.includes(line))
+  if (rest(current) !== rest(proposed)) removals.push('something outside the text changed')
+  return { changeType: removals.length > 0 ? 'weakening' : 'strengthening', removals }
+}
+
+/** Authorize and commit, in one transaction that also reads the policy. */
+export async function applyChange(store: Store, proposed: GovernanceArtifact, approvals: GovernanceTransitionApproval[]): Promise<void> {
+  await store.transaction(async tx => {
+    const { current, policy } = await tx.read()
+    const answer = authorizeGovernanceTransition({ current, proposed, approvals, policy, now: store.now(), classifyChange: compareRuleLines })
+    if (answer.decision !== 'authorized') throw new Error(`${answer.decision}: ${answer.reasons.join(', ')}`)
+    if (!await tx.replace(current, { established: true, state: answer.proposedState, artifact: proposed })) {
+      throw new Error('the state changed, ask again')
+    }
+    // The answer may have run out while the store was working. Throwing takes the change back.
+    if (answer.validUntil !== null && Date.parse(store.now()) >= Date.parse(answer.validUntil)) throw new Error('too late, ask again')
+  })
+}
+
+/** Call this before a decision that depends on the rules, and not only when the process starts. */
+export async function rulesInForce(store: Store): Promise<GovernanceArtifact> {
+  const { current, policy } = await store.read()
+  if (!current.established) throw new Error('no rules are established')
+  const { state, artifact } = current
+  const { answer } = checkGovernanceInForce({ governanceDomain: policy.governanceDomain, state, artifact, now: store.now() })
+  if (answer !== 'in_force') throw new Error(`the rules are not in force: ${answer}`)
+  return artifact
+}
+```
+
+The policy, and what an approver does:
+
+```ts
+const policy: GovernanceTransitionPolicy = {
   governanceDomain: 'example/prod',              // one name for each governed system
-  revision: '2026-12-27.1',                      // new value whenever the policy changes
+  revision: '2026-12-27.1',                      // new value whenever a policy takes effect
   issuers: { [issuerKey]: 'iris' },
   approvers: { [aliceKey]: 'alice', [bobKey]: 'bob' },
   approvalsForRemoval: 2, approvalsForWeakening: 1, approvalsForOther: 0,
   maxApprovalSeconds: 86400,
-  establishment: { approvals: 2 },
+  establishment: { approvals: 2 },               // or { artifactDigest } for one exact first artifact
   issuerMayApprove: false,
-  comparison: { id: 'rule-lines', version: '1' }, // or null when you have none
+  comparison: { id: 'rule-lines', version: '1' }, // or null, and then pass no classifyChange
 }
 
-// An approver signs, with the state and policy from their own view of the system.
+// `current` and `policy` come from the approver's own view of the system, not from whoever asks.
 const approval = approveGovernanceTransition({
-  current, proposed, policy, approver: { principalId: 'alice', publicKey: aliceKey, privateKey: alicePrivateKey },
+  current, proposed, policy,
+  approver: { principalId: 'alice', publicKey: aliceKey, privateKey: alicePrivateKey },
   approvedAt: '2026-12-27T09:00:00Z', expiresAt: '2026-12-27T17:00:00Z',
 })
-
-// The application decides.
-const current = await store.read()               // { established: true, state, artifact } or { established: false }
-const answer = authorizeGovernanceTransition({ current, proposed, approvals, policy, now, classifyChange: compareRuleLines })
-if (answer.decision !== 'authorized') throw new Error(answer.reasons.join(', '))
-
-// It commits only if the stored sequence and digest are still the ones that were checked.
-const committed = await store.compareAndSet(current, { established: true, state: answer.proposedState, artifact: proposed })
-if (!committed) throw new Error('the state changed, ask again')
-
-// A process that loads the rules checks what it loaded, and checks again later.
-const { state, artifact } = await store.read()
-if (checkGovernanceInForce({ state, artifact, now }).answer !== 'in_force') refuseToAct()
 ```
 
 ## The answer
@@ -63,8 +107,8 @@ if (checkGovernanceInForce({ state, artifact, now }).answer !== 'in_force') refu
 `decision` is one of three words. Read it, and never treat the presence of a result as approval.
 
 - `authorized`: commit `proposedState` before `validUntil`, or ask again. `validUntil` is null when no date limits the answer. The state and the policy limit it in every case.
-- `refused`: `reasons` says why, and `rejected` gives one reason for each approval that did not count.
-- `indeterminate`: you left something out, for example the current state, the time, or the comparison your policy names. A missing current state is never read as a first establishment.
+- `refused`: `reasons` says why, and `rejected` gives one reason for each approval that did not count. When the artifact cannot be read, or its content does not match its hash, the approvals are not looked at and both lists are empty.
+- `indeterminate`: you left something out or supplied something unreadable, for example the current state, the time, the policy, the list of approvals, or the comparison your policy names. Passing a comparison that the policy does not name gives this answer too. A missing current state is never read as a first establishment.
 
 A change with a later `effectiveFrom` is refused until that time. To schedule one, keep the artifact and its approvals and ask again when the time comes. The approvals have to be open then.
 
@@ -72,7 +116,9 @@ A change with a later `effectiveFrom` is refused until that time. To schedule on
 
 For a first establishment, your policy fixes it: one exact artifact, or a number of approvals. The issuer's label and unknown members change nothing there, and `uninterpretedMembers` still names them.
 
-For every later change, your comparison of the old rules with the new ones decides. Without a comparison, every change needs `approvalsForRemoval`. The issuer's own label can raise the number and never lower it. A member of the artifact that this SDK version does not know also raises it to `approvalsForRemoval`, because nobody compared what it means, and `uninterpretedMembers` names it.
+For every later change, your comparison of the old rules with the new ones decides. Without a comparison, every change needs `approvalsForRemoval`. The issuer's own label can raise the number and never lower it. A member that this SDK version does not know, in the rules in force or in the new ones, also raises it to `approvalsForRemoval`, because nobody compared what it means. That includes dropping one. `uninterpretedMembers` names it.
+
+Your comparison answers `strengthening`, `neutral`, `weakening` or `mixed`, and lists what was removed. `mixed`, or any removal, needs `approvalsForRemoval`. Another answer, or an exception, refuses the change with `COMPARISON_FAILED`. The two artifacts it receives are frozen, so copy a list before you sort it. An issuer that sets `breaking` raises the number to at least `approvalsForWeakening`.
 
 Compare what each rule says. `classifyGovernanceChange` compares identifiers, so it misses a rule that keeps its name and loses its force. A comparison also has to look at the type, the dates, the metadata and the credential lifecycle when they matter to your system. The SDK reads only the dates.
 
@@ -83,8 +129,8 @@ Principals are the names your policy gives to keys. One person behind two names 
 `authorizeGovernanceTransition` keeps no state and reads no clock. Your application has to:
 
 1. Store the current state where the issuer cannot write. If the store is empty when it should not be, or cannot be read, stop. Answering `{ established: false }` then would reopen the first establishment.
-2. Commit with a compare and set on the old sequence and digest. Two changes can both be authorized from one state, and the same approvals give the same answer until a commit. Only this step stops the second one. The store has to do it as one atomic step, must not lose a confirmed write, and every writer has to use it.
-3. Keep the state, the policy and the time it checked true until the commit. If the policy or an approver key changed in between, ask again. The simplest way is to authorize and commit in one database transaction that also reads the policy.
+2. Commit with a compare and set on the old sequence and digest. For a first establishment there is nothing to compare, so write only if nothing is stored. Two changes can both be authorized from one state, and the same approvals give the same answer until a commit. Only this step stops the second one. The store has to do it as one atomic step, must not lose a confirmed write, and every writer has to use it.
+3. Keep the state, the policy and the time it checked true until the commit. If the policy or an approver key changed in between, ask again. The simplest way is to authorize and commit in one database transaction that also reads the policy, and to compare the clock with `validUntil` as its last step, as the example does.
 4. Give the policy a new `revision` every time it takes effect. That also withdraws approvals that are still open.
 5. Take the time from a clock you trust.
 6. Show approvers the real difference between the two artifacts.
@@ -93,9 +139,11 @@ Principals are the names your policy gives to keys. One person behind two names 
 
 ## Moving an existing system
 
-`adoptGovernanceState` records the rules you already run, so that later changes have a starting point. It checks that the artifact is intact. **It does not authorize those rules, now or for the past.** They may have been loaded through the problems that this contract fixes, so review them by hand first.
+`adoptGovernanceState` records the rules you already run, so that later changes have a starting point. It checks that the artifact can be read, that its content matches its hash and that its issuer signed it. It does not check who the issuer is. **It does not authorize those rules, now or for the past.** They may have been loaded through the problems that this contract fixes, so review them by hand first.
 
 The mark stays. Every later state carries `adoption`, with the sequence and the time at which the rules were recorded, and `checkGovernanceInForce` returns it. Keep it in your reports and do not describe the rules before that point as approved.
+
+It refuses rules whose dates are not RFC 3339 with a time and an offset, such as `2026-01-01`, because they could never be found in force. `loadGovernanceArtifact` accepted such an `effectiveFrom`. Have the issuer sign the same rules again with full dates, and adopt those.
 
 ## Old approvals
 
@@ -127,7 +175,8 @@ An approval signs the RFC 8785 JCS bytes of these members, in UTF-8, with Ed2551
 - Every digest is `sha256` over the JCS bytes of `{ "domain": tag, "value": value }`. The tags are `aps:governance-artifact-digest:v1` and `aps:governance-policy-digest:v1`.
 - The artifact digest covers every member except `content`, which `contentHash` stands for, and the issuer's `signature`. Unknown members and members that are `null` are covered. The issuer's own signature leaves out members that are `null`, so two artifacts can share a signature and never a digest.
 - The policy digest covers the whole policy object, and a policy with an unknown member is not used.
-- Keys in policies and approvals are 64 lower case hexadecimal characters. The `issuer` of an artifact keeps its published format, which allows upper case, and is compared without regard to case. Times are RFC 3339 with `Z` or an offset.
-- Input has to be plain JSON data: no accessors, no class instances, no unpaired surrogates, no integers outside the safe range, at most 64 levels deep. `-0` is read as `0`.
+- Keys in policies and approvals are 64 lower case hexadecimal characters. The `issuer` of an artifact keeps its published format, which allows upper case, and is compared without regard to case. Times are RFC 3339 with a time and `Z` or an offset, and at most nine digits after the second. They are compared to the millisecond, and further digits are cut off.
+- Input has to be plain JSON data: no accessors, no class instances, no unpaired surrogates, no integers outside the safe range, at most 64 levels deep. `-0` is read as `0`. An approval that breaks this does not count and gets the reason `NOT_USABLE`, and the others are still read.
+- One key cannot stand for two principals, also not once as an issuer and once as an approver. Such a policy is not used.
 
 A digest shows that two parties mean the same data. It does not show that they read it the same way. Other implementations have to agree on the list above, and on what each member means, before they accept each other's approvals. [`governance-transition-v1.json`](https://github.com/agent-passport-system/agent-passport-system/blob/main/fixtures/governance-transition/governance-transition-v1.json) holds test cases with the expected answers and signed bytes.

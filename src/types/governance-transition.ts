@@ -89,7 +89,9 @@ export type GovernanceCheck = 'passed' | 'failed' | 'not_run'
 export type GovernanceReason =
   // Something the relying party has to supply is missing or unreadable: `indeterminate`.
   | 'TIME_NOT_SUPPLIED' | 'POLICY_NOT_USABLE' | 'STATE_NOT_SUPPLIED' | 'STATE_NOT_USABLE'
-  | 'STATE_ARTIFACT_MISMATCH' | 'STATE_OF_ANOTHER_DOMAIN' | 'COMPARISON_NOT_SUPPLIED'
+  | 'STATE_ARTIFACT_MISMATCH' | 'STATE_OF_ANOTHER_DOMAIN' | 'APPROVALS_NOT_SUPPLIED'
+  // The policy names a comparison and none was passed, or one was passed that the policy does not name.
+  | 'COMPARISON_NOT_SUPPLIED' | 'COMPARISON_NOT_DECLARED'
   // The proposal does not pass: `refused`.
   | 'ARTIFACT_NOT_USABLE' | 'CONTENT_HASH_MISMATCH' | 'ISSUER_SIGNATURE_INVALID' | 'ISSUER_NOT_ACCEPTED'
   | 'PREDECESSOR_MISMATCH' | 'NO_CHANGE' | 'NOT_YET_EFFECTIVE' | 'ARTIFACT_EXPIRED'
@@ -100,13 +102,19 @@ export type GovernanceApprovalRejection =
   | 'ANOTHER_POLICY' | 'APPROVER_NOT_AUTHORIZED' | 'PRINCIPAL_MISMATCH' | 'ISSUER_IS_APPROVER'
   | 'WINDOW_NOT_OPEN' | 'WINDOW_EXPIRED' | 'WINDOW_TOO_LONG' | 'SIGNATURE_INVALID' | 'PRINCIPAL_ALREADY_COUNTED'
 
-/** The answer for the supplied state, policy and time, and for nothing after them. */
-export interface GovernanceTransitionResult {
+/** The answer for the supplied state, policy and time, and for nothing after them.
+ *
+ *  `authorized`: this transition satisfies the policy now. Nothing changed yet, and it is not permission
+ *  to use the new rules. The application first commits `proposedState` with a compare and set on the
+ *  current sequence and digest.
+ *  `refused`: it does not satisfy the policy. `indeterminate`: the relying party left something out, or
+ *  supplied something unreadable. */
+export type GovernanceTransitionResult = GovernanceTransitionReport & (
+  | { decision: 'authorized'; proposedState: GovernanceState }
+  | { decision: 'refused' | 'indeterminate'; proposedState: null })
+
+export interface GovernanceTransitionReport {
   contract: typeof GOVERNANCE_APPROVAL_CONTRACT
-  /** `authorized`: this transition satisfies the policy now. Nothing changed yet, and it is not
-   *  permission to use the new rules. The application commits `proposedState` first.
-   *  `refused`: it does not. `indeterminate`: the relying party left something out. */
-  decision: 'authorized' | 'refused' | 'indeterminate'
   reasons: GovernanceReason[]
   checks: {
     artifact: GovernanceCheck
@@ -124,25 +132,23 @@ export interface GovernanceTransitionResult {
     comparison: { id: string; version: string } | null
     /** What the comparison answered, so that a later review can run it again on the two artifacts. */
     comparisonAnswer: { changeType: string; removals: string[] } | null
-    /** The issuer's own label asked for more than the comparison did. */
+    /** The issuer's own label, or its `breaking` flag, asked for more than the comparison did. */
     raisedByIssuerLabel: boolean
   } | null
-  /** One entry for each principal that counted. */
+  /** One entry for each principal that counted. Empty when evaluation stopped before the approvals. */
   counted: Array<{ principalId: string; publicKey: string; expiresAt: string }>
   rejected: Array<{ index: number; reason: GovernanceApprovalRejection }>
-  /** Top level members of the artifact that this version does not know. The digest covers them and
-   *  nothing here interprets them, so their presence holds the change to the removal threshold. */
+  /** Top level members that this version does not know, in the artifact in force or in the proposed one.
+   *  The digest covers them and nothing here interprets them, so for a later change they hold it to the
+   *  removal threshold, also when one is dropped. */
   uninterpretedMembers: string[]
   /** Exceptions the policy used. */
   exceptions: Array<'ISSUER_APPROVAL_COUNTED'>
   policy: { revision: string; digest: string } | null
   evaluatedAt: string | null
-  /** Commit before this moment, or ask again. Null means that no date limits the answer. The state and
+  /** Commit before this moment, or ask again. Given in UTC, to the millisecond. Null means that no date limits the answer. The state and
    *  the policy revision limit it in every case. */
   validUntil: string | null
-  /** The state to commit with a compare and set on the current sequence and digest. Only present when
-   *  authorized, and not the state until it is committed. */
-  proposedState: GovernanceState | null
 }
 
 /** Point in time answer for one process loading its rules. It is not continuous enforcement. */

@@ -76,8 +76,9 @@ export interface GovernanceVerification {
   weakeningApproved: boolean   // false when the change needs approvals under this policy
   /** Whether the kind of change was established by the relying party.
    *  'initial': the caller passed null, so nothing is in force, and the new one names none.
-   *  'unchanged': everything equals the artifact in force except version numbers, IDs, the
-   *  issuer's label and the dates. Compare the dates yourself if they matter.
+   *  'unchanged': everything equals the artifact in force except version numbers, IDs, the dates,
+   *  and what the issuer says about the change (`changeType`, its three lists, `breaking`,
+   *  `rollbackAllowed`, `supersedes`). Compare the dates yourself if they matter.
    *  'established': `policy.classifyChange` compared the two.
    *  'not_established': they differ, or the artifact in force is missing, and
    *  nothing but the issuer's label says how. Held to the removal threshold. */

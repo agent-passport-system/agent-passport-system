@@ -19,7 +19,7 @@ import {
   GOVERNANCE_APPROVAL_CONTRACT,
   type CurrentGovernance, type GovernanceApprovalRejection, type GovernanceComparison,
   type GovernanceInForceResult, type GovernanceReason, type GovernanceState,
-  type GovernanceTransitionApproval, type GovernanceTransitionPolicy, type GovernanceTransitionResult,
+  type GovernanceTransitionApproval, type GovernanceTransitionPolicy, type GovernanceTransitionReport, type GovernanceTransitionResult,
   type HistoricalGovernanceApprovals,
 } from '../types/governance-transition.js'
 
@@ -71,6 +71,13 @@ function read<T>(value: T): T | null {
   try { return value === undefined ? null : snapshot(value) } catch { return null }
 }
 
+function readEntry(list: readonly unknown[], i: number): unknown {
+  try { return read(list[i]) } catch { return null }
+}
+
+/** The last moment of the year 9999. An offset can put an expiry after it, and RFC 3339 cannot write that. */
+const LAST_WRITABLE = 253402300799999
+
 function digest(domain: string, value: unknown): string {
   return 'sha256:' + createHash('sha256').update(canonicalizeJCSForWrite({ domain, value }), 'utf8').digest('hex')
 }
@@ -80,14 +87,15 @@ function digest(domain: string, value: unknown): string {
 const ARTIFACT_TYPES = ['floor', 'policy', 'config', 'delegation-template', 'custom']
 const textOrNull = (v: unknown) => v === null || typeof v === 'string'
 const isFlag = (v: unknown) => typeof v === 'boolean'
+const isTime = (v: unknown) => parseRfc3339(v).ok
 const ARTIFACT_MEMBERS: Record<string, (v: unknown) => boolean> = {
   artifactId: isText, artifactType: v => ARTIFACT_TYPES.includes(v as string), version: isText,
   previousVersion: textOrNull, previousArtifactId: textOrNull,
   contentHash: v => typeof v === 'string' && KEY.test(v), content: v => typeof v === 'string',
   issuer: v => typeof v === 'string' && KEY.test(v.toLowerCase()),
-  effectiveFrom: isText, expiresAt: textOrNull, breaking: isFlag, supersedes: textOrNull, rollbackAllowed: isFlag,
+  effectiveFrom: isTime, expiresAt: v => v === null || isTime(v), breaking: isFlag, supersedes: textOrNull, rollbackAllowed: isFlag,
   changeType: isText, additions: isTexts, modifications: isTexts, removals: isTexts, metadata: isRecord,
-  createdAt: isText, signature: isText,
+  createdAt: isTime, signature: isText,
 }
 const OPTIONAL_ARTIFACT_MEMBERS: Record<string, (v: unknown) => boolean> = { credentialLifecycle: isRecord }
 
@@ -189,14 +197,18 @@ function readCurrent(input: CurrentGovernance | undefined | null, governanceDoma
 }
 
 /** Record rules that are already in force, when a system moves to this contract. It checks that the
- *  artifact is intact and nothing else. It does not authorize it, now or for the past, and the mark
- *  stays on every later state. Review the rules by hand before you record them. */
+ *  artifact is usable, that its content matches its hash and that its issuer signed it. It does not check
+ *  who the issuer is, or that the dates are open, and it does not authorize the rules, now or for the
+ *  past. The mark stays on every later state. Review the rules by hand before you record them. */
 export function adoptGovernanceState(input: { governanceDomain: string; artifact: GovernanceArtifact; recordedAt: string }): GovernanceState {
   const { governanceDomain, recordedAt } = input
   if (!isText(governanceDomain)) throw new TypeError('a governance domain is required')
   if (!parseRfc3339(recordedAt).ok) throw new TypeError('recordedAt is not a readable time')
+  const artifact = snapshot(input.artifact)
+  const digestOf = governanceArtifactDigest(artifact)
+  if (!issuerSigned(artifact)) throw new Error('the issuer signature does not verify')
   return Object.freeze({
-    governanceDomain, sequence: 1, digest: governanceArtifactDigest(input.artifact), origin: 'adopted' as const,
+    governanceDomain, sequence: 1, digest: digestOf, origin: 'adopted' as const,
     adoption: Object.freeze({ sequence: 1, recordedAt }),
   })
 }
@@ -207,7 +219,7 @@ const APPROVAL_MEMBERS = ['domain', 'governanceDomain', 'transition', 'policy', 
 
 /** The exact text an approver signs. */
 export function governanceApprovalSignContent(approval: Omit<GovernanceTransitionApproval, 'signature'>): string {
-  const { domain, governanceDomain, transition, policy, approver, approvedAt, expiresAt } = approval
+  const { domain, governanceDomain, transition, policy, approver, approvedAt, expiresAt } = snapshot(approval)
   return canonicalizeJCSForWrite({ domain, governanceDomain, transition, policy, approver, approvedAt, expiresAt })
 }
 
@@ -259,6 +271,8 @@ function usableApproval(a: unknown): a is GovernanceTransitionApproval {
 
 // ── the requirement ────────────────────────────────────────────────────────
 
+/** What a comparison may answer. */
+const COMPARISON_TYPES = ['strengthening', 'neutral', 'weakening', 'mixed']
 const LEVEL = { other: 0, weakening: 1, removal: 2 } as const
 type Kind = keyof typeof LEVEL
 const higher = (a: Kind, b: Kind): Kind => LEVEL[a] >= LEVEL[b] ? a : b
@@ -285,13 +299,13 @@ export function authorizeGovernanceTransition(input: {
   /** Required exactly when the policy declares a `comparison`. */
   classifyChange?: GovernanceComparison
 }): GovernanceTransitionResult {
-  const r: GovernanceTransitionResult = {
+  const r: GovernanceTransitionReport & { decision: GovernanceTransitionResult['decision']; proposedState: GovernanceState | null } = {
     contract: GOVERNANCE_APPROVAL_CONTRACT, decision: 'indeterminate', reasons: [],
     checks: { artifact: 'not_run', issuer: 'not_run', predecessor: 'not_run', dates: 'not_run', approvals: 'not_run' },
     requirement: null, counted: [], rejected: [], uninterpretedMembers: [], exceptions: [], policy: null,
     evaluatedAt: null, validUntil: null, proposedState: null,
   }
-  const incomplete = (reason: GovernanceReason) => { r.reasons.push(reason); return r }
+  const incomplete = (reason: GovernanceReason) => { r.reasons.push(reason); return r as GovernanceTransitionResult }
 
   // 1. What the relying party has to supply.
   let args: { current: unknown; proposed: unknown; approvals: unknown; policy: unknown; now: unknown; classifyChange: unknown }
@@ -310,7 +324,9 @@ export function authorizeGovernanceTransition(input: {
   const current = readCurrent(args.current as CurrentGovernance, policy.governanceDomain)
   if (typeof current === 'string') return incomplete(current)
   const compare = args.classifyChange
-  if ((policy.comparison !== null) !== (typeof compare === 'function')) return incomplete('COMPARISON_NOT_SUPPLIED')
+  if (policy.comparison !== null && typeof compare !== 'function') return incomplete('COMPARISON_NOT_SUPPLIED')
+  if (policy.comparison === null && compare !== undefined) return incomplete('COMPARISON_NOT_DECLARED')
+  if (!Array.isArray(args.approvals)) return incomplete('APPROVALS_NOT_SUPPLIED')
 
   // 2. The proposed artifact. Without a usable one there is nothing to approve.
   r.decision = 'refused'
@@ -319,7 +335,7 @@ export function authorizeGovernanceTransition(input: {
   if (!usableArtifact(proposed)) { r.checks.artifact = 'failed'; return incomplete('ARTIFACT_NOT_USABLE') }
   if (!contentMatches(proposed)) { r.checks.artifact = 'failed'; return incomplete('CONTENT_HASH_MISMATCH') }
   try { to = digest(ARTIFACT_DIGEST_DOMAIN, withoutContentAndSignature(proposed)) } catch { r.checks.artifact = 'failed'; return incomplete('ARTIFACT_NOT_USABLE') }
-  r.uninterpretedMembers = uninterpreted(proposed)
+  r.uninterpretedMembers = [...new Set([...uninterpreted(proposed), ...(current.from === null ? [] : uninterpreted(current.artifact))])].sort()
   const fail = (check: keyof typeof r.checks, reason: GovernanceReason) => { r.checks[check] = 'failed'; r.reasons.push(reason) }
   r.checks.artifact = 'passed'
   if (!issuerSigned(proposed)) fail('artifact', 'ISSUER_SIGNATURE_INVALID')
@@ -341,11 +357,8 @@ export function authorizeGovernanceTransition(input: {
   const effective = parseRfc3339(proposed.effectiveFrom)
   const expiry = proposed.expiresAt === null ? null : parseRfc3339(proposed.expiresAt)
   r.checks.dates = 'passed'
-  if (!effective.ok || (expiry && !expiry.ok)) fail('dates', 'ARTIFACT_NOT_USABLE')
-  else {
-    if (effective.ms > now.ms) fail('dates', 'NOT_YET_EFFECTIVE')
-    if (expiry?.ok && expiry.ms <= now.ms) fail('dates', 'ARTIFACT_EXPIRED')
-  }
+  if (!effective.ok || effective.ms > now.ms) fail('dates', 'NOT_YET_EFFECTIVE')
+  if (expiry && (!expiry.ok || expiry.ms <= now.ms)) fail('dates', 'ARTIFACT_EXPIRED')
 
   // 3. How many approvals. The issuer's label can raise the number and never lower it.
   let needed: number
@@ -360,9 +373,9 @@ export function authorizeGovernanceTransition(input: {
     if (typeof compare === 'function') {
       try {
         const own = read(compare(current.artifact, proposed)) as { changeType?: unknown; removals?: unknown } | null
-        if (!isRecord(own) || !isText(own.changeType) || !isTexts(own.removals)) throw new TypeError()
+        if (!isRecord(own) || !COMPARISON_TYPES.includes(own.changeType as string) || !isTexts(own.removals)) throw new TypeError()
         found = kindOf(own.changeType, own.removals); compared = true
-        comparisonAnswer = { changeType: own.changeType, removals: own.removals }
+        comparisonAnswer = { changeType: own.changeType as string, removals: own.removals }
       } catch { fail('approvals', 'COMPARISON_FAILED') }
     }
     let label = kindOf(proposed.changeType, proposed.removals)
@@ -376,7 +389,6 @@ export function authorizeGovernanceTransition(input: {
   // 4. Which approvals count: this system, this start, this artifact, this policy, an authorized
   //    principal, an open window and a valid signature. The checks that name a difference come before
   //    the signature, so an approval of something else says what it was for.
-  const list = read(args.approvals)
   const best = new Map<string, { index: number; publicKey: string; until: number; expiresAt: string }>()
   const reject = (index: number, reason: GovernanceApprovalRejection) => { r.rejected.push({ index, reason }) }
   const check = (a: unknown, index: number): void => {
@@ -406,7 +418,8 @@ export function authorizeGovernanceTransition(input: {
     if (known) reject(known.index, 'PRINCIPAL_ALREADY_COUNTED')
     best.set(principalId, { index, publicKey, until: until.ms, expiresAt: a.expiresAt })
   }
-  if (Array.isArray(list)) list.forEach(check)
+  // Each one is read by itself, so one that cannot be read does not hide the others.
+  for (let i = 0; i < args.approvals.length; i++) check(readEntry(args.approvals, i), i)
   r.rejected.sort((a, b) => a.index - b.index)
   const counted = [...best.entries()].sort((a, b) => b[1].until - a[1].until || (a[0] < b[0] ? -1 : 1))
   r.counted = counted.map(([principalId, v]) => ({ principalId, publicKey: v.publicKey, expiresAt: v.expiresAt }))
@@ -414,7 +427,7 @@ export function authorizeGovernanceTransition(input: {
   if (counted.length < needed) fail('approvals', 'NOT_ENOUGH_APPROVALS')
   else if (r.checks.approvals === 'not_run') r.checks.approvals = 'passed'
 
-  if (r.reasons.length > 0) return r
+  if (r.reasons.length > 0) return r as GovernanceTransitionResult
 
   // 5. Authorized, for this state, this policy and this time.
   const ends = [
@@ -422,30 +435,30 @@ export function authorizeGovernanceTransition(input: {
     ...(expiry?.ok ? [expiry.ms] : []),
   ]
   r.decision = 'authorized'
-  r.validUntil = ends.length > 0 ? formatRfc3339(Math.min(...ends)) : null
+  r.validUntil = ends.length > 0 ? formatRfc3339(Math.min(...ends, LAST_WRITABLE)) : null
   r.proposedState = {
     governanceDomain: policy.governanceDomain, sequence: (current.from?.sequence ?? 0) + 1, digest: to,
     origin: current.from === null ? 'established' : 'transition',
     adoption: current.from === null ? null : current.state.adoption,
   }
-  return r
+  return r as GovernanceTransitionResult
 }
 
 /** Is this artifact the committed one, and inside its own dates, at this moment? Call it when a process
  *  loads the rules, with the state read from the store just before. The answer holds for that moment. It
  *  does not watch anything: a state committed a second later, or an expiry, ends it without notice. A
  *  process that keeps running has to read the state again before the decisions that depend on it. */
-export function checkGovernanceInForce(input: { state: GovernanceState; artifact: GovernanceArtifact; now: string }): GovernanceInForceResult {
+export function checkGovernanceInForce(input: { governanceDomain: string; state: GovernanceState; artifact: GovernanceArtifact; now: string }): GovernanceInForceResult {
   const out: GovernanceInForceResult = { answer: 'indeterminate', checkedAt: null, expiresAt: null, adoption: null }
   try {
     const state = snapshot(input.state), artifact = read(input.artifact), at = input.now, now = parseRfc3339(at)
-    if (!now.ok || !usableState(state)) return out
+    if (!now.ok || !usableState(state) || artifact === null || state.governanceDomain !== input.governanceDomain) return out
     out.checkedAt = at
     out.adoption = state.adoption
     let same = false
-    try { same = governanceArtifactDigest(artifact as GovernanceArtifact) === state.digest } catch { same = false }
+    try { same = governanceArtifactDigest(artifact) === state.digest } catch { same = false }
     if (!same) { out.answer = 'not_committed'; return out }
-    const a = artifact as GovernanceArtifact
+    const a = artifact
     const effective = parseRfc3339(a.effectiveFrom), expiry = a.expiresAt === null ? null : parseRfc3339(a.expiresAt)
     if (!effective.ok || (expiry && !expiry.ok)) return out
     out.expiresAt = a.expiresAt
@@ -465,8 +478,8 @@ export function checkHistoricalGovernanceApprovals(input: {
   /** Principal of each key, from your own records of that time. */
   approverPrincipals?: Record<string, string>
 }): HistoricalGovernanceApprovals {
-  const artifact = read(input.artifact), approvals = read(input.approvals), who = input.approverPrincipals ? read(input.approverPrincipals) : null
-  const good = isRecord(artifact) && Array.isArray(approvals)
+  const artifact = read(input.artifact), approvals = Array.isArray(input.approvals) ? input.approvals.map((_, i) => readEntry(input.approvals, i)) : [], who = input.approverPrincipals ? read(input.approverPrincipals) : null
+  const good = isRecord(artifact)
     ? (approvals as GovernanceApproval[]).filter(a => isRecord(a) && typeof a.approver === 'string' && verifyApproval(a as GovernanceApproval, artifact as unknown as GovernanceArtifact)) : []
   const names = who === null ? null : new Set(good.filter(a => Object.hasOwn(who, a.approver)).map(a => who[a.approver]))
   return { contract: 'artifact-approval-legacy', contentMatches: isRecord(artifact) && typeof artifact.content === 'string' && contentMatches(artifact as unknown as GovernanceArtifact), signaturesVerified: good.length, distinctPrincipals: names === null ? null : names.size, notCovered: LEGACY_NOT_COVERED }

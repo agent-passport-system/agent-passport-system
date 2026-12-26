@@ -17,7 +17,7 @@ Verification APIs fall into two categories: authority-aware verification, where 
 
 ## Results that need a second look
 
-- **Governance artifacts.** `valid` from `loadGovernanceArtifact` means that the artifact passed the caller's policy. It does not mean that a change was authorized, and approvals passed to it are never counted. `verifyApproval` and `checkHistoricalGovernanceApprovals` show who signed an artifact ID and a content hash, and nothing about the change. `checkGovernanceInForce` answers for the moment of the call.
+- **Governance artifacts.** `valid` from `loadGovernanceArtifact` means that the artifact passed the caller's policy. It does not mean that a change was authorized, and approvals passed to it are never counted. It does not read `effectiveFrom`, and it reads `createdAt` only when it compares two artifacts. `verifyApproval` and `checkHistoricalGovernanceApprovals` show who signed an artifact ID and a content hash, and nothing about the change. `checkGovernanceInForce` answers for the moment of the call.
 - **Receipt context.** `verifyReceiptContext` reports `valid` when no check that ran failed. `coverage` is `complete` only when every check ran and passed, and `unresolved` names the ones that did not run. Neither verifies the delegation chain behind the receipt.
 - **Task units.** `validateTaskUnit` checks signatures and the links between records under the operator the brief names. The caller compares that operator with its own record. It is not a full schema check. `getTaskStatus` only reads what the records say and verifies nothing, so call `validateTaskUnit` first.
 

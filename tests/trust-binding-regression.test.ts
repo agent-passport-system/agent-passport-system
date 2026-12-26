@@ -123,10 +123,18 @@ describe('governance kind of change', () => {
     const more = { requireApprovalsForRemoval: 0, requireApprovalsForWeakening: 1, classifyChange: byRules }
     for (const changeType of ['weakening', 'mixed', 'neutral']) assert.equal(load(next({ changeType }), more).valid, false)
   })
+  it('rules already in force are checked and not loaded again at a restart', () => {
+    const v2 = next({ content: 'F-001\nF-002\nF-003' }) // needs its predecessor to be judged as a change
+    assert.equal(load(v2, {}, [], null).valid, false)
+    assert.equal(A.verifyGovernanceArtifact(v2).valid, true)
+    const state = A.adoptGovernanceState({ governanceDomain: 'x', artifact: v2, recordedAt: '2026-12-26T00:00:00Z' })
+    assert.equal(A.checkGovernanceInForce({ governanceDomain: 'x', state, artifact: v2, now: new Date().toISOString() }).answer, 'in_force')
+  })
   it('does not take a missing predecessor for a first load', () => {
     const env = A.createGovernanceEnvelope(v1), policy = { ...A.DEFAULT_LOAD_POLICY, allowedIssuers: [issuer.publicKey] }
     assert.equal(A.loadGovernanceArtifact(env, policy, null).valid, true)
     const r = A.loadGovernanceArtifact(env, policy); assert.equal(r.valid, false); assert.match(r.errors.join(), /pass it, or null/)
+    for (const nothing of [undefined, false, 0, '', NaN]) assert.equal(A.loadGovernanceArtifact(env, policy, nothing as never).valid, false, String(nothing))
   })
   it('counts another type, lifecycle, issuer or metadata as a change even when the content is the same', () => {
     const same = { content: v1.content }, other = k()
