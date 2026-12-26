@@ -23,6 +23,8 @@ export {
 export {
   verifyReceiptContext,
   CRYPTO_LAYER_REASONS,
+  CONTEXT_CHECKS,
+  type ContextCheck,
   type RejectReason,
   type ReceiptContext,
   type ContextVerifyResult,
