@@ -1,3 +1,38 @@
+# 10.0.2: approvals cover the change
+
+Two problems in governance changes are fixed. Both exist in every release from 1.15.0 to 10.0.1.
+
+- `loadGovernanceArtifact` took the kind of change from the issuer. A removal without a label loaded with no approvals.
+- An approval signed an artifact ID and a content hash, and not the change. Genuine approvals could be used again for another predecessor, type, lifecycle, date, issuer or system.
+
+**Installing this release does not give your application the new guarantee.** There are four different states:
+
+1. **The package is installed.** Changes that need approvals stop loading through `loadGovernanceArtifact`, whatever approvals they carry.
+2. **You keep using `loadGovernanceArtifact`.** It still loads changes your policy does not guard and changes your own comparison finds harmless. Its `valid` is not an authorization.
+3. **You move to `authorizeGovernanceTransition`.** Each change is checked against the state you supply.
+4. **Your application enforces the answer.** It stores the state, commits with a compare and set, and keeps checking while it runs. The SDK cannot check that it does.
+
+| If you call `loadGovernanceArtifact` | Now |
+|---|---|
+| for a change that needs approvals | `valid` is false. Collect new approvals and use `authorizeGovernanceTransition` |
+| for a first load | Pass `null` as the third argument. Leaving it out no longer means that nothing is in force |
+| for a harmless change | Add `classifyChange` to the policy, with your own comparison of the old and new rules |
+| for the same rules with a new version | Nothing, if the type, issuer, lifecycle and metadata are also the same. The dates are not compared |
+| with `blockWeakeningWithoutApproval: false` | Nothing. Changes are not guarded |
+
+`approverPrincipals` in this policy has no effect any more. `approverAuthority: 'established'` is not returned.
+
+**To move an existing system:**
+
+1. Review the rules you run today by hand, and above all every change that loaded without a label or on old approvals. This release does not confirm them.
+2. Record them once with `adoptGovernanceState`. This is a starting point and not an authorization of those rules, and the mark stays on every later state.
+3. Store the state where the issuer cannot write, and give it a compare and set.
+4. Write the new policy: a name for the system, a revision, issuers and approvers with their principals, and the longest approval window.
+5. Ask the approvers to sign again with `approveGovernanceTransition`. Old approvals cannot be converted.
+6. Before each decision that depends on the rules, or at an interval you can justify, read the state again and call `checkGovernanceInForce`. A check at the start of a process does not cover what is committed later.
+
+[Governance transitions](docs/governance/transitions.md) has a complete example and the list of duties.
+
 # 10.0.1: name the parties you trust
 
 Five checks now need to know whom you trust. Take the values from your own records, never from the

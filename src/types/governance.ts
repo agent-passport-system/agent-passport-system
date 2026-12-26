@@ -67,14 +67,17 @@ export interface GovernanceVerification {
   signatureValid: boolean      // issuer signature valid
   chainValid: boolean          // version chain is consistent
   notExpired: boolean
-  approvalsValid: boolean      // all approval signatures valid
-  /** 'not_established' when approvals were required and the policy names no
-   *  approver principals. Such a result is never valid. */
+  /** False when the policy's `requireApprovals` asks for approvals. Approvals in this
+   *  format are never counted, see `loadGovernanceArtifact`. */
+  approvalsValid: boolean
+  /** 'not_established' when the policy asks for approvals. Such a result is never valid.
+   *  'established' was returned up to 10.0.1 and is not returned any more. */
   approverAuthority?: 'established' | 'not_established' | 'not_required'
-  weakeningApproved: boolean   // weakening changes have sufficient approvals
+  weakeningApproved: boolean   // false when the change needs approvals under this policy
   /** Whether the kind of change was established by the relying party.
-   *  'initial': no artifact in force was supplied and the new one names none.
-   *  'unchanged': content, type and credential lifecycle equal the artifact in force.
+   *  'initial': the caller passed null, so nothing is in force, and the new one names none.
+   *  'unchanged': everything equals the artifact in force except version numbers, IDs, the
+   *  issuer's label and the dates. Compare the dates yourself if they matter.
    *  'established': `policy.classifyChange` compared the two.
    *  'not_established': they differ, or the artifact in force is missing, and
    *  nothing but the issuer's label says how. Held to the removal threshold. */
@@ -112,10 +115,8 @@ export interface GovernanceLoadPolicy {
    *  An empty list used to skip the check entirely, which made "no anchors"
    *  and "all anchors" the same input. */
   allowedIssuers: string[]
-  /** Which principal each approver key belongs to, from the relying party's own
-   *  records. An approval counts only when its key is listed here, and each
-   *  principal counts once however many keys it holds. Absent means approver
-   *  authority cannot be established, so no approval counts. */
+  /** @deprecated Has no effect. Approvals in this format are never counted, because they do
+   *  not cover the change. Use `approvers` in GovernanceTransitionPolicy. */
   approverPrincipals?: Record<string, string>
   allowExpired: boolean            // default false
   allowBreakingWithoutApproval: boolean  // default false
@@ -125,7 +126,7 @@ export interface GovernanceLoadPolicy {
   blockWeakeningWithoutApproval: boolean // hard-block weakening with 0 approvals (default: true)
   /** The relying party's own comparison of the artifact in force with the new
    *  one. The issuer's `changeType` is only its claim, so without this function
-   *  every changed artifact needs `requireApprovalsForRemoval` approvals.
+   *  every changed artifact is held to `requireApprovalsForRemoval`.
    *  Compare what each rule says and not only its identifier: a rule that keeps
    *  its identifier and loses its force is a weakening. The issuer's label can
    *  still raise the requirement. */

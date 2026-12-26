@@ -77,19 +77,12 @@ describe('governance approvals', () => {
   const load = (ap: unknown[], who?: Record<string, string>, more: object = {}) => A.loadGovernanceArtifact(A.createGovernanceEnvelope(art, ap as never),
     { ...A.DEFAULT_LOAD_POLICY, allowedIssuers: [issuer.publicKey], ...(who ? { approverPrincipals: who } : {}), ...more } as never) as { valid: boolean; approverAuthority?: string }
   const two = { [a1.publicKey]: 'alice', [a2.publicKey]: 'bob' }
-  it('accepts two approving principals', () => assert.equal(load([by(a1), by(a2)], two).valid, true))
-  it('counts one approval listed twice once', () => { const x = by(a1); assert.equal(load([x, x], two).valid, false) })
-  it('counts two approvals by one key once', () => assert.equal(load([by(a1), by(a1)], two).valid, false))
-  it('counts one principal with two keys once', () => assert.equal(load([by(a1), by(a2)], { [a1.publicKey]: 'alice', [a2.publicKey]: 'alice' }).valid, false))
-  it('counts one key once when it is listed in two letter cases', () => {
-    const up = { ...a1, publicKey: a1.publicKey.toUpperCase() }
-    assert.equal(load([by(a1), by(up)], { [a1.publicKey]: 'alice', [up.publicKey]: 'bob' }).valid, false)
-  })
-  it('an empty approver list establishes nothing', () => assert.equal(load([by(a1), by(a2)], {}).approverAuthority, 'not_established'))
-  it('does not count keys nobody bound to a principal', () => assert.equal(load([by(k()), by(k())], two).valid, false))
-  it('does not read inherited property names as approvers', () => assert.equal(load([{ ...by(a1), approver: 'constructor' }, by(a2)], two).valid, false))
-  it('says authority is not established when the policy names no approvers', () => {
-    const r = load([by(a1), by(a2)]); assert.equal(r.valid, false); assert.equal(r.approverAuthority, 'not_established')
+  // The earlier format signs an ID and a content hash. Counting it correctly was not enough, because the
+  // same approvals fit another change. tests/governance-transition.test.ts covers how approvals count now.
+  it('no number of approvals in the earlier format makes a change load', () => {
+    for (const ap of [[], [by(a1)], [by(a1), by(a2)], [by(a1), by(a2), by(k())]]) for (const who of [undefined, {}, two]) {
+      const r = load(ap, who); assert.equal(r.valid, false); assert.equal(r.approverAuthority, 'not_established')
+    }
   })
   it('does not require approvers when the policy needs no approvals', () => {
     const r = load([], undefined, { requireApprovalsForRemoval: 0, requireApprovalsForWeakening: 0 }); assert.equal(r.valid, true); assert.equal(r.approverAuthority, 'not_required')
@@ -113,10 +106,34 @@ describe('governance kind of change', () => {
       for (const more of [{}, { classifyChange: byRules }]) {
         const r = load(next(label), more); assert.equal(r.valid, false); assert.equal(r.weakeningApproved, false)
         assert.equal(load(next(label), more, [a1]).valid, false)
-        assert.equal(load(next(label), more, [a1, a2]).valid, true)
+        assert.equal(load(next(label), more, [a1, a2]).valid, false)
       }
     })
   }
+  it('a listed removal raises the requirement above the comparison, and a failing comparison never loads', () => {
+    const more = { requireApprovalsForWeakening: 0, classifyChange: () => ({ changeType: 'strengthening', removals: [] }) }
+    assert.equal(load(next({ content: 'F-001\nF-002\nF-003' }), more).valid, true)
+    assert.equal(load(next({ content: 'F-001\nF-002\nF-003', removals: ['F-002'] }), more).valid, false)
+    assert.equal(load(next({}), { blockWeakeningWithoutApproval: false }).valid, true)
+    assert.equal(load(next({}), { blockWeakeningWithoutApproval: false, classifyChange: () => { throw new Error() } }).valid, false)
+  })
+  it('does not take a missing predecessor for a first load', () => {
+    const env = A.createGovernanceEnvelope(v1), policy = { ...A.DEFAULT_LOAD_POLICY, allowedIssuers: [issuer.publicKey] }
+    assert.equal(A.loadGovernanceArtifact(env, policy, null).valid, true)
+    const r = A.loadGovernanceArtifact(env, policy); assert.equal(r.valid, false); assert.match(r.errors.join(), /pass it, or null/)
+  })
+  it('counts another type, lifecycle, issuer or metadata as a change even when the content is the same', () => {
+    const same = { content: v1.content }, other = k()
+    assert.equal(load(next(same)).valid, true)
+    for (const over of [{ artifactType: 'policy' }, { metadata: { mode: 'off' } },
+      { issuerPublicKey: other.publicKey, issuerPrivateKey: other.privateKey }]) {
+      const r = load(next({ ...same, ...over }), { allowedIssuers: ['*'] }); assert.equal(r.valid, false); assert.equal(r.changeClassification, 'not_established')
+    }
+    const { content, signature: _s, ...rest } = { ...next(same), credentialLifecycle: { maxAgeSeconds: 1 } } // the create function has no lifecycle option
+    const signed = { ...rest, content, signature: A.sign(A.canonicalize(rest), issuer.privateKey) } as never
+    assert.equal(A.verifyGovernanceArtifact(signed).signatureValid, true)
+    assert.equal(load(signed).changeClassification, 'not_established')
+  })
   it('refuses an unlabeled removal under the default policy', () =>
     assert.equal(A.loadGovernanceArtifact(A.createGovernanceEnvelope(next({}), []), A.DEFAULT_LOAD_POLICY, v1).valid, false))
   it('holds any difference to the removal threshold when nobody compared it', () => {

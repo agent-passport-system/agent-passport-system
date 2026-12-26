@@ -177,7 +177,7 @@ describe('Governance Artifact Provenance', () => {
         issuerPrivateKey: issuer.privateKey, issuerPublicKey: issuer.publicKey,
       })
       const envelope = createGovernanceEnvelope(artifact)
-      const result = loadGovernanceArtifact(envelope, DEFAULT_LOAD_POLICY)
+      const result = loadGovernanceArtifact(envelope, DEFAULT_LOAD_POLICY, null)
       assert.equal(result.valid, true)
     })
 
@@ -195,7 +195,7 @@ describe('Governance Artifact Provenance', () => {
       assert.ok(result.errors.some(e => e.includes('not in allowed issuers')))
     })
 
-    it('requires N approvals', () => {
+    it('does not load what needs approvals, however many approvals of this format it has', () => {
       const artifact = createGovernanceArtifact({
         artifactType: 'floor', version: '1.0.0', content: FLOOR_CONTENT,
         issuerPrivateKey: issuer.privateKey, issuerPublicKey: issuer.publicKey,
@@ -204,13 +204,14 @@ describe('Governance Artifact Provenance', () => {
       const policy: GovernanceLoadPolicy = { ...DEFAULT_LOAD_POLICY, requireApprovals: 2, approverPrincipals: { [approver1.publicKey]: 'approver-1', [approver2.publicKey]: 'approver-2' } }
 
       // 1 approval — should fail
-      const r1 = loadGovernanceArtifact(createGovernanceEnvelope(artifact, [a1]), policy)
+      const r1 = loadGovernanceArtifact(createGovernanceEnvelope(artifact, [a1]), policy, null)
       assert.equal(r1.valid, false)
 
-      // 2 approvals — should pass
+      // 2 approvals: they sign an ID and a content hash and not the change, so they do not count
       const a2 = approveArtifact(artifact, approver2.privateKey, approver2.publicKey)
-      const r2 = loadGovernanceArtifact(createGovernanceEnvelope(artifact, [a1, a2]), policy)
-      assert.equal(r2.valid, true)
+      const r2 = loadGovernanceArtifact(createGovernanceEnvelope(artifact, [a1, a2]), policy, null)
+      assert.equal(r2.valid, false)
+      assert.ok(r2.errors.some(e => e.includes('use authorizeGovernanceTransition')))
     })
 
     it('rejects breaking change without approval', () => {
@@ -228,7 +229,7 @@ describe('Governance Artifact Provenance', () => {
       assert.ok(result.errors.some(e => e.includes('Breaking change')))
     })
 
-    it('allows breaking change with approval', () => {
+    it('does not load a breaking change on an approval of this format', () => {
       const artifact = createGovernanceArtifact({
         artifactType: 'floor', version: '2.0.0', content: 'breaking',
         issuerPrivateKey: issuer.privateKey, issuerPublicKey: issuer.publicKey,
@@ -240,7 +241,7 @@ describe('Governance Artifact Provenance', () => {
         ...DEFAULT_LOAD_POLICY, allowBreakingWithoutApproval: false, approverPrincipals: { [approver1.publicKey]: 'approver-1', [approver2.publicKey]: 'approver-2' },
       }
       const result = loadGovernanceArtifact(envelope, policy)
-      assert.equal(result.valid, true)
+      assert.equal(result.valid, false)
     })
   })
 
@@ -335,7 +336,7 @@ describe('Governance Artifact Provenance', () => {
       assert.ok(result.errors.some(e => e.includes('Removal requires')))
     })
 
-    it('allows weakening with sufficient approvals for removal', () => {
+    it('does not load a removal on approvals of this format', () => {
       const v1 = createGovernanceArtifact({
         artifactType: 'floor', version: '1.0.0', content: FLOOR_CONTENT,
         issuerPrivateKey: issuer.privateKey, issuerPublicKey: issuer.publicKey,
@@ -350,11 +351,12 @@ describe('Governance Artifact Provenance', () => {
       const a2 = approveArtifact(v2, approver2.privateKey, approver2.publicKey)
       const envelope = createGovernanceEnvelope(v2, [a1, a2])
       const result = loadGovernanceArtifact(envelope, { ...DEFAULT_LOAD_POLICY, approverPrincipals: { [approver1.publicKey]: 'approver-1', [approver2.publicKey]: 'approver-2' } }, v1)
-      assert.equal(result.valid, true)
-      assert.equal(result.weakeningApproved, true)
+      assert.equal(result.valid, false)
+      assert.equal(result.weakeningApproved, false)
+      assert.ok(result.errors.some(e => e.includes('Removal requires 2')))
     })
 
-    it('requires fewer approvals for weakening without removal', () => {
+    it('names the weakening threshold for a weakening without a removal', () => {
       const v1 = createGovernanceArtifact({
         artifactType: 'floor', version: '1.0.0', content: FLOOR_CONTENT,
         issuerPrivateKey: issuer.privateKey, issuerPublicKey: issuer.publicKey,
@@ -368,8 +370,9 @@ describe('Governance Artifact Provenance', () => {
       const a1 = approveArtifact(v2, approver1.privateKey, approver1.publicKey)
       const envelope = createGovernanceEnvelope(v2, [a1])
       const result = loadGovernanceArtifact(envelope, { ...DEFAULT_LOAD_POLICY, classifyChange: () => ({ changeType: 'weakening', removals: [] }), approverPrincipals: { [approver1.publicKey]: 'approver-1', [approver2.publicKey]: 'approver-2' } }, v1)
-      assert.equal(result.valid, true)
-      assert.equal(result.weakeningApproved, true)
+      assert.equal(result.valid, false)
+      assert.equal(result.weakeningApproved, false)
+      assert.ok(result.errors.some(e => e.includes('Weakening requires 1')))
     })
 
     it('allows strengthening without extra approvals', () => {
@@ -456,7 +459,7 @@ describe('Governance load policy: wildcard issuer trust is written down', () => 
 
   it('an empty allowedIssuers list rejects every issuer', () => {
     const policy: GovernanceLoadPolicy = { ...DEFAULT_LOAD_POLICY, allowedIssuers: [] }
-    const result = loadGovernanceArtifact(envelope(), policy)
+    const result = loadGovernanceArtifact(envelope(), policy, null)
     assert.equal(result.valid, false)
     assert.ok(
       result.errors.some(e => e.includes('no allowed issuers')),
@@ -466,16 +469,16 @@ describe('Governance load policy: wildcard issuer trust is written down', () => 
 
   it("['*'] admits any issuer", () => {
     const policy: GovernanceLoadPolicy = { ...DEFAULT_LOAD_POLICY, allowedIssuers: ['*'] }
-    const result = loadGovernanceArtifact(envelope(), policy)
+    const result = loadGovernanceArtifact(envelope(), policy, null)
     assert.equal(result.valid, true, result.errors.join(' | '))
   })
 
   it('a named allowlist still admits the named issuer and only that one', () => {
     const other = generateKeyPair()
     const named: GovernanceLoadPolicy = { ...DEFAULT_LOAD_POLICY, allowedIssuers: [issuer.publicKey] }
-    assert.equal(loadGovernanceArtifact(envelope(), named).valid, true)
+    assert.equal(loadGovernanceArtifact(envelope(), named, null).valid, true)
     const wrong: GovernanceLoadPolicy = { ...DEFAULT_LOAD_POLICY, allowedIssuers: [other.publicKey] }
-    assert.equal(loadGovernanceArtifact(envelope(), wrong).valid, false)
+    assert.equal(loadGovernanceArtifact(envelope(), wrong, null).valid, false)
   })
 })
 
@@ -512,11 +515,11 @@ describe('Governance load policy: the wildcard cannot be extended into', () => {
       ...DEFAULT_LOAD_POLICY,
       allowedIssuers: [...DEFAULT_LOAD_POLICY.allowedIssuers, operator.publicKey],
     }
-    const unlisted = loadGovernanceArtifact(envelope(issuer), hardened)
+    const unlisted = loadGovernanceArtifact(envelope(issuer), hardened, null)
     assert.equal(unlisted.valid, false, 'an unlisted issuer must not load under a hardened policy')
     assert.ok(unlisted.errors.some(e => e.includes('not in allowed issuers')))
 
-    const listed = loadGovernanceArtifact(envelope(operator), hardened)
+    const listed = loadGovernanceArtifact(envelope(operator), hardened, null)
     assert.equal(listed.valid, true, listed.errors.join(' | '))
   })
 
@@ -525,7 +528,7 @@ describe('Governance load policy: the wildcard cannot be extended into', () => {
       ...DEFAULT_LOAD_POLICY,
       allowedIssuers: [...DEFAULT_LOAD_POLICY.allowedIssuers, operator.publicKey],
     }
-    const result = loadGovernanceArtifact(envelope(operator), hardened)
+    const result = loadGovernanceArtifact(envelope(operator), hardened, null)
     assert.ok(
       result.warnings.some(w => w.includes('wildcard')),
       `expected the ignored wildcard to be reported, got ${JSON.stringify(result.warnings)}`,
@@ -539,18 +542,18 @@ describe('Governance load policy: the wildcard cannot be extended into', () => {
     }
     const env = envelope(operator)
     env.artifact.issuer = ANY_ISSUER
-    const result = loadGovernanceArtifact(env, policy)
+    const result = loadGovernanceArtifact(env, policy, null)
     assert.equal(result.valid, false)
   })
 
   it('the sole wildcard still admits any issuer, so the shipped default is unchanged', () => {
     assert.deepEqual(DEFAULT_LOAD_POLICY.allowedIssuers, [ANY_ISSUER])
-    assert.equal(loadGovernanceArtifact(envelope(issuer), DEFAULT_LOAD_POLICY).valid, true)
-    assert.equal(loadGovernanceArtifact(envelope(operator), DEFAULT_LOAD_POLICY).valid, true)
+    assert.equal(loadGovernanceArtifact(envelope(issuer), DEFAULT_LOAD_POLICY, null).valid, true)
+    assert.equal(loadGovernanceArtifact(envelope(operator), DEFAULT_LOAD_POLICY, null).valid, true)
   })
 
   it('spreading the default and emptying the list still admits nobody', () => {
     const closed: GovernanceLoadPolicy = { ...DEFAULT_LOAD_POLICY, allowedIssuers: [] }
-    assert.equal(loadGovernanceArtifact(envelope(issuer), closed).valid, false)
+    assert.equal(loadGovernanceArtifact(envelope(issuer), closed, null).valid, false)
   })
 })
