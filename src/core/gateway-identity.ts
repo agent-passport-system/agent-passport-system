@@ -65,6 +65,9 @@ export interface IdentityVerificationConfig {
   verifyEntity: boolean
   /** Entity lookup function for entity verification */
   entityLookup?: (entityId: string) => Promise<{ did: string; publicKey: string; verifiedAt: string } | null>
+  /** Principals this relying party accepts, by principal id, with the keys it
+   *  knows each one holds. Absent or empty accepts none. */
+  trustedPrincipals?: Record<string, string[]>
   /** Minimum identity strength required for registration. Default: 'key_only' */
   minimumStrength: GatewayIdentityVerification['strength']
 }
@@ -87,6 +90,27 @@ export function strengthMeetsMinimum(
   minimum: GatewayIdentityVerification['strength'],
 ): boolean {
   return STRENGTH_ORDER.indexOf(actual) >= STRENGTH_ORDER.indexOf(minimum)
+}
+
+/** Hexadecimal keys verify in either letter case, so compare them in one. */
+const sameKey = (a: unknown, b: unknown): boolean =>
+  typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase()
+
+type EndorserRef = { principalId?: string; principalPublicKey?: string }
+
+/** The key that verified the signature has to be one this relying party holds
+ *  for the named principal. The id alone is a string the submitter chose. */
+function principalTrustErrors(e: EndorserRef | undefined, config: IdentityVerificationConfig): string[] {
+  const trusted = config.trustedPrincipals ?? {}
+  const id = e?.principalId
+  const key = e?.principalPublicKey
+  const keys = typeof id === 'string' && Object.hasOwn(trusted, id) ? trusted[id] : undefined
+  return Array.isArray(keys) && keys.some(k => sameKey(k, key))
+    ? [] : ['Principal authority not established: key is not held for this principal']
+}
+
+function embeddedEndorsement(passport: SignedPassport): EndorserRef | undefined {
+  return passport.passport.metadata?.principalEndorsement as EndorserRef | undefined
 }
 
 // ── Main Verification Function ──
@@ -134,10 +158,11 @@ export async function verifyAgentIdentity(
   if (config.verifyPrincipal && hasPrincipalEndorsement(passport)) {
     hasPrincipal = true
     const endorsementResult = verifyPassportEndorsement(passport)
+    const errors = [...(endorsementResult.errors || []), ...principalTrustErrors(embeddedEndorsement(passport), config)]
     principalVerification = {
-      valid: endorsementResult.valid,
+      valid: endorsementResult.valid && errors.length === 0,
       principalId: endorsementResult.principalId,
-      errors: endorsementResult.errors || [],
+      errors,
     }
   }
 
@@ -242,22 +267,20 @@ export function verifyAgentIdentitySync(
     // Check separately provided endorsement first (preferred — doesn't require passport re-sign)
     if (endorsement) {
       const endorsementResult = verifyEndorsement(endorsement)
-      hasPrincipal = endorsementResult.valid
-      principalVerification = {
-        valid: endorsementResult.valid,
-        principalId: endorsementResult.principalId,
-        errors: endorsementResult.errors || [],
+      const errors = [...(endorsementResult.errors || [])]
+      if (!sameKey(endorsement.agentPublicKey, publicKey) || endorsement.agentId !== passport.passport.agentId) {
+        errors.push('Endorsement names a different agent')
       }
+      errors.push(...principalTrustErrors(endorsement, config))
+      hasPrincipal = endorsementResult.valid && errors.length === 0
+      principalVerification = { valid: hasPrincipal, principalId: endorsementResult.principalId, errors }
     }
     // Fall back to checking passport metadata (if endorsement was embedded before signing)
     if (!hasPrincipal && hasPrincipalEndorsement(passport)) {
       const endorsementResult = verifyPassportEndorsement(passport)
-      hasPrincipal = endorsementResult.valid
-      principalVerification = {
-        valid: endorsementResult.valid,
-        principalId: endorsementResult.principalId,
-        errors: endorsementResult.errors || [],
-      }
+      const errors = [...(endorsementResult.errors || []), ...principalTrustErrors(embeddedEndorsement(passport), config)]
+      hasPrincipal = endorsementResult.valid && errors.length === 0
+      principalVerification = { valid: hasPrincipal, principalId: endorsementResult.principalId, errors }
     }
   }
 

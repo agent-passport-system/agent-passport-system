@@ -47,6 +47,8 @@ import type { ActionReceipt } from '../accountability/types/action.js'
 import type { WitnessConflict } from '../../types/gateway.js'
 import {
   verifyReceiptContext,
+  CONTEXT_CHECKS,
+  type ContextCheck,
   type ReceiptContext,
   type RejectReason,
 } from './context.js'
@@ -87,7 +89,8 @@ export interface OfflineVerifyOptions {
 export type OfflineVerifyVerdict = 'accept' | 'reject'
 
 export interface OfflineVerifyResult {
-  /** Headline: did the receipt pass every layer that ran? */
+  /** Headline: did the receipt pass every layer that ran? 'accept' does not
+   *  mean that every check ran. Read it together with `contextCoverage`. */
   verdict: OfflineVerifyVerdict
   /** True iff the crypto layer (signature, receipt_id, claim_type) passed. */
   cryptoValid: boolean
@@ -96,6 +99,12 @@ export interface OfflineVerifyResult {
   /** True iff the context layer ran AND passed. Always false when it did
    *  not run. */
   contextValid: boolean
+  /** 'complete' when the context layer ran every check and passed, 'partial'
+   *  when some are unresolved or one failed, 'not_run' when it did not run. */
+  contextCoverage: 'complete' | 'partial' | 'not_run'
+  /** Checks that did not run. Without a context that is everything except
+   *  'integrity'. */
+  unresolvedChecks: ContextCheck[]
   /** The first rejecting reason, if any. Undefined on accept. */
   reason?: RejectReason
   /** Which layer surfaced the rejection, if any. */
@@ -140,6 +149,8 @@ export function verifyOffline(
       cryptoValid: false,
       contextChecked: false,
       contextValid: false,
+      contextCoverage: 'not_run',
+      unresolvedChecks: CONTEXT_CHECKS.slice(1),
       reason: 'INVALID_CLAIM_TYPE',
       rejectedAtLayer: 'crypto',
       descriptor,
@@ -180,6 +191,8 @@ export function verifyOffline(
       cryptoValid: false,
       contextChecked: false,
       contextValid: false,
+      contextCoverage: 'not_run',
+      unresolvedChecks: CONTEXT_CHECKS.slice(1),
       reason: crypto.reason as RejectReason,
       rejectedAtLayer: 'crypto',
       descriptor,
@@ -196,6 +209,8 @@ export function verifyOffline(
       cryptoValid: true,
       contextChecked: false,
       contextValid: false,
+      contextCoverage: 'not_run',
+      unresolvedChecks: CONTEXT_CHECKS.slice(1),
       descriptor,
     }
   }
@@ -207,6 +222,8 @@ export function verifyOffline(
       cryptoValid: true,
       contextChecked: true,
       contextValid: false,
+      contextCoverage: ctx.coverage,
+      unresolvedChecks: ctx.unresolved,
       reason: ctx.reason,
       rejectedAtLayer: 'context',
       descriptor,
@@ -218,6 +235,8 @@ export function verifyOffline(
     cryptoValid: true,
     contextChecked: true,
     contextValid: true,
+    contextCoverage: ctx.coverage,
+    unresolvedChecks: ctx.unresolved,
     descriptor,
   }
 }

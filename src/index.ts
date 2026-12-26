@@ -1245,14 +1245,14 @@ export type {
 // conformance runner over the canonicalization vectors.
 export {
   verifyOffline,
-  verifyReceiptContext, CRYPTO_LAYER_REASONS,
+  verifyReceiptContext, CRYPTO_LAYER_REASONS, CONTEXT_CHECKS,
   buildDescriptor,
   evaluateRequest, runGate,
   runCanonicalizationConformance, checkCanonicalizationVector, summarize,
 } from './v2/offline-verifier/index.js'
 export type {
   OfflineVerifyOptions, OfflineVerifyResult, OfflineVerifyVerdict, OfflineDescriptorInputs,
-  RejectReason, ReceiptContext, ContextVerifyResult,
+  RejectReason, ReceiptContext, ContextVerifyResult, ContextCheck,
   BuildDescriptorInput, EvidenceDescriptor, SignerClaim, WitnessObservationFact,
   CheckedSignature, IndependenceRelation, SignerNode, SignerGraph, DescriptorBuilder,
   GateDecision, GateDenyReason, GateOptions, GateRequestLike, GateResponseLike,
