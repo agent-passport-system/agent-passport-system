@@ -1,6 +1,6 @@
 # Changelog
 
-## 8.2.8 (unreleased)
+## 8.2.8 (2026-12-26)
 
 **Breaking security release.** It fixes two problems in governance changes. Both exist in every release from 1.15.0 to 10.0.1, so also in 8.2.7. Changes that need approvals stop loading through `loadGovernanceArtifact` and need new approvals.
 
