@@ -1,6 +1,6 @@
 # Changelog
 
-## 10.0.2 (unreleased)
+## 10.0.2 (2026-12-26)
 
 **Breaking security release.** It fixes two problems in governance changes. Both exist in every release from 1.15.0 to 10.0.1. Changes that need approvals stop loading through `loadGovernanceArtifact` and need new approvals.
 
