@@ -1,6 +1,6 @@
 # Changelog
 
-## 9.0.9 (unreleased)
+## 9.0.9 (2026-12-26)
 
 **Breaking security release.** It fixes two problems in governance changes. Both exist in every release from 1.15.0 to 10.0.1, so also in 9.0.8. Changes that need approvals stop loading through `loadGovernanceArtifact` and need new approvals.
 
