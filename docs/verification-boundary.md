@@ -10,13 +10,14 @@ Verification APIs fall into two categories: authority-aware verification, where 
 - **Execution envelope verification.** `verifyExecutionEnvelope` takes `VerifyEnvelopeOptions`: `trustedSignerPublicKeys`, `originalDecision`, `evaluatorPublicKey`, the `expected` context, and optionally `maxDecisionAgeMs`.
 - **Decision artifact verification.** `verifyDecisionArtifact` takes the three anchors and the original intent and decision.
 - **Attribution consent verification.** `verifyAttributionConsent` and `checkArtifactCitations` require each party to be named by a self-certifying identifier that commits to the key beside it.
-- **Governance approvals.** `loadGovernanceArtifact` counts an approval only under the policy's `approverPrincipals`.
+- **Governance changes.** `authorizeGovernanceTransition` takes the state in force, the policy and the time from the caller, and counts an approval only for the exact change it was signed for. It answers for that moment. Committing the change once, and following the committed rules while a process runs, belong to the application. See [Governance transitions](https://github.com/agent-passport-system/agent-passport-system/blob/main/docs/governance/transitions.md).
 - **Cross-principal permits.** `checkDataFlow` takes `resolvePrincipalKey` when principal ids are names. An id that is itself a public key is its own binding.
 - **Principal endorsements.** `verifyAgentIdentitySync` and `verifyAgentIdentity` report `principal_endorsed` only under `trustedPrincipals`.
 - **Witness consensus.** `evaluateWitnessConsensus` counts only witnesses in the pool's `trustedWitnesses`, for the pool's own question. It does not establish that an answer is recent or still true.
 
 ## Results that need a second look
 
+- **Governance artifacts.** `valid` from `loadGovernanceArtifact` means that the artifact passed the caller's policy. It does not mean that a change was authorized, and approvals passed to it are never counted. It does not read `effectiveFrom`, and it reads `createdAt` only when it compares two artifacts. `verifyApproval` and `checkHistoricalGovernanceApprovals` show who signed an artifact ID and a content hash, and nothing about the change. `checkGovernanceInForce` answers for the moment of the call.
 - **Receipt context.** `verifyReceiptContext` reports `valid` when no check that ran failed. `coverage` is `complete` only when every check ran and passed, and `unresolved` names the ones that did not run. Neither verifies the delegation chain behind the receipt.
 - **Task units.** `validateTaskUnit` checks signatures and the links between records under the operator the brief names. The caller compares that operator with its own record. It is not a full schema check. `getTaskStatus` only reads what the records say and verifies nothing, so call `validateTaskUnit` first.
 
