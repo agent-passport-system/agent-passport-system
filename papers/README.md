@@ -8,4 +8,7 @@ published and are not updated to track the current implementation. The
 including the implementation and test counts reported at that time. The
 `draft-pidlisnyi-aps-*.xml` files are the Internet-Draft revisions as submitted.
 
+`monotonic-narrowing-v2-correction.md` is a dated correction to version 2 of that
+paper. It concerns the rule on governance changes, INV-2.
+
 For the current implementation, see the repository README and the current release.
