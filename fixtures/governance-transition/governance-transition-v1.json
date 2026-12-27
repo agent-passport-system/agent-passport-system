@@ -1,0 +1,4274 @@
+{
+  "description": "Governance transition approval, contract aps:governance-approval:v1. `comparison` is what the relying party's comparison answers, or null when it has none.",
+  "contract": "aps:governance-approval:v1",
+  "digests": {
+    "current": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8",
+    "proposed": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92",
+    "policy": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+  },
+  "signed": [
+    {
+      "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+      "bytesUtf8": "{\"approvedAt\":\"2026-12-26T11:00:00Z\",\"approver\":{\"principalId\":\"alice\",\"publicKey\":\"8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394\"},\"domain\":\"aps:governance-approval:v1\",\"expiresAt\":\"2026-12-26T18:00:00+01:00\",\"governanceDomain\":\"example/prod\",\"policy\":{\"digest\":\"sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8\",\"revision\":\"7\"},\"transition\":{\"from\":{\"digest\":\"sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8\",\"sequence\":1},\"to\":{\"digest\":\"sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92\",\"sequence\":2}}}",
+      "signature": "dedf1af1da0b7f66c659ec5acb038eafdaf47670f8b240f3bad23291d01122590a607c7ea7ed4402e562ce47c920e2948d101b175526f0e7c1e320608ef02a07"
+    },
+    {
+      "publicKey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1",
+      "bytesUtf8": "{\"approvedAt\":\"2026-12-26T11:00:00Z\",\"approver\":{\"principalId\":\"bob\",\"publicKey\":\"ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1\"},\"domain\":\"aps:governance-approval:v1\",\"expiresAt\":\"2026-12-26T18:00:00+01:00\",\"governanceDomain\":\"example/prod\",\"policy\":{\"digest\":\"sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8\",\"revision\":\"7\"},\"transition\":{\"from\":{\"digest\":\"sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8\",\"sequence\":1},\"to\":{\"digest\":\"sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92\",\"sequence\":2}}}",
+      "signature": "2a0a2c5ac2c842f80447cddd699a367b7bee74347f3f64a90bdb56f1a43874b5b722f8424a761ec723d92b7fec87dabd5ccc64dde2b03c5e54fce89a63c89408"
+    }
+  ],
+  "cases": [
+    {
+      "name": "a removal with two approvals",
+      "input": {
+        "current": {
+          "established": true,
+          "artifact": {
+            "artifactId": "gov_a",
+            "artifactType": "policy",
+            "version": "1",
+            "previousVersion": null,
+            "previousArtifactId": null,
+            "contentHash": "72cbb8bd42d7cf2704d610db70932e964d2ca163148bfdfa5954ee9cc5882246",
+            "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "effectiveFrom": "2026-12-01T00:00:00Z",
+            "expiresAt": null,
+            "breaking": false,
+            "supersedes": null,
+            "rollbackAllowed": true,
+            "changeType": "initial",
+            "additions": [],
+            "modifications": [],
+            "removals": [],
+            "metadata": {
+              "ratio": 1.5,
+              "note": "€",
+              "none": null
+            },
+            "createdAt": "2026-12-01T00:00:00Z",
+            "content": "R1 règle\nR2\nR3",
+            "signature": "6a6035c7bfa475eb2ea78359b078c8dd2ffdce1900591a08308485c3fcba43237e2eca8e1f0e232bd6f515f72f3312bac05e6ed0a07ca0b8a1af4757165b9a0a"
+          },
+          "state": {
+            "governanceDomain": "example/prod",
+            "sequence": 1,
+            "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8",
+            "origin": "established",
+            "adoption": null
+          }
+        },
+        "proposed": {
+          "artifactId": "gov_b",
+          "artifactType": "policy",
+          "version": "2",
+          "previousVersion": "1",
+          "previousArtifactId": "gov_a",
+          "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+          "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "effectiveFrom": "2026-12-01T00:00:00Z",
+          "expiresAt": null,
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "neutral",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "content": "R1 règle\nR2",
+          "signature": "7015e164852b631d655f13e675fdeaff14b8db5a6c2336b24bf0d46e491935f46927b1fbe83f2ed83843999017ab72a006d4a1a9ea9088fd0fd7a1af2d1f010c"
+        },
+        "approvals": [
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "alice",
+              "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "dedf1af1da0b7f66c659ec5acb038eafdaf47670f8b240f3bad23291d01122590a607c7ea7ed4402e562ce47c920e2948d101b175526f0e7c1e320608ef02a07"
+          },
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "bob",
+              "publicKey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "2a0a2c5ac2c842f80447cddd699a367b7bee74347f3f64a90bdb56f1a43874b5b722f8424a761ec723d92b7fec87dabd5ccc64dde2b03c5e54fce89a63c89408"
+          }
+        ],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "7",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          }
+        },
+        "now": "2026-12-26T12:00:00.000Z",
+        "comparison": {
+          "changeType": "weakening",
+          "removals": [
+            "R3"
+          ]
+        }
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "authorized",
+        "reasons": [],
+        "checks": {
+          "artifact": "passed",
+          "issuer": "passed",
+          "predecessor": "passed",
+          "dates": "passed",
+          "approvals": "passed"
+        },
+        "requirement": {
+          "approvals": 2,
+          "kind": "removal",
+          "compared": true,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          },
+          "comparisonAnswer": {
+            "changeType": "weakening",
+            "removals": [
+              "R3"
+            ]
+          },
+          "raisedByIssuerLabel": false
+        },
+        "counted": [
+          {
+            "principalId": "alice",
+            "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+            "expiresAt": "2026-12-26T18:00:00+01:00"
+          },
+          {
+            "principalId": "bob",
+            "publicKey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1",
+            "expiresAt": "2026-12-26T18:00:00+01:00"
+          }
+        ],
+        "rejected": [],
+        "uninterpretedMembers": [],
+        "exceptions": [],
+        "policy": {
+          "revision": "7",
+          "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+        },
+        "evaluatedAt": "2026-12-26T12:00:00.000Z",
+        "validUntil": "2026-12-26T17:00:00.000Z",
+        "proposedState": {
+          "governanceDomain": "example/prod",
+          "sequence": 2,
+          "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92",
+          "origin": "transition",
+          "adoption": null
+        }
+      }
+    },
+    {
+      "name": "a removal with one approval",
+      "input": {
+        "current": {
+          "established": true,
+          "artifact": {
+            "artifactId": "gov_a",
+            "artifactType": "policy",
+            "version": "1",
+            "previousVersion": null,
+            "previousArtifactId": null,
+            "contentHash": "72cbb8bd42d7cf2704d610db70932e964d2ca163148bfdfa5954ee9cc5882246",
+            "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "effectiveFrom": "2026-12-01T00:00:00Z",
+            "expiresAt": null,
+            "breaking": false,
+            "supersedes": null,
+            "rollbackAllowed": true,
+            "changeType": "initial",
+            "additions": [],
+            "modifications": [],
+            "removals": [],
+            "metadata": {
+              "ratio": 1.5,
+              "note": "€",
+              "none": null
+            },
+            "createdAt": "2026-12-01T00:00:00Z",
+            "content": "R1 règle\nR2\nR3",
+            "signature": "6a6035c7bfa475eb2ea78359b078c8dd2ffdce1900591a08308485c3fcba43237e2eca8e1f0e232bd6f515f72f3312bac05e6ed0a07ca0b8a1af4757165b9a0a"
+          },
+          "state": {
+            "governanceDomain": "example/prod",
+            "sequence": 1,
+            "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8",
+            "origin": "established",
+            "adoption": null
+          }
+        },
+        "proposed": {
+          "artifactId": "gov_b",
+          "artifactType": "policy",
+          "version": "2",
+          "previousVersion": "1",
+          "previousArtifactId": "gov_a",
+          "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+          "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "effectiveFrom": "2026-12-01T00:00:00Z",
+          "expiresAt": null,
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "neutral",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "content": "R1 règle\nR2",
+          "signature": "7015e164852b631d655f13e675fdeaff14b8db5a6c2336b24bf0d46e491935f46927b1fbe83f2ed83843999017ab72a006d4a1a9ea9088fd0fd7a1af2d1f010c"
+        },
+        "approvals": [
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "alice",
+              "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "dedf1af1da0b7f66c659ec5acb038eafdaf47670f8b240f3bad23291d01122590a607c7ea7ed4402e562ce47c920e2948d101b175526f0e7c1e320608ef02a07"
+          }
+        ],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "7",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          }
+        },
+        "now": "2026-12-26T12:00:00.000Z",
+        "comparison": {
+          "changeType": "weakening",
+          "removals": [
+            "R3"
+          ]
+        }
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "refused",
+        "reasons": [
+          "NOT_ENOUGH_APPROVALS"
+        ],
+        "checks": {
+          "artifact": "passed",
+          "issuer": "passed",
+          "predecessor": "passed",
+          "dates": "passed",
+          "approvals": "failed"
+        },
+        "requirement": {
+          "approvals": 2,
+          "kind": "removal",
+          "compared": true,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          },
+          "comparisonAnswer": {
+            "changeType": "weakening",
+            "removals": [
+              "R3"
+            ]
+          },
+          "raisedByIssuerLabel": false
+        },
+        "counted": [
+          {
+            "principalId": "alice",
+            "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+            "expiresAt": "2026-12-26T18:00:00+01:00"
+          }
+        ],
+        "rejected": [],
+        "uninterpretedMembers": [],
+        "exceptions": [],
+        "policy": {
+          "revision": "7",
+          "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+        },
+        "evaluatedAt": "2026-12-26T12:00:00.000Z",
+        "validUntil": null,
+        "proposedState": null
+      }
+    },
+    {
+      "name": "a harmless change with no approvals",
+      "input": {
+        "current": {
+          "established": true,
+          "artifact": {
+            "artifactId": "gov_a",
+            "artifactType": "policy",
+            "version": "1",
+            "previousVersion": null,
+            "previousArtifactId": null,
+            "contentHash": "72cbb8bd42d7cf2704d610db70932e964d2ca163148bfdfa5954ee9cc5882246",
+            "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "effectiveFrom": "2026-12-01T00:00:00Z",
+            "expiresAt": null,
+            "breaking": false,
+            "supersedes": null,
+            "rollbackAllowed": true,
+            "changeType": "initial",
+            "additions": [],
+            "modifications": [],
+            "removals": [],
+            "metadata": {
+              "ratio": 1.5,
+              "note": "€",
+              "none": null
+            },
+            "createdAt": "2026-12-01T00:00:00Z",
+            "content": "R1 règle\nR2\nR3",
+            "signature": "6a6035c7bfa475eb2ea78359b078c8dd2ffdce1900591a08308485c3fcba43237e2eca8e1f0e232bd6f515f72f3312bac05e6ed0a07ca0b8a1af4757165b9a0a"
+          },
+          "state": {
+            "governanceDomain": "example/prod",
+            "sequence": 1,
+            "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8",
+            "origin": "established",
+            "adoption": null
+          }
+        },
+        "proposed": {
+          "artifactId": "gov_b",
+          "artifactType": "policy",
+          "version": "2",
+          "previousVersion": "1",
+          "previousArtifactId": "gov_a",
+          "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+          "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "effectiveFrom": "2026-12-01T00:00:00Z",
+          "expiresAt": null,
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "neutral",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "content": "R1 règle\nR2",
+          "signature": "7015e164852b631d655f13e675fdeaff14b8db5a6c2336b24bf0d46e491935f46927b1fbe83f2ed83843999017ab72a006d4a1a9ea9088fd0fd7a1af2d1f010c"
+        },
+        "approvals": [],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "7",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          }
+        },
+        "now": "2026-12-26T12:00:00.000Z",
+        "comparison": {
+          "changeType": "neutral",
+          "removals": []
+        }
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "authorized",
+        "reasons": [],
+        "checks": {
+          "artifact": "passed",
+          "issuer": "passed",
+          "predecessor": "passed",
+          "dates": "passed",
+          "approvals": "passed"
+        },
+        "requirement": {
+          "approvals": 0,
+          "kind": "other",
+          "compared": true,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          },
+          "comparisonAnswer": {
+            "changeType": "neutral",
+            "removals": []
+          },
+          "raisedByIssuerLabel": false
+        },
+        "counted": [],
+        "rejected": [],
+        "uninterpretedMembers": [],
+        "exceptions": [],
+        "policy": {
+          "revision": "7",
+          "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+        },
+        "evaluatedAt": "2026-12-26T12:00:00.000Z",
+        "validUntil": null,
+        "proposedState": {
+          "governanceDomain": "example/prod",
+          "sequence": 2,
+          "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92",
+          "origin": "transition",
+          "adoption": null
+        }
+      }
+    },
+    {
+      "name": "a change nobody compared",
+      "input": {
+        "current": {
+          "established": true,
+          "artifact": {
+            "artifactId": "gov_a",
+            "artifactType": "policy",
+            "version": "1",
+            "previousVersion": null,
+            "previousArtifactId": null,
+            "contentHash": "72cbb8bd42d7cf2704d610db70932e964d2ca163148bfdfa5954ee9cc5882246",
+            "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "effectiveFrom": "2026-12-01T00:00:00Z",
+            "expiresAt": null,
+            "breaking": false,
+            "supersedes": null,
+            "rollbackAllowed": true,
+            "changeType": "initial",
+            "additions": [],
+            "modifications": [],
+            "removals": [],
+            "metadata": {
+              "ratio": 1.5,
+              "note": "€",
+              "none": null
+            },
+            "createdAt": "2026-12-01T00:00:00Z",
+            "content": "R1 règle\nR2\nR3",
+            "signature": "6a6035c7bfa475eb2ea78359b078c8dd2ffdce1900591a08308485c3fcba43237e2eca8e1f0e232bd6f515f72f3312bac05e6ed0a07ca0b8a1af4757165b9a0a"
+          },
+          "state": {
+            "governanceDomain": "example/prod",
+            "sequence": 1,
+            "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8",
+            "origin": "established",
+            "adoption": null
+          }
+        },
+        "proposed": {
+          "artifactId": "gov_b",
+          "artifactType": "policy",
+          "version": "2",
+          "previousVersion": "1",
+          "previousArtifactId": "gov_a",
+          "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+          "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "effectiveFrom": "2026-12-01T00:00:00Z",
+          "expiresAt": null,
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "neutral",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "content": "R1 règle\nR2",
+          "signature": "7015e164852b631d655f13e675fdeaff14b8db5a6c2336b24bf0d46e491935f46927b1fbe83f2ed83843999017ab72a006d4a1a9ea9088fd0fd7a1af2d1f010c"
+        },
+        "approvals": [],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "7",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": null
+        },
+        "now": "2026-12-26T12:00:00.000Z",
+        "comparison": null
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "refused",
+        "reasons": [
+          "NOT_ENOUGH_APPROVALS"
+        ],
+        "checks": {
+          "artifact": "passed",
+          "issuer": "passed",
+          "predecessor": "passed",
+          "dates": "passed",
+          "approvals": "failed"
+        },
+        "requirement": {
+          "approvals": 2,
+          "kind": "removal",
+          "compared": false,
+          "comparison": null,
+          "comparisonAnswer": null,
+          "raisedByIssuerLabel": false
+        },
+        "counted": [],
+        "rejected": [],
+        "uninterpretedMembers": [],
+        "exceptions": [],
+        "policy": {
+          "revision": "7",
+          "digest": "sha256:98e3ad54a1460b5c20e2980fff2a66c3bc2db87b94516863ee0f7ce9438c288d"
+        },
+        "evaluatedAt": "2026-12-26T12:00:00.000Z",
+        "validUntil": null,
+        "proposedState": null
+      }
+    },
+    {
+      "name": "approvals from another starting state",
+      "input": {
+        "current": {
+          "established": true,
+          "artifact": {
+            "artifactId": "gov_a",
+            "artifactType": "policy",
+            "version": "1",
+            "previousVersion": null,
+            "previousArtifactId": null,
+            "contentHash": "8e9c836ba61f7ad6f165c3f8622659a1b53a482f7c59b86dcfc28fa235b64daa",
+            "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "effectiveFrom": "2026-12-01T00:00:00Z",
+            "expiresAt": null,
+            "breaking": false,
+            "supersedes": null,
+            "rollbackAllowed": true,
+            "changeType": "initial",
+            "additions": [],
+            "modifications": [],
+            "removals": [],
+            "metadata": {
+              "ratio": 1.5,
+              "note": "€",
+              "none": null
+            },
+            "createdAt": "2026-12-01T00:00:00Z",
+            "content": "R1\nR9",
+            "signature": "aca542694cc7bb55a091b8930cb2fae555494615599657bb9fcf1b162dc33add6d10a428eb81a821ec0be871d8792405b16a9431dd047b4abdc58c97e124da06"
+          },
+          "state": {
+            "governanceDomain": "example/prod",
+            "sequence": 1,
+            "digest": "sha256:7b10594d2e9027a60909411d4776ea85f7a1cea9f8b9f193920b7222daf217b3",
+            "origin": "established",
+            "adoption": null
+          }
+        },
+        "proposed": {
+          "artifactId": "gov_b",
+          "artifactType": "policy",
+          "version": "2",
+          "previousVersion": "1",
+          "previousArtifactId": "gov_a",
+          "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+          "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "effectiveFrom": "2026-12-01T00:00:00Z",
+          "expiresAt": null,
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "neutral",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "content": "R1 règle\nR2",
+          "signature": "7015e164852b631d655f13e675fdeaff14b8db5a6c2336b24bf0d46e491935f46927b1fbe83f2ed83843999017ab72a006d4a1a9ea9088fd0fd7a1af2d1f010c"
+        },
+        "approvals": [
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "alice",
+              "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "dedf1af1da0b7f66c659ec5acb038eafdaf47670f8b240f3bad23291d01122590a607c7ea7ed4402e562ce47c920e2948d101b175526f0e7c1e320608ef02a07"
+          },
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "bob",
+              "publicKey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "2a0a2c5ac2c842f80447cddd699a367b7bee74347f3f64a90bdb56f1a43874b5b722f8424a761ec723d92b7fec87dabd5ccc64dde2b03c5e54fce89a63c89408"
+          }
+        ],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "7",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          }
+        },
+        "now": "2026-12-26T12:00:00.000Z",
+        "comparison": {
+          "changeType": "weakening",
+          "removals": [
+            "R3"
+          ]
+        }
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "refused",
+        "reasons": [
+          "NOT_ENOUGH_APPROVALS"
+        ],
+        "checks": {
+          "artifact": "passed",
+          "issuer": "passed",
+          "predecessor": "passed",
+          "dates": "passed",
+          "approvals": "failed"
+        },
+        "requirement": {
+          "approvals": 2,
+          "kind": "removal",
+          "compared": true,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          },
+          "comparisonAnswer": {
+            "changeType": "weakening",
+            "removals": [
+              "R3"
+            ]
+          },
+          "raisedByIssuerLabel": false
+        },
+        "counted": [],
+        "rejected": [
+          {
+            "index": 0,
+            "reason": "ANOTHER_STARTING_STATE"
+          },
+          {
+            "index": 1,
+            "reason": "ANOTHER_STARTING_STATE"
+          }
+        ],
+        "uninterpretedMembers": [],
+        "exceptions": [],
+        "policy": {
+          "revision": "7",
+          "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+        },
+        "evaluatedAt": "2026-12-26T12:00:00.000Z",
+        "validUntil": null,
+        "proposedState": null
+      }
+    },
+    {
+      "name": "approvals used again after the same rules came back",
+      "input": {
+        "current": {
+          "established": true,
+          "artifact": {
+            "artifactId": "gov_a",
+            "artifactType": "policy",
+            "version": "1",
+            "previousVersion": null,
+            "previousArtifactId": null,
+            "contentHash": "72cbb8bd42d7cf2704d610db70932e964d2ca163148bfdfa5954ee9cc5882246",
+            "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "effectiveFrom": "2026-12-01T00:00:00Z",
+            "expiresAt": null,
+            "breaking": false,
+            "supersedes": null,
+            "rollbackAllowed": true,
+            "changeType": "initial",
+            "additions": [],
+            "modifications": [],
+            "removals": [],
+            "metadata": {
+              "ratio": 1.5,
+              "note": "€",
+              "none": null
+            },
+            "createdAt": "2026-12-01T00:00:00Z",
+            "content": "R1 règle\nR2\nR3",
+            "signature": "6a6035c7bfa475eb2ea78359b078c8dd2ffdce1900591a08308485c3fcba43237e2eca8e1f0e232bd6f515f72f3312bac05e6ed0a07ca0b8a1af4757165b9a0a"
+          },
+          "state": {
+            "governanceDomain": "example/prod",
+            "sequence": 3,
+            "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8",
+            "origin": "transition",
+            "adoption": null
+          }
+        },
+        "proposed": {
+          "artifactId": "gov_b",
+          "artifactType": "policy",
+          "version": "2",
+          "previousVersion": "1",
+          "previousArtifactId": "gov_a",
+          "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+          "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "effectiveFrom": "2026-12-01T00:00:00Z",
+          "expiresAt": null,
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "neutral",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "content": "R1 règle\nR2",
+          "signature": "7015e164852b631d655f13e675fdeaff14b8db5a6c2336b24bf0d46e491935f46927b1fbe83f2ed83843999017ab72a006d4a1a9ea9088fd0fd7a1af2d1f010c"
+        },
+        "approvals": [
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "alice",
+              "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "dedf1af1da0b7f66c659ec5acb038eafdaf47670f8b240f3bad23291d01122590a607c7ea7ed4402e562ce47c920e2948d101b175526f0e7c1e320608ef02a07"
+          },
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "bob",
+              "publicKey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "2a0a2c5ac2c842f80447cddd699a367b7bee74347f3f64a90bdb56f1a43874b5b722f8424a761ec723d92b7fec87dabd5ccc64dde2b03c5e54fce89a63c89408"
+          }
+        ],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "7",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          }
+        },
+        "now": "2026-12-26T12:00:00.000Z",
+        "comparison": {
+          "changeType": "weakening",
+          "removals": [
+            "R3"
+          ]
+        }
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "refused",
+        "reasons": [
+          "NOT_ENOUGH_APPROVALS"
+        ],
+        "checks": {
+          "artifact": "passed",
+          "issuer": "passed",
+          "predecessor": "passed",
+          "dates": "passed",
+          "approvals": "failed"
+        },
+        "requirement": {
+          "approvals": 2,
+          "kind": "removal",
+          "compared": true,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          },
+          "comparisonAnswer": {
+            "changeType": "weakening",
+            "removals": [
+              "R3"
+            ]
+          },
+          "raisedByIssuerLabel": false
+        },
+        "counted": [],
+        "rejected": [
+          {
+            "index": 0,
+            "reason": "ANOTHER_STARTING_STATE"
+          },
+          {
+            "index": 1,
+            "reason": "ANOTHER_STARTING_STATE"
+          }
+        ],
+        "uninterpretedMembers": [],
+        "exceptions": [],
+        "policy": {
+          "revision": "7",
+          "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+        },
+        "evaluatedAt": "2026-12-26T12:00:00.000Z",
+        "validUntil": null,
+        "proposedState": null
+      }
+    },
+    {
+      "name": "approvals used for another artifact type",
+      "input": {
+        "current": {
+          "established": true,
+          "artifact": {
+            "artifactId": "gov_a",
+            "artifactType": "policy",
+            "version": "1",
+            "previousVersion": null,
+            "previousArtifactId": null,
+            "contentHash": "72cbb8bd42d7cf2704d610db70932e964d2ca163148bfdfa5954ee9cc5882246",
+            "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "effectiveFrom": "2026-12-01T00:00:00Z",
+            "expiresAt": null,
+            "breaking": false,
+            "supersedes": null,
+            "rollbackAllowed": true,
+            "changeType": "initial",
+            "additions": [],
+            "modifications": [],
+            "removals": [],
+            "metadata": {
+              "ratio": 1.5,
+              "note": "€",
+              "none": null
+            },
+            "createdAt": "2026-12-01T00:00:00Z",
+            "content": "R1 règle\nR2\nR3",
+            "signature": "6a6035c7bfa475eb2ea78359b078c8dd2ffdce1900591a08308485c3fcba43237e2eca8e1f0e232bd6f515f72f3312bac05e6ed0a07ca0b8a1af4757165b9a0a"
+          },
+          "state": {
+            "governanceDomain": "example/prod",
+            "sequence": 1,
+            "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8",
+            "origin": "established",
+            "adoption": null
+          }
+        },
+        "proposed": {
+          "artifactId": "gov_b",
+          "artifactType": "floor",
+          "version": "2",
+          "previousVersion": "1",
+          "previousArtifactId": "gov_a",
+          "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+          "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "effectiveFrom": "2026-12-01T00:00:00Z",
+          "expiresAt": null,
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "neutral",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "content": "R1 règle\nR2",
+          "signature": "3fba4432462f01ef4f079e8a929e1db6e44af89f31ca0882a94cb08c0f5d7c9e7d0f3f52a973dcde33cd8d942138fa275d21ee1530dea880a59bb4c98d2cc600"
+        },
+        "approvals": [
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "alice",
+              "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "dedf1af1da0b7f66c659ec5acb038eafdaf47670f8b240f3bad23291d01122590a607c7ea7ed4402e562ce47c920e2948d101b175526f0e7c1e320608ef02a07"
+          },
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "bob",
+              "publicKey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "2a0a2c5ac2c842f80447cddd699a367b7bee74347f3f64a90bdb56f1a43874b5b722f8424a761ec723d92b7fec87dabd5ccc64dde2b03c5e54fce89a63c89408"
+          }
+        ],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "7",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          }
+        },
+        "now": "2026-12-26T12:00:00.000Z",
+        "comparison": {
+          "changeType": "weakening",
+          "removals": [
+            "R3"
+          ]
+        }
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "refused",
+        "reasons": [
+          "NOT_ENOUGH_APPROVALS"
+        ],
+        "checks": {
+          "artifact": "passed",
+          "issuer": "passed",
+          "predecessor": "passed",
+          "dates": "passed",
+          "approvals": "failed"
+        },
+        "requirement": {
+          "approvals": 2,
+          "kind": "removal",
+          "compared": true,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          },
+          "comparisonAnswer": {
+            "changeType": "weakening",
+            "removals": [
+              "R3"
+            ]
+          },
+          "raisedByIssuerLabel": false
+        },
+        "counted": [],
+        "rejected": [
+          {
+            "index": 0,
+            "reason": "ANOTHER_ARTIFACT"
+          },
+          {
+            "index": 1,
+            "reason": "ANOTHER_ARTIFACT"
+          }
+        ],
+        "uninterpretedMembers": [],
+        "exceptions": [],
+        "policy": {
+          "revision": "7",
+          "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+        },
+        "evaluatedAt": "2026-12-26T12:00:00.000Z",
+        "validUntil": null,
+        "proposedState": null
+      }
+    },
+    {
+      "name": "approvals used for another lifecycle",
+      "input": {
+        "current": {
+          "established": true,
+          "artifact": {
+            "artifactId": "gov_a",
+            "artifactType": "policy",
+            "version": "1",
+            "previousVersion": null,
+            "previousArtifactId": null,
+            "contentHash": "72cbb8bd42d7cf2704d610db70932e964d2ca163148bfdfa5954ee9cc5882246",
+            "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "effectiveFrom": "2026-12-01T00:00:00Z",
+            "expiresAt": null,
+            "breaking": false,
+            "supersedes": null,
+            "rollbackAllowed": true,
+            "changeType": "initial",
+            "additions": [],
+            "modifications": [],
+            "removals": [],
+            "metadata": {
+              "ratio": 1.5,
+              "note": "€",
+              "none": null
+            },
+            "createdAt": "2026-12-01T00:00:00Z",
+            "content": "R1 règle\nR2\nR3",
+            "signature": "6a6035c7bfa475eb2ea78359b078c8dd2ffdce1900591a08308485c3fcba43237e2eca8e1f0e232bd6f515f72f3312bac05e6ed0a07ca0b8a1af4757165b9a0a"
+          },
+          "state": {
+            "governanceDomain": "example/prod",
+            "sequence": 1,
+            "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8",
+            "origin": "established",
+            "adoption": null
+          }
+        },
+        "proposed": {
+          "artifactId": "gov_b",
+          "artifactType": "policy",
+          "version": "2",
+          "previousVersion": "1",
+          "previousArtifactId": "gov_a",
+          "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+          "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "effectiveFrom": "2026-12-01T00:00:00Z",
+          "expiresAt": null,
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "neutral",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "credentialLifecycle": {
+            "maxAgeSeconds": 315360000
+          },
+          "content": "R1 règle\nR2",
+          "signature": "26667c7684c1315e04d96f4dae66fd8bc837418ef31f6a4972082b6d9f8c663ad5384f9108b75cc3e3153fc11ac8a34ef502953738df4252c776d35f0fe5f009"
+        },
+        "approvals": [
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "alice",
+              "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "dedf1af1da0b7f66c659ec5acb038eafdaf47670f8b240f3bad23291d01122590a607c7ea7ed4402e562ce47c920e2948d101b175526f0e7c1e320608ef02a07"
+          },
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "bob",
+              "publicKey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "2a0a2c5ac2c842f80447cddd699a367b7bee74347f3f64a90bdb56f1a43874b5b722f8424a761ec723d92b7fec87dabd5ccc64dde2b03c5e54fce89a63c89408"
+          }
+        ],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "7",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          }
+        },
+        "now": "2026-12-26T12:00:00.000Z",
+        "comparison": {
+          "changeType": "weakening",
+          "removals": [
+            "R3"
+          ]
+        }
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "refused",
+        "reasons": [
+          "NOT_ENOUGH_APPROVALS"
+        ],
+        "checks": {
+          "artifact": "passed",
+          "issuer": "passed",
+          "predecessor": "passed",
+          "dates": "passed",
+          "approvals": "failed"
+        },
+        "requirement": {
+          "approvals": 2,
+          "kind": "removal",
+          "compared": true,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          },
+          "comparisonAnswer": {
+            "changeType": "weakening",
+            "removals": [
+              "R3"
+            ]
+          },
+          "raisedByIssuerLabel": false
+        },
+        "counted": [],
+        "rejected": [
+          {
+            "index": 0,
+            "reason": "ANOTHER_ARTIFACT"
+          },
+          {
+            "index": 1,
+            "reason": "ANOTHER_ARTIFACT"
+          }
+        ],
+        "uninterpretedMembers": [],
+        "exceptions": [],
+        "policy": {
+          "revision": "7",
+          "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+        },
+        "evaluatedAt": "2026-12-26T12:00:00.000Z",
+        "validUntil": null,
+        "proposedState": null
+      }
+    },
+    {
+      "name": "approvals used for another expiry",
+      "input": {
+        "current": {
+          "established": true,
+          "artifact": {
+            "artifactId": "gov_a",
+            "artifactType": "policy",
+            "version": "1",
+            "previousVersion": null,
+            "previousArtifactId": null,
+            "contentHash": "72cbb8bd42d7cf2704d610db70932e964d2ca163148bfdfa5954ee9cc5882246",
+            "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "effectiveFrom": "2026-12-01T00:00:00Z",
+            "expiresAt": null,
+            "breaking": false,
+            "supersedes": null,
+            "rollbackAllowed": true,
+            "changeType": "initial",
+            "additions": [],
+            "modifications": [],
+            "removals": [],
+            "metadata": {
+              "ratio": 1.5,
+              "note": "€",
+              "none": null
+            },
+            "createdAt": "2026-12-01T00:00:00Z",
+            "content": "R1 règle\nR2\nR3",
+            "signature": "6a6035c7bfa475eb2ea78359b078c8dd2ffdce1900591a08308485c3fcba43237e2eca8e1f0e232bd6f515f72f3312bac05e6ed0a07ca0b8a1af4757165b9a0a"
+          },
+          "state": {
+            "governanceDomain": "example/prod",
+            "sequence": 1,
+            "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8",
+            "origin": "established",
+            "adoption": null
+          }
+        },
+        "proposed": {
+          "artifactId": "gov_b",
+          "artifactType": "policy",
+          "version": "2",
+          "previousVersion": "1",
+          "previousArtifactId": "gov_a",
+          "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+          "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "effectiveFrom": "2026-12-01T00:00:00Z",
+          "expiresAt": "2036-01-01T00:00:00Z",
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "neutral",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "content": "R1 règle\nR2",
+          "signature": "c9db9375c76602bbce14ffc1da94bb221f33f8db79c5d6cd445f7fe118a56db0afad623e66cd9af7dd6f78d22db16227dddaac22024b0b34917570f1d2e18502"
+        },
+        "approvals": [
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "alice",
+              "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "dedf1af1da0b7f66c659ec5acb038eafdaf47670f8b240f3bad23291d01122590a607c7ea7ed4402e562ce47c920e2948d101b175526f0e7c1e320608ef02a07"
+          },
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "bob",
+              "publicKey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "2a0a2c5ac2c842f80447cddd699a367b7bee74347f3f64a90bdb56f1a43874b5b722f8424a761ec723d92b7fec87dabd5ccc64dde2b03c5e54fce89a63c89408"
+          }
+        ],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "7",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          }
+        },
+        "now": "2026-12-26T12:00:00.000Z",
+        "comparison": {
+          "changeType": "weakening",
+          "removals": [
+            "R3"
+          ]
+        }
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "refused",
+        "reasons": [
+          "NOT_ENOUGH_APPROVALS"
+        ],
+        "checks": {
+          "artifact": "passed",
+          "issuer": "passed",
+          "predecessor": "passed",
+          "dates": "passed",
+          "approvals": "failed"
+        },
+        "requirement": {
+          "approvals": 2,
+          "kind": "removal",
+          "compared": true,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          },
+          "comparisonAnswer": {
+            "changeType": "weakening",
+            "removals": [
+              "R3"
+            ]
+          },
+          "raisedByIssuerLabel": false
+        },
+        "counted": [],
+        "rejected": [
+          {
+            "index": 0,
+            "reason": "ANOTHER_ARTIFACT"
+          },
+          {
+            "index": 1,
+            "reason": "ANOTHER_ARTIFACT"
+          }
+        ],
+        "uninterpretedMembers": [],
+        "exceptions": [],
+        "policy": {
+          "revision": "7",
+          "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+        },
+        "evaluatedAt": "2026-12-26T12:00:00.000Z",
+        "validUntil": null,
+        "proposedState": null
+      }
+    },
+    {
+      "name": "approvals used for other metadata",
+      "input": {
+        "current": {
+          "established": true,
+          "artifact": {
+            "artifactId": "gov_a",
+            "artifactType": "policy",
+            "version": "1",
+            "previousVersion": null,
+            "previousArtifactId": null,
+            "contentHash": "72cbb8bd42d7cf2704d610db70932e964d2ca163148bfdfa5954ee9cc5882246",
+            "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "effectiveFrom": "2026-12-01T00:00:00Z",
+            "expiresAt": null,
+            "breaking": false,
+            "supersedes": null,
+            "rollbackAllowed": true,
+            "changeType": "initial",
+            "additions": [],
+            "modifications": [],
+            "removals": [],
+            "metadata": {
+              "ratio": 1.5,
+              "note": "€",
+              "none": null
+            },
+            "createdAt": "2026-12-01T00:00:00Z",
+            "content": "R1 règle\nR2\nR3",
+            "signature": "6a6035c7bfa475eb2ea78359b078c8dd2ffdce1900591a08308485c3fcba43237e2eca8e1f0e232bd6f515f72f3312bac05e6ed0a07ca0b8a1af4757165b9a0a"
+          },
+          "state": {
+            "governanceDomain": "example/prod",
+            "sequence": 1,
+            "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8",
+            "origin": "established",
+            "adoption": null
+          }
+        },
+        "proposed": {
+          "artifactId": "gov_b",
+          "artifactType": "policy",
+          "version": "2",
+          "previousVersion": "1",
+          "previousArtifactId": "gov_a",
+          "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+          "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "effectiveFrom": "2026-12-01T00:00:00Z",
+          "expiresAt": null,
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "neutral",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null,
+            "mode": "off"
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "content": "R1 règle\nR2",
+          "signature": "b251507351bfb1326fa083ec0320c21bdd81654e0e5752026bf11067fd02031a88c5eb42f2ca700272936110978de3049f1db3e18e00ce4a45618549fe76680f"
+        },
+        "approvals": [
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "alice",
+              "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "dedf1af1da0b7f66c659ec5acb038eafdaf47670f8b240f3bad23291d01122590a607c7ea7ed4402e562ce47c920e2948d101b175526f0e7c1e320608ef02a07"
+          },
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "bob",
+              "publicKey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "2a0a2c5ac2c842f80447cddd699a367b7bee74347f3f64a90bdb56f1a43874b5b722f8424a761ec723d92b7fec87dabd5ccc64dde2b03c5e54fce89a63c89408"
+          }
+        ],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "7",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          }
+        },
+        "now": "2026-12-26T12:00:00.000Z",
+        "comparison": {
+          "changeType": "weakening",
+          "removals": [
+            "R3"
+          ]
+        }
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "refused",
+        "reasons": [
+          "NOT_ENOUGH_APPROVALS"
+        ],
+        "checks": {
+          "artifact": "passed",
+          "issuer": "passed",
+          "predecessor": "passed",
+          "dates": "passed",
+          "approvals": "failed"
+        },
+        "requirement": {
+          "approvals": 2,
+          "kind": "removal",
+          "compared": true,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          },
+          "comparisonAnswer": {
+            "changeType": "weakening",
+            "removals": [
+              "R3"
+            ]
+          },
+          "raisedByIssuerLabel": false
+        },
+        "counted": [],
+        "rejected": [
+          {
+            "index": 0,
+            "reason": "ANOTHER_ARTIFACT"
+          },
+          {
+            "index": 1,
+            "reason": "ANOTHER_ARTIFACT"
+          }
+        ],
+        "uninterpretedMembers": [],
+        "exceptions": [],
+        "policy": {
+          "revision": "7",
+          "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+        },
+        "evaluatedAt": "2026-12-26T12:00:00.000Z",
+        "validUntil": null,
+        "proposedState": null
+      }
+    },
+    {
+      "name": "approvals used for a member this version does not know",
+      "input": {
+        "current": {
+          "established": true,
+          "artifact": {
+            "artifactId": "gov_a",
+            "artifactType": "policy",
+            "version": "1",
+            "previousVersion": null,
+            "previousArtifactId": null,
+            "contentHash": "72cbb8bd42d7cf2704d610db70932e964d2ca163148bfdfa5954ee9cc5882246",
+            "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "effectiveFrom": "2026-12-01T00:00:00Z",
+            "expiresAt": null,
+            "breaking": false,
+            "supersedes": null,
+            "rollbackAllowed": true,
+            "changeType": "initial",
+            "additions": [],
+            "modifications": [],
+            "removals": [],
+            "metadata": {
+              "ratio": 1.5,
+              "note": "€",
+              "none": null
+            },
+            "createdAt": "2026-12-01T00:00:00Z",
+            "content": "R1 règle\nR2\nR3",
+            "signature": "6a6035c7bfa475eb2ea78359b078c8dd2ffdce1900591a08308485c3fcba43237e2eca8e1f0e232bd6f515f72f3312bac05e6ed0a07ca0b8a1af4757165b9a0a"
+          },
+          "state": {
+            "governanceDomain": "example/prod",
+            "sequence": 1,
+            "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8",
+            "origin": "established",
+            "adoption": null
+          }
+        },
+        "proposed": {
+          "artifactId": "gov_b",
+          "artifactType": "policy",
+          "version": "2",
+          "previousVersion": "1",
+          "previousArtifactId": "gov_a",
+          "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+          "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "effectiveFrom": "2026-12-01T00:00:00Z",
+          "expiresAt": null,
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "neutral",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "onlyOnWeekends": true,
+          "content": "R1 règle\nR2",
+          "signature": "248233bbf921666afd8dc363e31b8dba5dee52d647b6cb29f4eed7913db6166b1ab8411e7c41a7a4c04fa839b2b91e70239c3e62f95329cc5b94e972acbfc605"
+        },
+        "approvals": [
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "alice",
+              "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "dedf1af1da0b7f66c659ec5acb038eafdaf47670f8b240f3bad23291d01122590a607c7ea7ed4402e562ce47c920e2948d101b175526f0e7c1e320608ef02a07"
+          },
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "bob",
+              "publicKey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "2a0a2c5ac2c842f80447cddd699a367b7bee74347f3f64a90bdb56f1a43874b5b722f8424a761ec723d92b7fec87dabd5ccc64dde2b03c5e54fce89a63c89408"
+          }
+        ],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "7",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          }
+        },
+        "now": "2026-12-26T12:00:00.000Z",
+        "comparison": {
+          "changeType": "weakening",
+          "removals": [
+            "R3"
+          ]
+        }
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "refused",
+        "reasons": [
+          "NOT_ENOUGH_APPROVALS"
+        ],
+        "checks": {
+          "artifact": "passed",
+          "issuer": "passed",
+          "predecessor": "passed",
+          "dates": "passed",
+          "approvals": "failed"
+        },
+        "requirement": {
+          "approvals": 2,
+          "kind": "removal",
+          "compared": true,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          },
+          "comparisonAnswer": {
+            "changeType": "weakening",
+            "removals": [
+              "R3"
+            ]
+          },
+          "raisedByIssuerLabel": false
+        },
+        "counted": [],
+        "rejected": [
+          {
+            "index": 0,
+            "reason": "ANOTHER_ARTIFACT"
+          },
+          {
+            "index": 1,
+            "reason": "ANOTHER_ARTIFACT"
+          }
+        ],
+        "uninterpretedMembers": [
+          "onlyOnWeekends"
+        ],
+        "exceptions": [],
+        "policy": {
+          "revision": "7",
+          "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+        },
+        "evaluatedAt": "2026-12-26T12:00:00.000Z",
+        "validUntil": null,
+        "proposedState": null
+      }
+    },
+    {
+      "name": "approvals used for another issuer",
+      "input": {
+        "current": {
+          "established": true,
+          "artifact": {
+            "artifactId": "gov_a",
+            "artifactType": "policy",
+            "version": "1",
+            "previousVersion": null,
+            "previousArtifactId": null,
+            "contentHash": "72cbb8bd42d7cf2704d610db70932e964d2ca163148bfdfa5954ee9cc5882246",
+            "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "effectiveFrom": "2026-12-01T00:00:00Z",
+            "expiresAt": null,
+            "breaking": false,
+            "supersedes": null,
+            "rollbackAllowed": true,
+            "changeType": "initial",
+            "additions": [],
+            "modifications": [],
+            "removals": [],
+            "metadata": {
+              "ratio": 1.5,
+              "note": "€",
+              "none": null
+            },
+            "createdAt": "2026-12-01T00:00:00Z",
+            "content": "R1 règle\nR2\nR3",
+            "signature": "6a6035c7bfa475eb2ea78359b078c8dd2ffdce1900591a08308485c3fcba43237e2eca8e1f0e232bd6f515f72f3312bac05e6ed0a07ca0b8a1af4757165b9a0a"
+          },
+          "state": {
+            "governanceDomain": "example/prod",
+            "sequence": 1,
+            "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8",
+            "origin": "established",
+            "adoption": null
+          }
+        },
+        "proposed": {
+          "artifactId": "gov_b",
+          "artifactType": "policy",
+          "version": "2",
+          "previousVersion": "1",
+          "previousArtifactId": "gov_a",
+          "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+          "issuer": "ca93ac1705187071d67b83c7ff0efe8108e8ec4530575d7726879333dbdabe7c",
+          "effectiveFrom": "2026-12-01T00:00:00Z",
+          "expiresAt": null,
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "neutral",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "content": "R1 règle\nR2",
+          "signature": "e77e25e7b5334dff1709ae9c65c6f5d73516603f69b2c8497d168c828afabebd6d27ccd1c2bdfb89821b42697bfdd501d50aee5a5f80bf535966c0d677855305"
+        },
+        "approvals": [
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "alice",
+              "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "dedf1af1da0b7f66c659ec5acb038eafdaf47670f8b240f3bad23291d01122590a607c7ea7ed4402e562ce47c920e2948d101b175526f0e7c1e320608ef02a07"
+          },
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "bob",
+              "publicKey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "2a0a2c5ac2c842f80447cddd699a367b7bee74347f3f64a90bdb56f1a43874b5b722f8424a761ec723d92b7fec87dabd5ccc64dde2b03c5e54fce89a63c89408"
+          }
+        ],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "7",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris",
+            "ca93ac1705187071d67b83c7ff0efe8108e8ec4530575d7726879333dbdabe7c": "eve"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          }
+        },
+        "now": "2026-12-26T12:00:00.000Z",
+        "comparison": {
+          "changeType": "weakening",
+          "removals": [
+            "R3"
+          ]
+        }
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "refused",
+        "reasons": [
+          "NOT_ENOUGH_APPROVALS"
+        ],
+        "checks": {
+          "artifact": "passed",
+          "issuer": "passed",
+          "predecessor": "passed",
+          "dates": "passed",
+          "approvals": "failed"
+        },
+        "requirement": {
+          "approvals": 2,
+          "kind": "removal",
+          "compared": true,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          },
+          "comparisonAnswer": {
+            "changeType": "weakening",
+            "removals": [
+              "R3"
+            ]
+          },
+          "raisedByIssuerLabel": false
+        },
+        "counted": [],
+        "rejected": [
+          {
+            "index": 0,
+            "reason": "ANOTHER_ARTIFACT"
+          },
+          {
+            "index": 1,
+            "reason": "ANOTHER_ARTIFACT"
+          }
+        ],
+        "uninterpretedMembers": [],
+        "exceptions": [],
+        "policy": {
+          "revision": "7",
+          "digest": "sha256:479f52e8c9163c9325108444c83efe8e2751f4f82a94e39bfa7d52e979ba146e"
+        },
+        "evaluatedAt": "2026-12-26T12:00:00.000Z",
+        "validUntil": null,
+        "proposedState": null
+      }
+    },
+    {
+      "name": "approvals under another policy revision",
+      "input": {
+        "current": {
+          "established": true,
+          "artifact": {
+            "artifactId": "gov_a",
+            "artifactType": "policy",
+            "version": "1",
+            "previousVersion": null,
+            "previousArtifactId": null,
+            "contentHash": "72cbb8bd42d7cf2704d610db70932e964d2ca163148bfdfa5954ee9cc5882246",
+            "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "effectiveFrom": "2026-12-01T00:00:00Z",
+            "expiresAt": null,
+            "breaking": false,
+            "supersedes": null,
+            "rollbackAllowed": true,
+            "changeType": "initial",
+            "additions": [],
+            "modifications": [],
+            "removals": [],
+            "metadata": {
+              "ratio": 1.5,
+              "note": "€",
+              "none": null
+            },
+            "createdAt": "2026-12-01T00:00:00Z",
+            "content": "R1 règle\nR2\nR3",
+            "signature": "6a6035c7bfa475eb2ea78359b078c8dd2ffdce1900591a08308485c3fcba43237e2eca8e1f0e232bd6f515f72f3312bac05e6ed0a07ca0b8a1af4757165b9a0a"
+          },
+          "state": {
+            "governanceDomain": "example/prod",
+            "sequence": 1,
+            "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8",
+            "origin": "established",
+            "adoption": null
+          }
+        },
+        "proposed": {
+          "artifactId": "gov_b",
+          "artifactType": "policy",
+          "version": "2",
+          "previousVersion": "1",
+          "previousArtifactId": "gov_a",
+          "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+          "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "effectiveFrom": "2026-12-01T00:00:00Z",
+          "expiresAt": null,
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "neutral",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "content": "R1 règle\nR2",
+          "signature": "7015e164852b631d655f13e675fdeaff14b8db5a6c2336b24bf0d46e491935f46927b1fbe83f2ed83843999017ab72a006d4a1a9ea9088fd0fd7a1af2d1f010c"
+        },
+        "approvals": [
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "alice",
+              "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "dedf1af1da0b7f66c659ec5acb038eafdaf47670f8b240f3bad23291d01122590a607c7ea7ed4402e562ce47c920e2948d101b175526f0e7c1e320608ef02a07"
+          },
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "bob",
+              "publicKey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "2a0a2c5ac2c842f80447cddd699a367b7bee74347f3f64a90bdb56f1a43874b5b722f8424a761ec723d92b7fec87dabd5ccc64dde2b03c5e54fce89a63c89408"
+          }
+        ],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "8",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          }
+        },
+        "now": "2026-12-26T12:00:00.000Z",
+        "comparison": {
+          "changeType": "weakening",
+          "removals": [
+            "R3"
+          ]
+        }
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "refused",
+        "reasons": [
+          "NOT_ENOUGH_APPROVALS"
+        ],
+        "checks": {
+          "artifact": "passed",
+          "issuer": "passed",
+          "predecessor": "passed",
+          "dates": "passed",
+          "approvals": "failed"
+        },
+        "requirement": {
+          "approvals": 2,
+          "kind": "removal",
+          "compared": true,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          },
+          "comparisonAnswer": {
+            "changeType": "weakening",
+            "removals": [
+              "R3"
+            ]
+          },
+          "raisedByIssuerLabel": false
+        },
+        "counted": [],
+        "rejected": [
+          {
+            "index": 0,
+            "reason": "ANOTHER_POLICY"
+          },
+          {
+            "index": 1,
+            "reason": "ANOTHER_POLICY"
+          }
+        ],
+        "uninterpretedMembers": [],
+        "exceptions": [],
+        "policy": {
+          "revision": "8",
+          "digest": "sha256:fa7dab5dc6270bbe4ad655f5a157106649b13c7199f59f8f4f43dd393aad6bad"
+        },
+        "evaluatedAt": "2026-12-26T12:00:00.000Z",
+        "validUntil": null,
+        "proposedState": null
+      }
+    },
+    {
+      "name": "approvals for another system",
+      "input": {
+        "current": {
+          "established": true,
+          "artifact": {
+            "artifactId": "gov_a",
+            "artifactType": "policy",
+            "version": "1",
+            "previousVersion": null,
+            "previousArtifactId": null,
+            "contentHash": "72cbb8bd42d7cf2704d610db70932e964d2ca163148bfdfa5954ee9cc5882246",
+            "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "effectiveFrom": "2026-12-01T00:00:00Z",
+            "expiresAt": null,
+            "breaking": false,
+            "supersedes": null,
+            "rollbackAllowed": true,
+            "changeType": "initial",
+            "additions": [],
+            "modifications": [],
+            "removals": [],
+            "metadata": {
+              "ratio": 1.5,
+              "note": "€",
+              "none": null
+            },
+            "createdAt": "2026-12-01T00:00:00Z",
+            "content": "R1 règle\nR2\nR3",
+            "signature": "6a6035c7bfa475eb2ea78359b078c8dd2ffdce1900591a08308485c3fcba43237e2eca8e1f0e232bd6f515f72f3312bac05e6ed0a07ca0b8a1af4757165b9a0a"
+          },
+          "state": {
+            "governanceDomain": "example/prod",
+            "sequence": 1,
+            "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8",
+            "origin": "established",
+            "adoption": null
+          }
+        },
+        "proposed": {
+          "artifactId": "gov_b",
+          "artifactType": "policy",
+          "version": "2",
+          "previousVersion": "1",
+          "previousArtifactId": "gov_a",
+          "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+          "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "effectiveFrom": "2026-12-01T00:00:00Z",
+          "expiresAt": null,
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "neutral",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "content": "R1 règle\nR2",
+          "signature": "7015e164852b631d655f13e675fdeaff14b8db5a6c2336b24bf0d46e491935f46927b1fbe83f2ed83843999017ab72a006d4a1a9ea9088fd0fd7a1af2d1f010c"
+        },
+        "approvals": [
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/test",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:901480c45990a6438b5ef0f62a982ec4a2a960ef4d46dd627d4fbee0b698373a"
+            },
+            "approver": {
+              "principalId": "alice",
+              "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "b1e9bfa9b5144214b386a62f4617d43a7be38beecc2cc7429b55f92097e0e0e2e4d5a1be36e703794141da1fc2e36bdc211f590c113b1e1951b9dd3b0b704001"
+          },
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/test",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:901480c45990a6438b5ef0f62a982ec4a2a960ef4d46dd627d4fbee0b698373a"
+            },
+            "approver": {
+              "principalId": "bob",
+              "publicKey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "6e10a942e4b7e3049ae70efca707fb9186dfbfd22c5737d3c5edf1dfc8f839db7bed2d9d87187d156b4612bab5a08815c9633f7634a155efc10e3b0a9c0fca01"
+          }
+        ],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "7",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          }
+        },
+        "now": "2026-12-26T12:00:00.000Z",
+        "comparison": {
+          "changeType": "weakening",
+          "removals": [
+            "R3"
+          ]
+        }
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "refused",
+        "reasons": [
+          "NOT_ENOUGH_APPROVALS"
+        ],
+        "checks": {
+          "artifact": "passed",
+          "issuer": "passed",
+          "predecessor": "passed",
+          "dates": "passed",
+          "approvals": "failed"
+        },
+        "requirement": {
+          "approvals": 2,
+          "kind": "removal",
+          "compared": true,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          },
+          "comparisonAnswer": {
+            "changeType": "weakening",
+            "removals": [
+              "R3"
+            ]
+          },
+          "raisedByIssuerLabel": false
+        },
+        "counted": [],
+        "rejected": [
+          {
+            "index": 0,
+            "reason": "ANOTHER_DOMAIN"
+          },
+          {
+            "index": 1,
+            "reason": "ANOTHER_DOMAIN"
+          }
+        ],
+        "uninterpretedMembers": [],
+        "exceptions": [],
+        "policy": {
+          "revision": "7",
+          "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+        },
+        "evaluatedAt": "2026-12-26T12:00:00.000Z",
+        "validUntil": null,
+        "proposedState": null
+      }
+    },
+    {
+      "name": "approvals after their window",
+      "input": {
+        "current": {
+          "established": true,
+          "artifact": {
+            "artifactId": "gov_a",
+            "artifactType": "policy",
+            "version": "1",
+            "previousVersion": null,
+            "previousArtifactId": null,
+            "contentHash": "72cbb8bd42d7cf2704d610db70932e964d2ca163148bfdfa5954ee9cc5882246",
+            "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "effectiveFrom": "2026-12-01T00:00:00Z",
+            "expiresAt": null,
+            "breaking": false,
+            "supersedes": null,
+            "rollbackAllowed": true,
+            "changeType": "initial",
+            "additions": [],
+            "modifications": [],
+            "removals": [],
+            "metadata": {
+              "ratio": 1.5,
+              "note": "€",
+              "none": null
+            },
+            "createdAt": "2026-12-01T00:00:00Z",
+            "content": "R1 règle\nR2\nR3",
+            "signature": "6a6035c7bfa475eb2ea78359b078c8dd2ffdce1900591a08308485c3fcba43237e2eca8e1f0e232bd6f515f72f3312bac05e6ed0a07ca0b8a1af4757165b9a0a"
+          },
+          "state": {
+            "governanceDomain": "example/prod",
+            "sequence": 1,
+            "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8",
+            "origin": "established",
+            "adoption": null
+          }
+        },
+        "proposed": {
+          "artifactId": "gov_b",
+          "artifactType": "policy",
+          "version": "2",
+          "previousVersion": "1",
+          "previousArtifactId": "gov_a",
+          "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+          "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "effectiveFrom": "2026-12-01T00:00:00Z",
+          "expiresAt": null,
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "neutral",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "content": "R1 règle\nR2",
+          "signature": "7015e164852b631d655f13e675fdeaff14b8db5a6c2336b24bf0d46e491935f46927b1fbe83f2ed83843999017ab72a006d4a1a9ea9088fd0fd7a1af2d1f010c"
+        },
+        "approvals": [
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "alice",
+              "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "dedf1af1da0b7f66c659ec5acb038eafdaf47670f8b240f3bad23291d01122590a607c7ea7ed4402e562ce47c920e2948d101b175526f0e7c1e320608ef02a07"
+          },
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "bob",
+              "publicKey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "2a0a2c5ac2c842f80447cddd699a367b7bee74347f3f64a90bdb56f1a43874b5b722f8424a761ec723d92b7fec87dabd5ccc64dde2b03c5e54fce89a63c89408"
+          }
+        ],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "7",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          }
+        },
+        "now": "2026-12-26T17:00:00Z",
+        "comparison": {
+          "changeType": "weakening",
+          "removals": [
+            "R3"
+          ]
+        }
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "refused",
+        "reasons": [
+          "NOT_ENOUGH_APPROVALS"
+        ],
+        "checks": {
+          "artifact": "passed",
+          "issuer": "passed",
+          "predecessor": "passed",
+          "dates": "passed",
+          "approvals": "failed"
+        },
+        "requirement": {
+          "approvals": 2,
+          "kind": "removal",
+          "compared": true,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          },
+          "comparisonAnswer": {
+            "changeType": "weakening",
+            "removals": [
+              "R3"
+            ]
+          },
+          "raisedByIssuerLabel": false
+        },
+        "counted": [],
+        "rejected": [
+          {
+            "index": 0,
+            "reason": "WINDOW_EXPIRED"
+          },
+          {
+            "index": 1,
+            "reason": "WINDOW_EXPIRED"
+          }
+        ],
+        "uninterpretedMembers": [],
+        "exceptions": [],
+        "policy": {
+          "revision": "7",
+          "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+        },
+        "evaluatedAt": "2026-12-26T17:00:00Z",
+        "validUntil": null,
+        "proposedState": null
+      }
+    },
+    {
+      "name": "approvals before their window",
+      "input": {
+        "current": {
+          "established": true,
+          "artifact": {
+            "artifactId": "gov_a",
+            "artifactType": "policy",
+            "version": "1",
+            "previousVersion": null,
+            "previousArtifactId": null,
+            "contentHash": "72cbb8bd42d7cf2704d610db70932e964d2ca163148bfdfa5954ee9cc5882246",
+            "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "effectiveFrom": "2026-12-01T00:00:00Z",
+            "expiresAt": null,
+            "breaking": false,
+            "supersedes": null,
+            "rollbackAllowed": true,
+            "changeType": "initial",
+            "additions": [],
+            "modifications": [],
+            "removals": [],
+            "metadata": {
+              "ratio": 1.5,
+              "note": "€",
+              "none": null
+            },
+            "createdAt": "2026-12-01T00:00:00Z",
+            "content": "R1 règle\nR2\nR3",
+            "signature": "6a6035c7bfa475eb2ea78359b078c8dd2ffdce1900591a08308485c3fcba43237e2eca8e1f0e232bd6f515f72f3312bac05e6ed0a07ca0b8a1af4757165b9a0a"
+          },
+          "state": {
+            "governanceDomain": "example/prod",
+            "sequence": 1,
+            "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8",
+            "origin": "established",
+            "adoption": null
+          }
+        },
+        "proposed": {
+          "artifactId": "gov_b",
+          "artifactType": "policy",
+          "version": "2",
+          "previousVersion": "1",
+          "previousArtifactId": "gov_a",
+          "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+          "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "effectiveFrom": "2026-12-01T00:00:00Z",
+          "expiresAt": null,
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "neutral",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "content": "R1 règle\nR2",
+          "signature": "7015e164852b631d655f13e675fdeaff14b8db5a6c2336b24bf0d46e491935f46927b1fbe83f2ed83843999017ab72a006d4a1a9ea9088fd0fd7a1af2d1f010c"
+        },
+        "approvals": [
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "alice",
+              "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "dedf1af1da0b7f66c659ec5acb038eafdaf47670f8b240f3bad23291d01122590a607c7ea7ed4402e562ce47c920e2948d101b175526f0e7c1e320608ef02a07"
+          },
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "bob",
+              "publicKey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "2a0a2c5ac2c842f80447cddd699a367b7bee74347f3f64a90bdb56f1a43874b5b722f8424a761ec723d92b7fec87dabd5ccc64dde2b03c5e54fce89a63c89408"
+          }
+        ],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "7",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          }
+        },
+        "now": "2026-12-26T10:59:59.999Z",
+        "comparison": {
+          "changeType": "weakening",
+          "removals": [
+            "R3"
+          ]
+        }
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "refused",
+        "reasons": [
+          "NOT_ENOUGH_APPROVALS"
+        ],
+        "checks": {
+          "artifact": "passed",
+          "issuer": "passed",
+          "predecessor": "passed",
+          "dates": "passed",
+          "approvals": "failed"
+        },
+        "requirement": {
+          "approvals": 2,
+          "kind": "removal",
+          "compared": true,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          },
+          "comparisonAnswer": {
+            "changeType": "weakening",
+            "removals": [
+              "R3"
+            ]
+          },
+          "raisedByIssuerLabel": false
+        },
+        "counted": [],
+        "rejected": [
+          {
+            "index": 0,
+            "reason": "WINDOW_NOT_OPEN"
+          },
+          {
+            "index": 1,
+            "reason": "WINDOW_NOT_OPEN"
+          }
+        ],
+        "uninterpretedMembers": [],
+        "exceptions": [],
+        "policy": {
+          "revision": "7",
+          "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+        },
+        "evaluatedAt": "2026-12-26T10:59:59.999Z",
+        "validUntil": null,
+        "proposedState": null
+      }
+    },
+    {
+      "name": "one approval twice",
+      "input": {
+        "current": {
+          "established": true,
+          "artifact": {
+            "artifactId": "gov_a",
+            "artifactType": "policy",
+            "version": "1",
+            "previousVersion": null,
+            "previousArtifactId": null,
+            "contentHash": "72cbb8bd42d7cf2704d610db70932e964d2ca163148bfdfa5954ee9cc5882246",
+            "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "effectiveFrom": "2026-12-01T00:00:00Z",
+            "expiresAt": null,
+            "breaking": false,
+            "supersedes": null,
+            "rollbackAllowed": true,
+            "changeType": "initial",
+            "additions": [],
+            "modifications": [],
+            "removals": [],
+            "metadata": {
+              "ratio": 1.5,
+              "note": "€",
+              "none": null
+            },
+            "createdAt": "2026-12-01T00:00:00Z",
+            "content": "R1 règle\nR2\nR3",
+            "signature": "6a6035c7bfa475eb2ea78359b078c8dd2ffdce1900591a08308485c3fcba43237e2eca8e1f0e232bd6f515f72f3312bac05e6ed0a07ca0b8a1af4757165b9a0a"
+          },
+          "state": {
+            "governanceDomain": "example/prod",
+            "sequence": 1,
+            "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8",
+            "origin": "established",
+            "adoption": null
+          }
+        },
+        "proposed": {
+          "artifactId": "gov_b",
+          "artifactType": "policy",
+          "version": "2",
+          "previousVersion": "1",
+          "previousArtifactId": "gov_a",
+          "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+          "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "effectiveFrom": "2026-12-01T00:00:00Z",
+          "expiresAt": null,
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "neutral",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "content": "R1 règle\nR2",
+          "signature": "7015e164852b631d655f13e675fdeaff14b8db5a6c2336b24bf0d46e491935f46927b1fbe83f2ed83843999017ab72a006d4a1a9ea9088fd0fd7a1af2d1f010c"
+        },
+        "approvals": [
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "alice",
+              "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "dedf1af1da0b7f66c659ec5acb038eafdaf47670f8b240f3bad23291d01122590a607c7ea7ed4402e562ce47c920e2948d101b175526f0e7c1e320608ef02a07"
+          },
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "alice",
+              "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "dedf1af1da0b7f66c659ec5acb038eafdaf47670f8b240f3bad23291d01122590a607c7ea7ed4402e562ce47c920e2948d101b175526f0e7c1e320608ef02a07"
+          }
+        ],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "7",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          }
+        },
+        "now": "2026-12-26T12:00:00.000Z",
+        "comparison": {
+          "changeType": "weakening",
+          "removals": [
+            "R3"
+          ]
+        }
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "refused",
+        "reasons": [
+          "NOT_ENOUGH_APPROVALS"
+        ],
+        "checks": {
+          "artifact": "passed",
+          "issuer": "passed",
+          "predecessor": "passed",
+          "dates": "passed",
+          "approvals": "failed"
+        },
+        "requirement": {
+          "approvals": 2,
+          "kind": "removal",
+          "compared": true,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          },
+          "comparisonAnswer": {
+            "changeType": "weakening",
+            "removals": [
+              "R3"
+            ]
+          },
+          "raisedByIssuerLabel": false
+        },
+        "counted": [
+          {
+            "principalId": "alice",
+            "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+            "expiresAt": "2026-12-26T18:00:00+01:00"
+          }
+        ],
+        "rejected": [
+          {
+            "index": 1,
+            "reason": "PRINCIPAL_ALREADY_COUNTED"
+          }
+        ],
+        "uninterpretedMembers": [],
+        "exceptions": [],
+        "policy": {
+          "revision": "7",
+          "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+        },
+        "evaluatedAt": "2026-12-26T12:00:00.000Z",
+        "validUntil": null,
+        "proposedState": null
+      }
+    },
+    {
+      "name": "approvals in the earlier format",
+      "input": {
+        "current": {
+          "established": true,
+          "artifact": {
+            "artifactId": "gov_a",
+            "artifactType": "policy",
+            "version": "1",
+            "previousVersion": null,
+            "previousArtifactId": null,
+            "contentHash": "72cbb8bd42d7cf2704d610db70932e964d2ca163148bfdfa5954ee9cc5882246",
+            "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "effectiveFrom": "2026-12-01T00:00:00Z",
+            "expiresAt": null,
+            "breaking": false,
+            "supersedes": null,
+            "rollbackAllowed": true,
+            "changeType": "initial",
+            "additions": [],
+            "modifications": [],
+            "removals": [],
+            "metadata": {
+              "ratio": 1.5,
+              "note": "€",
+              "none": null
+            },
+            "createdAt": "2026-12-01T00:00:00Z",
+            "content": "R1 règle\nR2\nR3",
+            "signature": "6a6035c7bfa475eb2ea78359b078c8dd2ffdce1900591a08308485c3fcba43237e2eca8e1f0e232bd6f515f72f3312bac05e6ed0a07ca0b8a1af4757165b9a0a"
+          },
+          "state": {
+            "governanceDomain": "example/prod",
+            "sequence": 1,
+            "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8",
+            "origin": "established",
+            "adoption": null
+          }
+        },
+        "proposed": {
+          "artifactId": "gov_b",
+          "artifactType": "policy",
+          "version": "2",
+          "previousVersion": "1",
+          "previousArtifactId": "gov_a",
+          "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+          "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "effectiveFrom": "2026-12-01T00:00:00Z",
+          "expiresAt": null,
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "neutral",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "content": "R1 règle\nR2",
+          "signature": "7015e164852b631d655f13e675fdeaff14b8db5a6c2336b24bf0d46e491935f46927b1fbe83f2ed83843999017ab72a006d4a1a9ea9088fd0fd7a1af2d1f010c"
+        },
+        "approvals": [
+          {
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "approver": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+            "artifactId": "gov_b",
+            "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+            "signature": "9154ada5875bea23be72313c68977615ddc064697ac4694ef87fa77f21761321063498b945875405e71902eba9a516a2e15a2f5010487f1cd5756774439c9a04"
+          },
+          {
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "approver": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1",
+            "artifactId": "gov_b",
+            "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+            "signature": "0086d4de15df7b9b88fc4cd2babb9758265de99f6364c7285c5d98c6c6a28025164dfa9e886b525761b04afcd49588debffec43feeff7ec6d63288ea530d2c08"
+          }
+        ],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "7",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          }
+        },
+        "now": "2026-12-26T12:00:00.000Z",
+        "comparison": {
+          "changeType": "weakening",
+          "removals": [
+            "R3"
+          ]
+        }
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "refused",
+        "reasons": [
+          "NOT_ENOUGH_APPROVALS"
+        ],
+        "checks": {
+          "artifact": "passed",
+          "issuer": "passed",
+          "predecessor": "passed",
+          "dates": "passed",
+          "approvals": "failed"
+        },
+        "requirement": {
+          "approvals": 2,
+          "kind": "removal",
+          "compared": true,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          },
+          "comparisonAnswer": {
+            "changeType": "weakening",
+            "removals": [
+              "R3"
+            ]
+          },
+          "raisedByIssuerLabel": false
+        },
+        "counted": [],
+        "rejected": [
+          {
+            "index": 0,
+            "reason": "NOT_USABLE"
+          },
+          {
+            "index": 1,
+            "reason": "NOT_USABLE"
+          }
+        ],
+        "uninterpretedMembers": [],
+        "exceptions": [],
+        "policy": {
+          "revision": "7",
+          "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+        },
+        "evaluatedAt": "2026-12-26T12:00:00.000Z",
+        "validUntil": null,
+        "proposedState": null
+      }
+    },
+    {
+      "name": "a change with a later date",
+      "input": {
+        "current": {
+          "established": true,
+          "artifact": {
+            "artifactId": "gov_a",
+            "artifactType": "policy",
+            "version": "1",
+            "previousVersion": null,
+            "previousArtifactId": null,
+            "contentHash": "72cbb8bd42d7cf2704d610db70932e964d2ca163148bfdfa5954ee9cc5882246",
+            "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "effectiveFrom": "2026-12-01T00:00:00Z",
+            "expiresAt": null,
+            "breaking": false,
+            "supersedes": null,
+            "rollbackAllowed": true,
+            "changeType": "initial",
+            "additions": [],
+            "modifications": [],
+            "removals": [],
+            "metadata": {
+              "ratio": 1.5,
+              "note": "€",
+              "none": null
+            },
+            "createdAt": "2026-12-01T00:00:00Z",
+            "content": "R1 règle\nR2\nR3",
+            "signature": "6a6035c7bfa475eb2ea78359b078c8dd2ffdce1900591a08308485c3fcba43237e2eca8e1f0e232bd6f515f72f3312bac05e6ed0a07ca0b8a1af4757165b9a0a"
+          },
+          "state": {
+            "governanceDomain": "example/prod",
+            "sequence": 1,
+            "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8",
+            "origin": "established",
+            "adoption": null
+          }
+        },
+        "proposed": {
+          "artifactId": "gov_b",
+          "artifactType": "policy",
+          "version": "2",
+          "previousVersion": "1",
+          "previousArtifactId": "gov_a",
+          "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+          "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "effectiveFrom": "2026-12-27T00:00:00Z",
+          "expiresAt": null,
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "neutral",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "content": "R1 règle\nR2",
+          "signature": "41fb1e59b73583726f13e97fc1b6977892b942a85431dafaba4d8ae04ac68aad786b7759fb873f41568719fbfb1b815456b4502a26b93106c1eb9b04f083b20d"
+        },
+        "approvals": [
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:4a1a6789531b19ce6c12cb18d09cc3b99d4e5c6b14dfcfa81ffc161ed05dc9cb"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "alice",
+              "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "23a18b41994734b10eaa0f1535f36bcf9984e88777bcaa602473dbce68d2308f99c3e6401dcfd28df6c7f09cd27a136284571a30519b89885d145a6c5f5e8809"
+          },
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:4a1a6789531b19ce6c12cb18d09cc3b99d4e5c6b14dfcfa81ffc161ed05dc9cb"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "bob",
+              "publicKey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "a4af7f6816ec23aa215cbd3c5aa3e2a52d940681ad4ade46de76f93d8aad009152d21dab6918fd4947420e5583b1ab8d1f9007e7966cf8bd0d57e75a801e890d"
+          }
+        ],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "7",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          }
+        },
+        "now": "2026-12-26T12:00:00.000Z",
+        "comparison": {
+          "changeType": "weakening",
+          "removals": [
+            "R3"
+          ]
+        }
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "refused",
+        "reasons": [
+          "NOT_YET_EFFECTIVE"
+        ],
+        "checks": {
+          "artifact": "passed",
+          "issuer": "passed",
+          "predecessor": "passed",
+          "dates": "failed",
+          "approvals": "passed"
+        },
+        "requirement": {
+          "approvals": 2,
+          "kind": "removal",
+          "compared": true,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          },
+          "comparisonAnswer": {
+            "changeType": "weakening",
+            "removals": [
+              "R3"
+            ]
+          },
+          "raisedByIssuerLabel": false
+        },
+        "counted": [
+          {
+            "principalId": "alice",
+            "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+            "expiresAt": "2026-12-26T18:00:00+01:00"
+          },
+          {
+            "principalId": "bob",
+            "publicKey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1",
+            "expiresAt": "2026-12-26T18:00:00+01:00"
+          }
+        ],
+        "rejected": [],
+        "uninterpretedMembers": [],
+        "exceptions": [],
+        "policy": {
+          "revision": "7",
+          "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+        },
+        "evaluatedAt": "2026-12-26T12:00:00.000Z",
+        "validUntil": null,
+        "proposedState": null
+      }
+    },
+    {
+      "name": "a first establishment with one approval",
+      "input": {
+        "current": {
+          "established": false
+        },
+        "proposed": {
+          "artifactId": "gov_a",
+          "artifactType": "policy",
+          "version": "1",
+          "previousVersion": null,
+          "previousArtifactId": null,
+          "contentHash": "72cbb8bd42d7cf2704d610db70932e964d2ca163148bfdfa5954ee9cc5882246",
+          "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "effectiveFrom": "2026-12-01T00:00:00Z",
+          "expiresAt": null,
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "initial",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "content": "R1 règle\nR2\nR3",
+          "signature": "6a6035c7bfa475eb2ea78359b078c8dd2ffdce1900591a08308485c3fcba43237e2eca8e1f0e232bd6f515f72f3312bac05e6ed0a07ca0b8a1af4757165b9a0a"
+        },
+        "approvals": [
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": null,
+              "to": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "alice",
+              "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "885904199a8df662065e5451aa929acbc4b2a5a4985d0572364cb633df54e87dd2f38f72333522cb002e65269d01892bbfe9cd9ec6a2342528cebb415b4ee90d"
+          }
+        ],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "7",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          }
+        },
+        "now": "2026-12-26T12:00:00.000Z",
+        "comparison": {
+          "changeType": "neutral",
+          "removals": []
+        }
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "authorized",
+        "reasons": [],
+        "checks": {
+          "artifact": "passed",
+          "issuer": "passed",
+          "predecessor": "passed",
+          "dates": "passed",
+          "approvals": "passed"
+        },
+        "requirement": {
+          "approvals": 1,
+          "kind": "establishment",
+          "compared": false,
+          "comparison": null,
+          "comparisonAnswer": null,
+          "raisedByIssuerLabel": false
+        },
+        "counted": [
+          {
+            "principalId": "alice",
+            "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+            "expiresAt": "2026-12-26T18:00:00+01:00"
+          }
+        ],
+        "rejected": [],
+        "uninterpretedMembers": [],
+        "exceptions": [],
+        "policy": {
+          "revision": "7",
+          "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+        },
+        "evaluatedAt": "2026-12-26T12:00:00.000Z",
+        "validUntil": "2026-12-26T17:00:00.000Z",
+        "proposedState": {
+          "governanceDomain": "example/prod",
+          "sequence": 1,
+          "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8",
+          "origin": "established",
+          "adoption": null
+        }
+      }
+    },
+    {
+      "name": "a missing current state",
+      "input": {
+        "proposed": {
+          "artifactId": "gov_a",
+          "artifactType": "policy",
+          "version": "1",
+          "previousVersion": null,
+          "previousArtifactId": null,
+          "contentHash": "72cbb8bd42d7cf2704d610db70932e964d2ca163148bfdfa5954ee9cc5882246",
+          "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "effectiveFrom": "2026-12-01T00:00:00Z",
+          "expiresAt": null,
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "initial",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "content": "R1 règle\nR2\nR3",
+          "signature": "6a6035c7bfa475eb2ea78359b078c8dd2ffdce1900591a08308485c3fcba43237e2eca8e1f0e232bd6f515f72f3312bac05e6ed0a07ca0b8a1af4757165b9a0a"
+        },
+        "approvals": [
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "alice",
+              "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "dedf1af1da0b7f66c659ec5acb038eafdaf47670f8b240f3bad23291d01122590a607c7ea7ed4402e562ce47c920e2948d101b175526f0e7c1e320608ef02a07"
+          },
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "bob",
+              "publicKey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "2a0a2c5ac2c842f80447cddd699a367b7bee74347f3f64a90bdb56f1a43874b5b722f8424a761ec723d92b7fec87dabd5ccc64dde2b03c5e54fce89a63c89408"
+          }
+        ],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "7",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          }
+        },
+        "now": "2026-12-26T12:00:00.000Z",
+        "comparison": {
+          "changeType": "weakening",
+          "removals": [
+            "R3"
+          ]
+        }
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "indeterminate",
+        "reasons": [
+          "STATE_NOT_SUPPLIED"
+        ],
+        "checks": {
+          "artifact": "not_run",
+          "issuer": "not_run",
+          "predecessor": "not_run",
+          "dates": "not_run",
+          "approvals": "not_run"
+        },
+        "requirement": null,
+        "counted": [],
+        "rejected": [],
+        "uninterpretedMembers": [],
+        "exceptions": [],
+        "policy": {
+          "revision": "7",
+          "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+        },
+        "evaluatedAt": "2026-12-26T12:00:00.000Z",
+        "validUntil": null,
+        "proposedState": null
+      }
+    },
+    {
+      "name": "a change after adoption",
+      "input": {
+        "current": {
+          "established": true,
+          "artifact": {
+            "artifactId": "gov_a",
+            "artifactType": "policy",
+            "version": "1",
+            "previousVersion": null,
+            "previousArtifactId": null,
+            "contentHash": "72cbb8bd42d7cf2704d610db70932e964d2ca163148bfdfa5954ee9cc5882246",
+            "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "effectiveFrom": "2026-12-01T00:00:00Z",
+            "expiresAt": null,
+            "breaking": false,
+            "supersedes": null,
+            "rollbackAllowed": true,
+            "changeType": "initial",
+            "additions": [],
+            "modifications": [],
+            "removals": [],
+            "metadata": {
+              "ratio": 1.5,
+              "note": "€",
+              "none": null
+            },
+            "createdAt": "2026-12-01T00:00:00Z",
+            "content": "R1 règle\nR2\nR3",
+            "signature": "6a6035c7bfa475eb2ea78359b078c8dd2ffdce1900591a08308485c3fcba43237e2eca8e1f0e232bd6f515f72f3312bac05e6ed0a07ca0b8a1af4757165b9a0a"
+          },
+          "state": {
+            "governanceDomain": "example/prod",
+            "sequence": 1,
+            "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8",
+            "origin": "adopted",
+            "adoption": {
+              "sequence": 1,
+              "recordedAt": "2026-12-20T00:00:00Z"
+            }
+          }
+        },
+        "proposed": {
+          "artifactId": "gov_b",
+          "artifactType": "policy",
+          "version": "2",
+          "previousVersion": "1",
+          "previousArtifactId": "gov_a",
+          "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+          "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "effectiveFrom": "2026-12-01T00:00:00Z",
+          "expiresAt": null,
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "neutral",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "content": "R1 règle\nR2",
+          "signature": "7015e164852b631d655f13e675fdeaff14b8db5a6c2336b24bf0d46e491935f46927b1fbe83f2ed83843999017ab72a006d4a1a9ea9088fd0fd7a1af2d1f010c"
+        },
+        "approvals": [
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "alice",
+              "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "dedf1af1da0b7f66c659ec5acb038eafdaf47670f8b240f3bad23291d01122590a607c7ea7ed4402e562ce47c920e2948d101b175526f0e7c1e320608ef02a07"
+          },
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "bob",
+              "publicKey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "2a0a2c5ac2c842f80447cddd699a367b7bee74347f3f64a90bdb56f1a43874b5b722f8424a761ec723d92b7fec87dabd5ccc64dde2b03c5e54fce89a63c89408"
+          }
+        ],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "7",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          }
+        },
+        "now": "2026-12-26T12:00:00.000Z",
+        "comparison": {
+          "changeType": "weakening",
+          "removals": [
+            "R3"
+          ]
+        }
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "authorized",
+        "reasons": [],
+        "checks": {
+          "artifact": "passed",
+          "issuer": "passed",
+          "predecessor": "passed",
+          "dates": "passed",
+          "approvals": "passed"
+        },
+        "requirement": {
+          "approvals": 2,
+          "kind": "removal",
+          "compared": true,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          },
+          "comparisonAnswer": {
+            "changeType": "weakening",
+            "removals": [
+              "R3"
+            ]
+          },
+          "raisedByIssuerLabel": false
+        },
+        "counted": [
+          {
+            "principalId": "alice",
+            "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+            "expiresAt": "2026-12-26T18:00:00+01:00"
+          },
+          {
+            "principalId": "bob",
+            "publicKey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1",
+            "expiresAt": "2026-12-26T18:00:00+01:00"
+          }
+        ],
+        "rejected": [],
+        "uninterpretedMembers": [],
+        "exceptions": [],
+        "policy": {
+          "revision": "7",
+          "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+        },
+        "evaluatedAt": "2026-12-26T12:00:00.000Z",
+        "validUntil": "2026-12-26T17:00:00.000Z",
+        "proposedState": {
+          "governanceDomain": "example/prod",
+          "sequence": 2,
+          "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92",
+          "origin": "transition",
+          "adoption": {
+            "sequence": 1,
+            "recordedAt": "2026-12-20T00:00:00Z"
+          }
+        }
+      }
+    },
+    {
+      "name": "a policy member this version does not know",
+      "input": {
+        "current": {
+          "established": true,
+          "artifact": {
+            "artifactId": "gov_a",
+            "artifactType": "policy",
+            "version": "1",
+            "previousVersion": null,
+            "previousArtifactId": null,
+            "contentHash": "72cbb8bd42d7cf2704d610db70932e964d2ca163148bfdfa5954ee9cc5882246",
+            "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+            "effectiveFrom": "2026-12-01T00:00:00Z",
+            "expiresAt": null,
+            "breaking": false,
+            "supersedes": null,
+            "rollbackAllowed": true,
+            "changeType": "initial",
+            "additions": [],
+            "modifications": [],
+            "removals": [],
+            "metadata": {
+              "ratio": 1.5,
+              "note": "€",
+              "none": null
+            },
+            "createdAt": "2026-12-01T00:00:00Z",
+            "content": "R1 règle\nR2\nR3",
+            "signature": "6a6035c7bfa475eb2ea78359b078c8dd2ffdce1900591a08308485c3fcba43237e2eca8e1f0e232bd6f515f72f3312bac05e6ed0a07ca0b8a1af4757165b9a0a"
+          },
+          "state": {
+            "governanceDomain": "example/prod",
+            "sequence": 1,
+            "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8",
+            "origin": "established",
+            "adoption": null
+          }
+        },
+        "proposed": {
+          "artifactId": "gov_b",
+          "artifactType": "policy",
+          "version": "2",
+          "previousVersion": "1",
+          "previousArtifactId": "gov_a",
+          "contentHash": "62d61295ebc66fe35e95c4e81b2b22ea80138af1e000ff37c89bba8c30c5e6f3",
+          "issuer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+          "effectiveFrom": "2026-12-01T00:00:00Z",
+          "expiresAt": null,
+          "breaking": false,
+          "supersedes": null,
+          "rollbackAllowed": true,
+          "changeType": "neutral",
+          "additions": [],
+          "modifications": [],
+          "removals": [],
+          "metadata": {
+            "ratio": 1.5,
+            "note": "€",
+            "none": null
+          },
+          "createdAt": "2026-12-01T00:00:00Z",
+          "content": "R1 règle\nR2",
+          "signature": "7015e164852b631d655f13e675fdeaff14b8db5a6c2336b24bf0d46e491935f46927b1fbe83f2ed83843999017ab72a006d4a1a9ea9088fd0fd7a1af2d1f010c"
+        },
+        "approvals": [
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "alice",
+              "publicKey": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "dedf1af1da0b7f66c659ec5acb038eafdaf47670f8b240f3bad23291d01122590a607c7ea7ed4402e562ce47c920e2948d101b175526f0e7c1e320608ef02a07"
+          },
+          {
+            "domain": "aps:governance-approval:v1",
+            "governanceDomain": "example/prod",
+            "transition": {
+              "from": {
+                "sequence": 1,
+                "digest": "sha256:f61ad4e68f932efd2db8cb66c3cef74b841f45e6b09583afaa458ec6d83c10d8"
+              },
+              "to": {
+                "sequence": 2,
+                "digest": "sha256:d3a7932f400e27b00b89f30f321ce11e0d55fb5c319ff60c8cb14f86ad80ee92"
+              }
+            },
+            "policy": {
+              "revision": "7",
+              "digest": "sha256:2545a32e04e1bf8508c8e3dcc5a3499b1258bd4c265908fefad2342b08de50a8"
+            },
+            "approver": {
+              "principalId": "bob",
+              "publicKey": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1"
+            },
+            "approvedAt": "2026-12-26T11:00:00Z",
+            "expiresAt": "2026-12-26T18:00:00+01:00",
+            "signature": "2a0a2c5ac2c842f80447cddd699a367b7bee74347f3f64a90bdb56f1a43874b5b722f8424a761ec723d92b7fec87dabd5ccc64dde2b03c5e54fce89a63c89408"
+          }
+        ],
+        "policy": {
+          "governanceDomain": "example/prod",
+          "revision": "7",
+          "issuers": {
+            "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c": "iris"
+          },
+          "approvers": {
+            "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394": "alice",
+            "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1": "bob"
+          },
+          "approvalsForRemoval": 2,
+          "approvalsForWeakening": 1,
+          "approvalsForOther": 0,
+          "maxApprovalSeconds": 86400,
+          "establishment": {
+            "approvals": 1
+          },
+          "issuerMayApprove": false,
+          "comparison": {
+            "id": "rule-lines",
+            "version": "1"
+          },
+          "quorumOf": 5
+        },
+        "now": "2026-12-26T12:00:00.000Z",
+        "comparison": {
+          "changeType": "weakening",
+          "removals": [
+            "R3"
+          ]
+        }
+      },
+      "expected": {
+        "contract": "aps:governance-approval:v1",
+        "decision": "indeterminate",
+        "reasons": [
+          "POLICY_NOT_USABLE"
+        ],
+        "checks": {
+          "artifact": "not_run",
+          "issuer": "not_run",
+          "predecessor": "not_run",
+          "dates": "not_run",
+          "approvals": "not_run"
+        },
+        "requirement": null,
+        "counted": [],
+        "rejected": [],
+        "uninterpretedMembers": [],
+        "exceptions": [],
+        "policy": null,
+        "evaluatedAt": "2026-12-26T12:00:00.000Z",
+        "validUntil": null,
+        "proposedState": null
+      }
+    }
+  ]
+}
