@@ -76,7 +76,12 @@ export type FacilitatorVerify = (
  *  connection, 5xx, an answer that cannot be parsed), throw. The rail
  *  then keeps the invoice in `settlement_unknown`. An adapter that
  *  maps a timeout to `success: false` makes the rail record a failure
- *  for a payment that may have settled. */
+ *  for a payment that may have settled.
+ *
+ *  The rail also keeps `settlement_unknown` when `success: false` comes
+ *  with a transaction or with the reason `settlement_pending`. It cannot
+ *  detect a lost result that arrives as `success: false` with an empty
+ *  transaction and another reason. Throw for that case. */
 export type FacilitatorSettle = (
   req: X402SettleRequest,
 ) => Promise<X402SettleResponse>
@@ -444,6 +449,31 @@ export class X402PaymentRail implements PaymentRail {
       return out
     }
 
+    // A failure answer that names a transaction, or that says the
+    // settlement is pending, is not a refusal. A facilitator can answer
+    // this way when it sent the transaction and could not read its
+    // receipt, so it may still settle. Keep the reported transaction and
+    // leave the attempt open.
+    if (!settleResp.success && _settleMayHaveBroadcast(settleResp)) {
+      const reason = settleResp.errorReason ?? 'settle_failure_with_transaction'
+      cached.status = 'settlement_unknown'
+      cached.receivedPayload = payload
+      cached.metadata = {
+        ...cached.metadata,
+        settlement_failure_reported: reason,
+        reported_tx_hash: settleResp.transaction ?? null,
+        reported_payer: settleResp.payer,
+      }
+      this.invoices.set(invoiceId, cached)
+      return {
+        verified: true,
+        settlement: 'unknown',
+        settlementUnknown: true,
+        settleErrorReason: reason,
+        payer: settleResp.payer,
+      }
+    }
+
     if (!settleResp.success) {
       cached.status = 'failed'
       cached.receivedPayload = payload
@@ -593,6 +623,15 @@ export class X402PaymentRail implements PaymentRail {
 }
 
 // ── Helpers ───────────────────────────────────────────────────────
+
+/** True when a `success: false` settle answer leaves the result open. The
+ *  value crosses a runtime boundary, so any transaction value other than
+ *  a missing or empty one counts, whatever its format. */
+function _settleMayHaveBroadcast(resp: X402SettleResponse): boolean {
+  const tx: unknown = resp.transaction
+  if (tx !== undefined && tx !== null && tx !== '') return true
+  return resp.errorReason === 'settlement_pending'
+}
 
 /** A 32-byte EVM transaction hash in lowercase, or undefined when the
  *  value is not one. The reference adapter settles EIP-3009 transfers
