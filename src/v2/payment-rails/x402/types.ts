@@ -139,7 +139,9 @@ export interface X402SettleResponse {
   errorReason?: string
   /** Payer address. */
   payer: string
-  /** On-chain transaction hash. May be empty when success=false. */
+  /** Reported on-chain transaction hash. A value accompanying
+   *  success=false may indicate an unresolved settlement.
+   *  An empty value does not establish that nothing was sent. */
   transaction: string
   network: X402Network
 }
@@ -150,10 +152,11 @@ export interface X402SettleResponse {
  *  - `not_attempted`: verification failed, nothing was sent to settle.
  *  - `settled`: the facilitator confirmed settlement.
  *  - `refused`: the facilitator answered that it did not settle.
- *  - `unknown`: the settle call threw, so the payment may or may not
- *    have settled. The invoice status is `settlement_unknown`. Do not
- *    release a budget reservation and do not issue a replacement
- *    invoice until the result is resolved (X402PaymentRail.resolveSettlement).
+ *  - `unknown`: the settle call threw, or its answer left the result
+ *    open, so the payment may or may not have settled. The invoice
+ *    status is `settlement_unknown`. Do not release a budget reservation
+ *    and do not issue a replacement invoice until the result is resolved
+ *    (X402PaymentRail.resolveSettlement).
  *
  *  `!outcome.settled` is true for `refused`, `unknown` and
  *  `not_attempted` alike, so it must not be read as "the payment

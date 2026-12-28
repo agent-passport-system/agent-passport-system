@@ -1,3 +1,15 @@
+# 9.0.10: more x402 settlements stay unresolved
+
+The advisory is [GHSA-49x7-34qf-6982](https://github.com/agent-passport-system/agent-passport-system/security/advisories/GHSA-49x7-34qf-6982).
+
+`submitPayment` now returns `unknown` where it returned `refused` when the facilitator answers `success: false` and names a transaction, or gives the reason `settlement_pending`. Code that already handles `unknown` needs no change. Code that treats `!outcome.settled` as a failure compiles and is wrong, because the payment may have settled. Switch on `outcome.settlement`.
+
+Without an `attemptStore`, an unresolved settlement is lost on restart. With one, `recoverOpenAttempts` loads it again as unresolved, without the transaction the facilitator reported.
+
+**Upgrade compatibility:** Applications upgrading from versions before 8.2.0 must review their settlement handling. An unresolved settlement is neither a confirmed payment nor a definite refusal. Some TypeScript consumers will also need to update their code to account for the new settlement outcome and invoice status.
+
+**Check earlier records.** Upgrading doesn't correct records that an earlier version wrote. Compare failed x402 invoices with your facilitator's records or the chain.
+
 # 9.0.9: approvals cover the change
 
 **This patch release breaks some calls on purpose.** An application that updates automatically can refuse to load its rules until you follow the table below.
