@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.2.9 (2026-12-28)
+
+### Security
+
+- The x402 rail no longer records a failure when a facilitator answers `success: false` and names a transaction, or gives the reason `settlement_pending` ([GHSA-49x7-34qf-6982](https://github.com/agent-passport-system/agent-passport-system/security/advisories/GHSA-49x7-34qf-6982)). The payment may still settle, so the invoice stays in `settlement_unknown` and keeps the reported transaction in `metadata.reported_tx_hash`. When an attempt store is configured, the stored attempt stays open. `submitPayment` returns `unknown` for these answers where it returned `refused`. An answer with an empty transaction and another reason is still a failure, so `facilitatorSettle` must throw when the result isn't known. Records written by earlier versions aren't corrected. See the [migration instructions](MIGRATION.md). Reported by Ryan Gillespie, Optitransfer (https://github.com/atsp-protocol/x402-conformance).
+
 ## 8.2.8 (2026-12-26)
 
 **Breaking security release.** It fixes two problems in governance changes. Both exist in every release from 1.15.0 to 10.0.1, so also in 8.2.7. Changes that need approvals stop loading through `loadGovernanceArtifact` and need new approvals.

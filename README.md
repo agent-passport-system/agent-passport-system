@@ -37,7 +37,7 @@ flowchart LR
 npm install agent-passport-system
 ```
 
-**Upgrading to 8.2.8?** This security release stops accepting some governance changes and approvals on purpose, and installing it is only the first step. Read the [migration instructions for 8.2.8](https://github.com/agent-passport-system/agent-passport-system/blob/v8.2.8/MIGRATION.md) first, also if you come from a version before 8.2.7. `MIGRATION.md` and `CHANGELOG.md` are also in the package.
+**Upgrading to 8.2.9?** If you use the x402 payment rail, a settlement can now be unresolved, which is neither a confirmed payment nor a refusal. Read the [migration instructions for 8.2.9](https://github.com/agent-passport-system/agent-passport-system/blob/v8.2.9/MIGRATION.md) first. If you come from a version before 8.2.8, follow the instructions for 8.2.8 in the same file too. `MIGRATION.md` and `CHANGELOG.md` are also in the package.
 
 Also implemented in [Python](https://pypi.org/project/agent-passport-system/), [Go](https://pkg.go.dev/github.com/aeoess/agent-passport-go) and [Rust](https://crates.io/crates/agent-passport-system), each checked against this TypeScript reference through the conformance suite.
 
