@@ -1,5 +1,19 @@
 # Changelog
 
+## 7.3.0 (2026-12-28)
+
+**Security release with incompatible changes, published as a minor version.** Semantic Versioning asks for a major version here. This is a deliberate exception, so that the 7.x line gets the fix. Read the [migration instructions](MIGRATION.md) before you upgrade.
+
+### Security
+
+- The x402 rail no longer records a failure when the result of a settlement isn't known ([GHSA-49x7-34qf-6982](https://github.com/agent-passport-system/agent-passport-system/security/advisories/GHSA-49x7-34qf-6982)). This covers a settlement call that throws, a `success: false` answer that names a transaction, and the reason `settlement_pending`. The invoice stays in the new status `settlement_unknown` until `resolveSettlement` or a configured `settlementResolver` gives a definite result. Invoice state is in memory, so an unresolved settlement is lost on restart. Records written by earlier versions aren't corrected. The `success: false` case was reported by Ryan Gillespie, Optitransfer (https://github.com/atsp-protocol/x402-conformance).
+- Two overlapping `submitPayment` calls for one invoice no longer both reach the facilitator ([GHSA-q26c-4xvj-6x5q](https://github.com/agent-passport-system/agent-passport-system/security/advisories/GHSA-q26c-4xvj-6x5q), fixed in 8.2.0 by #270). The second call throws. This covers one rail instance in one process.
+
+### Changed
+
+- `InvoiceStatus` has a new value, `settlement_unknown`, and `X402SubmitOutcome` has a new required field, `settlement`.
+- A success answer whose transaction is missing, isn't a 32-byte hex hash or already belongs to another invoice leaves the invoice in `settlement_unknown`. Earlier versions confirmed it.
+
 ## 7.2.4 (2026-12-26)
 
 **Breaking security release.** It fixes two problems in governance changes. Both exist in every release from 1.15.0 to 10.0.1, so also in 7.2.3. Changes that need approvals stop loading through `loadGovernanceArtifact` and need new approvals.
