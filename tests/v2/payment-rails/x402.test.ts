@@ -112,6 +112,15 @@ function neverSettle(reason = 'insufficient_funds') {
   })
 }
 
+function failedSettleWith(answer: { errorReason?: string; transaction: string }) {
+  return async (): Promise<X402SettleResponse> => ({
+    success: false,
+    payer: PAYER,
+    network: 'base',
+    ...answer,
+  })
+}
+
 function _rail(overrides: Partial<{
   verify: ReturnType<typeof alwaysVerify>
   settle: ReturnType<typeof alwaysSettle>
@@ -655,6 +664,38 @@ describe('X402PaymentRail — settle call throws, result unknown', () => {
     const invalidRail = _rail({ verify: neverVerify('expired_authorization') })
     const i4 = await invalidRail.createInvoice({ amount_base_units: '1000000' })
     assert.equal((await invalidRail.submitPayment(i4.invoice_id, _payload())).settlement, 'not_attempted')
+  })
+
+  it('a failure answer that names a transaction stays unknown and keeps the transaction', async () => {
+    const rail = _rail({ settle: failedSettleWith({ errorReason: 'failed_to_get_receipt', transaction: TX_HASH }) })
+    const invoice = await rail.createInvoice({ amount_base_units: '1000000' })
+    const outcome = await rail.submitPayment(invoice.invoice_id, _payload())
+    assert.equal(outcome.settlement, 'unknown')
+    assert.equal(outcome.settlementUnknown, true)
+    assert.equal(outcome.settleErrorReason, 'failed_to_get_receipt')
+    const after = await rail.checkStatus(invoice.invoice_id)
+    assert.equal(after.status, 'settlement_unknown')
+    assert.equal(after.metadata?.reported_tx_hash, TX_HASH)
+    await assert.rejects(rail.submitPayment(invoice.invoice_id, _payload()), /not pending/)
+
+    // The transaction settled after all.
+    rail.resolveSettlement(invoice.invoice_id, { settled: true, transaction: TX_HASH, payer: PAYER })
+    assert.equal((await rail.checkStatus(invoice.invoice_id)).status, 'confirmed')
+  })
+
+  it('a failure answer with settlement_pending or an unusable transaction value stays unknown', async () => {
+    const answers = [
+      { errorReason: 'settlement_pending', transaction: '' },
+      { errorReason: 'failed_to_get_receipt', transaction: '0xabc' },
+      { errorReason: undefined, transaction: TX_HASH },
+    ]
+    for (const answer of answers) {
+      const rail = _rail({ settle: failedSettleWith(answer) })
+      const invoice = await rail.createInvoice({ amount_base_units: '1000000' })
+      const outcome = await rail.submitPayment(invoice.invoice_id, _payload())
+      assert.equal(outcome.settlement, 'unknown', JSON.stringify(answer))
+      assert.equal((await rail.checkStatus(invoice.invoice_id)).status, 'settlement_unknown')
+    }
   })
 
   it('a definite settle refusal is still a failure', async () => {
@@ -1201,6 +1242,35 @@ describe('X402PaymentRail — attempt store', () => {
       status: 'failed',
       reason: 'insufficient_funds',
     })
+  })
+
+  it('leaves the attempt open when a failure answer names a transaction', async () => {
+    const m = memoryStore()
+    const rail = await readyRail(m.store, {
+      facilitatorSettle: failedSettleWith({ errorReason: 'failed_to_get_receipt', transaction: TX_HASH }),
+    })
+    const invoice = await rail.createInvoice({ amount_base_units: '1000000' })
+    const out = await rail.submitPayment(invoice.invoice_id, _payload())
+    assert.equal(out.settlement, 'unknown')
+    assert.equal(m.open.size, 1)
+    assert.equal(m.closed.size, 0)
+
+    // After a restart the attempt comes back as unknown. The stored record
+    // was written before settle, so it does not hold the transaction. With
+    // no resolver it stays unknown.
+    const unresolved = await readyRail(m.store, {})
+    const still = await unresolved.checkStatus(invoice.invoice_id)
+    assert.equal(still.status, 'settlement_unknown')
+    assert.equal(m.open.size, 1)
+
+    // A resolver that already has the result closes it.
+    const restarted = await readyRail(m.store, {
+      settlementResolver: async () => ({ settled: true, transaction: TX_HASH, payer: PAYER }),
+    })
+    const recovered = await restarted.checkStatus(invoice.invoice_id)
+    assert.equal(recovered.metadata?.reported_tx_hash, undefined)
+    assert.equal(recovered.status, 'confirmed')
+    assert.equal(m.open.size, 0)
   })
 
   it('leaves the attempt open when the settle result is unknown', async () => {
