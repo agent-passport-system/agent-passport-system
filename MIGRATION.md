@@ -1,3 +1,39 @@
+# 6.1.0: an x402 settlement can be unresolved
+
+This release changes how the x402 payment rail reports a settlement whose result isn't known, and it refuses overlapping submissions for one invoice. The advisories are [GHSA-49x7-34qf-6982](https://github.com/agent-passport-system/agent-passport-system/security/advisories/GHSA-49x7-34qf-6982) and [GHSA-q26c-4xvj-6x5q](https://github.com/agent-passport-system/agent-passport-system/security/advisories/GHSA-q26c-4xvj-6x5q). It isn't fully backward compatible. If you don't use `createX402Rail` or `X402PaymentRail`, there is nothing to change, unless your TypeScript code switches over every `InvoiceStatus`.
+
+**1. Code that compiles and can still be wrong. Check this first.**
+
+`!outcome.settled` is now also true when the payment may have settled. Code that reads it as a failure still compiles, and can release a budget reservation or ask for a second payment. Switch on `outcome.settlement` instead:
+
+| `outcome.settlement` | Meaning | What to do |
+|---|---|---|
+| `settled` | The facilitator confirmed the payment | Record the payment |
+| `refused` | The facilitator answered that it didn't settle | Treat it as a failure |
+| `unknown` | The payment may or may not have settled | Release nothing and issue no replacement invoice until you have the definite result |
+| `not_attempted` | Verification failed | Treat it as a failure |
+
+The same applies to the invoice status `settlement_unknown`. Pass the definite result to `resolveSettlement`, or configure a `settlementResolver`.
+
+Make `facilitatorSettle` throw when it doesn't know the result. Return `success: false` only for a definite refusal.
+
+**2. TypeScript code that needs a change to compile.**
+
+- A switch over every `InvoiceStatus` needs a case for `settlement_unknown`.
+- Code that builds an `X402SubmitOutcome`, for example in a test, needs the `settlement` field.
+
+**3. What keeps working.**
+
+- `verified`, `settled`, `transaction`, `invalidReason` and `settleErrorReason` keep their meaning for a confirmed payment, a definite refusal and a failed verification.
+
+**Other changes in behavior**
+
+- A success answer whose transaction is missing, isn't a 32-byte hex hash or already belongs to another invoice is now unresolved. Earlier versions confirmed it.
+- A second `submitPayment` for an invoice that is still being settled throws.
+- Invoice state is in memory, and this line has no attempt store. An unresolved settlement is lost on restart, so keep your own record of it. Version 8.2.0 and later can store attempts.
+
+**Check earlier records.** Upgrading doesn't correct records that an earlier version wrote. Compare failed x402 invoices with your facilitator's records or the chain.
+
 # 6.0.4: approvals cover the change
 
 **This patch release breaks some calls on purpose.** An application that updates automatically can refuse to load its rules until you follow the table below.
