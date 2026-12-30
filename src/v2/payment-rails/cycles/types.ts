@@ -525,11 +525,13 @@ export interface VerifyCyclesOptions {
    *
    *  8.0.0: for permit and release receipts the supplied envelope must also
    *  correspond to the receipt: same stage (reserve for a permit, release for
-   *  a release) and the same reservation_id. A permit must also state the
-   *  decision of the reserve, and the reserve must not be a dry run. Failure is
+   *  a release) and the same reservation_id. Failure is
    *  EVIDENCE_CORRESPONDENCE_FIELD_MISSING or EVIDENCE_CORRESPONDENCE_MISMATCH.
    *  Amount, unit, action and server identity are not compared. Denial
-   *  receipts are not checked for correspondence. */
+   *  receipts are not checked for correspondence.
+   *
+   *  After 10.0.4: a permit must also state the decision of the reserve, and
+   *  the reserve must not be a dry run. Failure uses the same two reasons. */
   evidence?: CyclesEvidenceEnvelopeInput
 }
 

@@ -18,6 +18,9 @@ import {
   verifyCyclesReleaseReceiptWithDID,
   verifyCyclesReleaseReceiptWithEvidence,
 } from '../../../src/v2/payment-rails/cycles/index.js'
+import { canonicalizeJCS } from '../../../src/core/canonical-jcs.js'
+import { sign } from '../../../src/crypto/keys.js'
+import { docKey1Active, makeResolver, makeRotationFixture } from './fixtures/did-rotation-fixture.js'
 
 const FILE = join(dirname(fileURLToPath(import.meta.url)), 'cycles-correspondence-vectors', 'vectors.json')
 const vectors = JSON.parse(readFileSync(FILE, 'utf-8')) as {
@@ -92,6 +95,42 @@ for (const c of vectors.cases) {
     assert.equal(fetched.correspondence.status, status)
     if (c.expected.detail_prefix !== undefined) {
       assert.equal((fetched.correspondence as { field: string }).field, c.expected.detail_prefix)
+    }
+  })
+}
+
+// The corpus receipts carry a raw key. The same receipts, signed under a DID, must
+// reach the same verdict once the key is resolved.
+const did = makeRotationFixture()
+for (const c of vectors.cases) {
+  if (c.verifier === 'denial') continue
+  const [withDID, withEvidence] = asyncVerifiers[c.verifier]
+  test(`cycles correspondence vector, DID signer: ${c.id}`, async () => {
+    const now = new Date(Date.parse(c.receipt.issued_at) + 60_000)
+    const { signature: _signature, ...rest } = c.receipt
+    const unsigned = { ...rest, signer: did.key1.didUri }
+    const receipt = { ...unsigned, signature: sign(canonicalizeJCS(unsigned), did.key1.privateKey) }
+    const resolver = makeResolver({ [did.agentId]: docKey1Active(did, c.receipt.issued_at) })
+    let resolved = 0
+    const resolveDidDocument = async (agentId: string) => { resolved++; return resolver(agentId) }
+    const raw = verifiers[c.verifier](c.receipt, { evidence: c.envelope, now })
+
+    assert.deepEqual(await withDID(receipt, { evidence: c.envelope, now, resolveDidDocument }), raw)
+    if (c.expected.valid) assert.equal(resolved, 1)
+
+    resolved = 0
+    const fetched = await withEvidence(receipt, {
+      now,
+      resolveDidDocument,
+      resolveEvidence: { canResolve: () => true, resolve: async () => ({ ok: true, envelope: c.envelope }) },
+    })
+    assert.equal(fetched.verify.valid, true)
+    assert.ok(resolved > 0)
+    assert.equal(fetched.correspondence.status === 'matched', c.expected.valid)
+
+    // Without a resolver a receipt that would match is not accepted.
+    if (c.expected.valid) {
+      assert.equal(((await withDID(receipt, { evidence: c.envelope, now })) as any).reason, 'DID_RESOLVER_MISSING')
     }
   })
 }
