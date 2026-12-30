@@ -85,14 +85,24 @@ test('the workflow publishes only when no earlier attempt could have, and the na
   const step = publishJob.slice(publishJob.indexOf(`- name: ${PUBLISH_STEP}\n`)).split('\n')[1].trim();
   assert.equal(step, "if: steps.history.outputs.state == 'never' && steps.registry.outputs.state == 'absent'");
   // Without this step, or with a condition on it, a repeated run could never publish.
-  const lines = publishJob.slice(publishJob.indexOf('- name: Establish what earlier attempts of this run published\n')).split('\n');
-  assert.deepEqual(lines.slice(1, 6).map((line) => line.trim()), [
+  // The whole step is compared, because YAML accepts the condition in any position.
+  const historyStep = (text) => {
+    const from = text.slice(text.indexOf('- name: Establish what earlier attempts of this run published\n'));
+    return from.slice(0, from.indexOf('\n      - ')).split('\n').slice(1).map((line) => line.trim()).filter(Boolean);
+  };
+  const expected = [
     'id: history',
     'env:',
     'CONFIRMED_ABSENT: ${{ vars.RELEASE_CONFIRMED_ABSENT }}',
     'GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}',
     'run: node release-source/.github/scripts/release-publish-history.mjs',
-  ]);
+  ];
+  assert.deepEqual(historyStep(publishJob), expected);
+  for (const line of ['        id: history\n', `        ${expected.at(-1)}\n`]) {
+    const conditional = publishJob.replace(line, `${line}        if: github.run_attempt == 1\n`);
+    assert.notEqual(conditional, publishJob);
+    assert.notDeepEqual(historyStep(conditional), expected);
+  }
   assert.ok(publishJob.includes("REQUIRE_PRESENT: ${{ steps.history.outputs.state == 'published' }}\n"));
   assert.ok(publishJob.includes("WAIT_FOR_PRESENT: ${{ steps.history.outputs.state == 'unresolved' }}\n"));
   assert.match(publishJob.slice(0, publishJob.indexOf('\n    steps:')), /\n {6}actions: read\n/);
