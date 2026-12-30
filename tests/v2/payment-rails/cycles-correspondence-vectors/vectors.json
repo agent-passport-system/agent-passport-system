@@ -1,8 +1,8 @@
 {
   "name": "cycles-correspondence-vectors",
-  "version": "0",
+  "version": "1",
   "sdk_rule_since": "agent-passport-system 8.0.0",
-  "rule": "With an envelope supplied, a permit receipt must cite a reserve envelope and a release receipt a release envelope, each naming the receipt's own reservation_id. Only stage and reservation are compared. Denials are not checked. The hash and envelope signature checks run first.",
+  "rule": "With an envelope supplied, a permit receipt must cite a reserve envelope and a release receipt a release envelope, each naming the receipt's own reservation_id. A permit must also state the decision of the reserve, and the reserve must not be a dry run. Amount, unit, action and server identity are not compared. Denials are not checked. The hash and envelope signature checks run first.",
   "receipt_issuer_public_key": "c0b5ff6f909608448ec0e2bcbc5e5755d4d5031038f955af1e9f4123aeb14e41",
   "resigned_envelope_signer": "e86367ca6dcb401d44208e48f140c84064996fa5db8dc4050e7d55c13bfda4c0",
   "cases": [
@@ -1279,6 +1279,1027 @@
       "expected": {
         "valid": true,
         "evidence_authenticity": "signature_valid"
+      }
+    },
+    {
+      "id": "permit-dry-run-reserve",
+      "description": "Conforming dry run that allows: no reservation_id and no expires_at_ms. It reserves nothing, so it cannot support a permit.",
+      "verifier": "permit",
+      "receipt": {
+        "claim_type": "rail.budget_reservation.permit.v1",
+        "receipt_id": "cycles_permit_52ad103a-5472-4f7b-8873-4a98d8ad65b4",
+        "signer": "c0b5ff6f909608448ec0e2bcbc5e5755d4d5031038f955af1e9f4123aeb14e41",
+        "agent_id": "agent-cycles-001",
+        "delegation_ref": "aps:delegation:cycles-001",
+        "action_ref": "aps:action:cycles-001",
+        "rail_name": "cycles",
+        "reservation_id": "rsv_01HZZ8N4F8FBQX5K6TGYR0M0A3",
+        "reserved": {
+          "unit": "USD_MICROCENTS",
+          "amount": 2000000
+        },
+        "decision": "ALLOW",
+        "cycles_evidence": {
+          "cycles_evidence_url": "https://cycles.example.com/v1/evidence/abc",
+          "cycles_evidence_id_sha256": "37eb67655f24de4486aa0b79fd4df5bd9123c750bddb56d01a9a886ef8c71e91",
+          "action_ref": "aps:action:cycles-test-001",
+          "delegation_ref": "aps:delegation:cycles-test-001"
+        },
+        "issued_at": "2026-12-30T09:47:56.975Z",
+        "timestamp": "2026-12-30T09:47:56.975Z",
+        "scope_of_claim": {
+          "asserts": "aps:cycles.permit:emit — a budget reservation was authorized on the Cycles rail under the named delegation; reservation_id anchors the rail-side outcome and cycles_evidence binds to the signed CyclesEvidence envelope.",
+          "does_not_assert": [
+            "the reservation was committed",
+            "the action governed by the reservation completed",
+            "live ledger state at any time after issuance"
+          ],
+          "capture_mode": "gateway_observed",
+          "completeness": "complete",
+          "self_attested": false
+        },
+        "signature": "ff0f80701bee9f34f5b7aa1d03518fc2e3461cfe4777d9fe80f5a310d246ee3c2673a63f704a514b60b8c1249db9bae80584991841e6ddd6959397c4f7b2880e"
+      },
+      "envelope": {
+        "artifact_type": "reserve",
+        "evidence_id": "37eb67655f24de4486aa0b79fd4df5bd9123c750bddb56d01a9a886ef8c71e91",
+        "issued_at_ms": 1810000000100,
+        "payload": {
+          "reserve": {
+            "request": {
+              "action": {
+                "kind": "model.call",
+                "name": "gpt-4o"
+              },
+              "estimate": {
+                "amount": 2000000,
+                "unit": "USD_MICROCENTS"
+              },
+              "idempotency_key": "01HZZ8N4F8FBQX5K6TGYR0M0A2",
+              "subject": {
+                "agent": "researcher",
+                "tenant": "acme"
+              },
+              "ttl_ms": 30000,
+              "dry_run": true
+            },
+            "response": {
+              "affected_scopes": [
+                "tenant"
+              ],
+              "balances": [
+                {
+                  "remaining": {
+                    "amount": 8000000,
+                    "unit": "USD_MICROCENTS"
+                  },
+                  "reserved": {
+                    "amount": 2000000,
+                    "unit": "USD_MICROCENTS"
+                  },
+                  "scope": "tenant",
+                  "scope_path": "tenant=acme",
+                  "spent": {
+                    "amount": 0,
+                    "unit": "USD_MICROCENTS"
+                  }
+                }
+              ],
+              "decision": "ALLOW",
+              "reserved": {
+                "amount": 2000000,
+                "unit": "USD_MICROCENTS"
+              },
+              "scope_path": "tenant=acme"
+            }
+          }
+        },
+        "schema_version": "cycles-evidence/v0.1",
+        "server_id": "https://cycles.example.com/v1",
+        "signature": "e5f8309984eb964868ed40005b42f4f02006ecb39e068a4f7aeb0a36d681f50e00c1670ad5ebd2dc8f593cf805551376c226fd7bb27e05bff54b37e6dbcd020f",
+        "signer_did": "e86367ca6dcb401d44208e48f140c84064996fa5db8dc4050e7d55c13bfda4c0",
+        "trace_id": "0af7651916cd43dd8448eb211c80319c"
+      },
+      "expected": {
+        "valid": false,
+        "reason": "EVIDENCE_CORRESPONDENCE_MISMATCH",
+        "detail_prefix": "payload.reserve.request.dry_run"
+      }
+    },
+    {
+      "id": "permit-dry-run-reserve-with-reservation-id",
+      "description": "Dry run that names the reservation of the permit, which the evidence schema does not allow.",
+      "verifier": "permit",
+      "receipt": {
+        "claim_type": "rail.budget_reservation.permit.v1",
+        "receipt_id": "cycles_permit_87a61c86-6ed1-44d0-8730-91171d8b471f",
+        "signer": "c0b5ff6f909608448ec0e2bcbc5e5755d4d5031038f955af1e9f4123aeb14e41",
+        "agent_id": "agent-cycles-001",
+        "delegation_ref": "aps:delegation:cycles-001",
+        "action_ref": "aps:action:cycles-001",
+        "rail_name": "cycles",
+        "reservation_id": "rsv_01HZZ8N4F8FBQX5K6TGYR0M0A3",
+        "reserved": {
+          "unit": "USD_MICROCENTS",
+          "amount": 2000000
+        },
+        "decision": "ALLOW",
+        "cycles_evidence": {
+          "cycles_evidence_url": "https://cycles.example.com/v1/evidence/abc",
+          "cycles_evidence_id_sha256": "2c6417cf62c8fc2a505530e055d51b0ec955c1181aaf20ad0e62de3b8a7f8b3b",
+          "action_ref": "aps:action:cycles-test-001",
+          "delegation_ref": "aps:delegation:cycles-test-001"
+        },
+        "issued_at": "2026-12-30T09:47:56.975Z",
+        "timestamp": "2026-12-30T09:47:56.975Z",
+        "scope_of_claim": {
+          "asserts": "aps:cycles.permit:emit — a budget reservation was authorized on the Cycles rail under the named delegation; reservation_id anchors the rail-side outcome and cycles_evidence binds to the signed CyclesEvidence envelope.",
+          "does_not_assert": [
+            "the reservation was committed",
+            "the action governed by the reservation completed",
+            "live ledger state at any time after issuance"
+          ],
+          "capture_mode": "gateway_observed",
+          "completeness": "complete",
+          "self_attested": false
+        },
+        "signature": "c7504be0e6b079c5d5e7ec65f78e550365f20fa005aaac1b353e61af69c81af35bb0c432c24d353ec8a479b0ae1bb9c1536451982f072165a966bb83d184bb09"
+      },
+      "envelope": {
+        "artifact_type": "reserve",
+        "evidence_id": "2c6417cf62c8fc2a505530e055d51b0ec955c1181aaf20ad0e62de3b8a7f8b3b",
+        "issued_at_ms": 1810000000100,
+        "payload": {
+          "reserve": {
+            "request": {
+              "action": {
+                "kind": "model.call",
+                "name": "gpt-4o"
+              },
+              "estimate": {
+                "amount": 2000000,
+                "unit": "USD_MICROCENTS"
+              },
+              "idempotency_key": "01HZZ8N4F8FBQX5K6TGYR0M0A2",
+              "subject": {
+                "agent": "researcher",
+                "tenant": "acme"
+              },
+              "ttl_ms": 30000,
+              "dry_run": true
+            },
+            "response": {
+              "affected_scopes": [
+                "tenant"
+              ],
+              "balances": [
+                {
+                  "remaining": {
+                    "amount": 8000000,
+                    "unit": "USD_MICROCENTS"
+                  },
+                  "reserved": {
+                    "amount": 2000000,
+                    "unit": "USD_MICROCENTS"
+                  },
+                  "scope": "tenant",
+                  "scope_path": "tenant=acme",
+                  "spent": {
+                    "amount": 0,
+                    "unit": "USD_MICROCENTS"
+                  }
+                }
+              ],
+              "decision": "ALLOW",
+              "expires_at_ms": 1810000030100,
+              "reservation_id": "rsv_01HZZ8N4F8FBQX5K6TGYR0M0A3",
+              "reserved": {
+                "amount": 2000000,
+                "unit": "USD_MICROCENTS"
+              },
+              "scope_path": "tenant=acme"
+            }
+          }
+        },
+        "schema_version": "cycles-evidence/v0.1",
+        "server_id": "https://cycles.example.com/v1",
+        "signature": "edfe26edac1c2fd738efe7fd8919be4f3857874f7bd8fd1076a2b2fa305b11ebbf640812531fc7034ee02dbd78b4b1497124ad65cdf2271c9f6537739ceba60c",
+        "signer_did": "e86367ca6dcb401d44208e48f140c84064996fa5db8dc4050e7d55c13bfda4c0",
+        "trace_id": "0af7651916cd43dd8448eb211c80319c"
+      },
+      "expected": {
+        "valid": false,
+        "reason": "EVIDENCE_CORRESPONDENCE_MISMATCH",
+        "detail_prefix": "payload.reserve.request.dry_run"
+      }
+    },
+    {
+      "id": "permit-reserve-dry-run-false",
+      "description": "dry_run is present and false, so the reserve was real.",
+      "verifier": "permit",
+      "receipt": {
+        "claim_type": "rail.budget_reservation.permit.v1",
+        "receipt_id": "cycles_permit_cb0e4ce8-cc71-4238-a2d3-6039cf02abd4",
+        "signer": "c0b5ff6f909608448ec0e2bcbc5e5755d4d5031038f955af1e9f4123aeb14e41",
+        "agent_id": "agent-cycles-001",
+        "delegation_ref": "aps:delegation:cycles-001",
+        "action_ref": "aps:action:cycles-001",
+        "rail_name": "cycles",
+        "reservation_id": "rsv_01HZZ8N4F8FBQX5K6TGYR0M0A3",
+        "reserved": {
+          "unit": "USD_MICROCENTS",
+          "amount": 2000000
+        },
+        "decision": "ALLOW",
+        "cycles_evidence": {
+          "cycles_evidence_url": "https://cycles.example.com/v1/evidence/abc",
+          "cycles_evidence_id_sha256": "a9f29a47f151da09247524f6e524dde63765ffc7d34589017274b4a2f2219012",
+          "action_ref": "aps:action:cycles-test-001",
+          "delegation_ref": "aps:delegation:cycles-test-001"
+        },
+        "issued_at": "2026-12-30T09:47:56.975Z",
+        "timestamp": "2026-12-30T09:47:56.975Z",
+        "scope_of_claim": {
+          "asserts": "aps:cycles.permit:emit — a budget reservation was authorized on the Cycles rail under the named delegation; reservation_id anchors the rail-side outcome and cycles_evidence binds to the signed CyclesEvidence envelope.",
+          "does_not_assert": [
+            "the reservation was committed",
+            "the action governed by the reservation completed",
+            "live ledger state at any time after issuance"
+          ],
+          "capture_mode": "gateway_observed",
+          "completeness": "complete",
+          "self_attested": false
+        },
+        "signature": "00fd27c8cf61b525bf891ba00de315ddcdeab25ad4b17d3b9b62e0b0e4d326c7060cdc6cde83b604d9ad8fd73519de56d8fe3767f8866ab8a8c775c08d1e5c0c"
+      },
+      "envelope": {
+        "artifact_type": "reserve",
+        "evidence_id": "a9f29a47f151da09247524f6e524dde63765ffc7d34589017274b4a2f2219012",
+        "issued_at_ms": 1810000000100,
+        "payload": {
+          "reserve": {
+            "request": {
+              "action": {
+                "kind": "model.call",
+                "name": "gpt-4o"
+              },
+              "estimate": {
+                "amount": 2000000,
+                "unit": "USD_MICROCENTS"
+              },
+              "idempotency_key": "01HZZ8N4F8FBQX5K6TGYR0M0A2",
+              "subject": {
+                "agent": "researcher",
+                "tenant": "acme"
+              },
+              "ttl_ms": 30000,
+              "dry_run": false
+            },
+            "response": {
+              "affected_scopes": [
+                "tenant"
+              ],
+              "balances": [
+                {
+                  "remaining": {
+                    "amount": 8000000,
+                    "unit": "USD_MICROCENTS"
+                  },
+                  "reserved": {
+                    "amount": 2000000,
+                    "unit": "USD_MICROCENTS"
+                  },
+                  "scope": "tenant",
+                  "scope_path": "tenant=acme",
+                  "spent": {
+                    "amount": 0,
+                    "unit": "USD_MICROCENTS"
+                  }
+                }
+              ],
+              "decision": "ALLOW",
+              "expires_at_ms": 1810000030100,
+              "reservation_id": "rsv_01HZZ8N4F8FBQX5K6TGYR0M0A3",
+              "reserved": {
+                "amount": 2000000,
+                "unit": "USD_MICROCENTS"
+              },
+              "scope_path": "tenant=acme"
+            }
+          }
+        },
+        "schema_version": "cycles-evidence/v0.1",
+        "server_id": "https://cycles.example.com/v1",
+        "signature": "1bcd1b1da6d9a017c058e80eae9f5dacde12d79fda5136d66d174a681146335daac879dc28695bd649473c81de12e0f5d081eda6766939861eceb95505dc0301",
+        "signer_did": "e86367ca6dcb401d44208e48f140c84064996fa5db8dc4050e7d55c13bfda4c0",
+        "trace_id": "0af7651916cd43dd8448eb211c80319c"
+      },
+      "expected": {
+        "valid": true,
+        "evidence_authenticity": "signature_valid"
+      }
+    },
+    {
+      "id": "permit-reserve-dry-run-not-boolean",
+      "description": "dry_run is the text \"true\". Whether the reserve was real cannot be established.",
+      "verifier": "permit",
+      "receipt": {
+        "claim_type": "rail.budget_reservation.permit.v1",
+        "receipt_id": "cycles_permit_83507fc5-502e-4142-9524-2a1976c024c9",
+        "signer": "c0b5ff6f909608448ec0e2bcbc5e5755d4d5031038f955af1e9f4123aeb14e41",
+        "agent_id": "agent-cycles-001",
+        "delegation_ref": "aps:delegation:cycles-001",
+        "action_ref": "aps:action:cycles-001",
+        "rail_name": "cycles",
+        "reservation_id": "rsv_01HZZ8N4F8FBQX5K6TGYR0M0A3",
+        "reserved": {
+          "unit": "USD_MICROCENTS",
+          "amount": 2000000
+        },
+        "decision": "ALLOW",
+        "cycles_evidence": {
+          "cycles_evidence_url": "https://cycles.example.com/v1/evidence/abc",
+          "cycles_evidence_id_sha256": "de3eeaa695d74931198cc8e3b6569d2cdef3de272f0300547e5ffaccfcb93216",
+          "action_ref": "aps:action:cycles-test-001",
+          "delegation_ref": "aps:delegation:cycles-test-001"
+        },
+        "issued_at": "2026-12-30T09:47:56.976Z",
+        "timestamp": "2026-12-30T09:47:56.976Z",
+        "scope_of_claim": {
+          "asserts": "aps:cycles.permit:emit — a budget reservation was authorized on the Cycles rail under the named delegation; reservation_id anchors the rail-side outcome and cycles_evidence binds to the signed CyclesEvidence envelope.",
+          "does_not_assert": [
+            "the reservation was committed",
+            "the action governed by the reservation completed",
+            "live ledger state at any time after issuance"
+          ],
+          "capture_mode": "gateway_observed",
+          "completeness": "complete",
+          "self_attested": false
+        },
+        "signature": "e4e0083a5ffccfec77eb9b8254a19d06c960c3e2ec787c510b4aabb9f5571b041f38b6df29d8c66fff5fa6d7c93059e2338d170792fa2404c70846199eb45607"
+      },
+      "envelope": {
+        "artifact_type": "reserve",
+        "evidence_id": "de3eeaa695d74931198cc8e3b6569d2cdef3de272f0300547e5ffaccfcb93216",
+        "issued_at_ms": 1810000000100,
+        "payload": {
+          "reserve": {
+            "request": {
+              "action": {
+                "kind": "model.call",
+                "name": "gpt-4o"
+              },
+              "estimate": {
+                "amount": 2000000,
+                "unit": "USD_MICROCENTS"
+              },
+              "idempotency_key": "01HZZ8N4F8FBQX5K6TGYR0M0A2",
+              "subject": {
+                "agent": "researcher",
+                "tenant": "acme"
+              },
+              "ttl_ms": 30000,
+              "dry_run": "true"
+            },
+            "response": {
+              "affected_scopes": [
+                "tenant"
+              ],
+              "balances": [
+                {
+                  "remaining": {
+                    "amount": 8000000,
+                    "unit": "USD_MICROCENTS"
+                  },
+                  "reserved": {
+                    "amount": 2000000,
+                    "unit": "USD_MICROCENTS"
+                  },
+                  "scope": "tenant",
+                  "scope_path": "tenant=acme",
+                  "spent": {
+                    "amount": 0,
+                    "unit": "USD_MICROCENTS"
+                  }
+                }
+              ],
+              "decision": "ALLOW",
+              "expires_at_ms": 1810000030100,
+              "reservation_id": "rsv_01HZZ8N4F8FBQX5K6TGYR0M0A3",
+              "reserved": {
+                "amount": 2000000,
+                "unit": "USD_MICROCENTS"
+              },
+              "scope_path": "tenant=acme"
+            }
+          }
+        },
+        "schema_version": "cycles-evidence/v0.1",
+        "server_id": "https://cycles.example.com/v1",
+        "signature": "74ee153a235b2635d8e068cc814e3401cc489e4ad3faaffe6fdac9abaa713a49b6c5765efbb066e315256e56e80ff4c330278b5909e6023cc48a3858797a6c0b",
+        "signer_did": "e86367ca6dcb401d44208e48f140c84064996fa5db8dc4050e7d55c13bfda4c0",
+        "trace_id": "0af7651916cd43dd8448eb211c80319c"
+      },
+      "expected": {
+        "valid": false,
+        "reason": "EVIDENCE_CORRESPONDENCE_FIELD_MISSING",
+        "detail_prefix": "payload.reserve.request.dry_run"
+      }
+    },
+    {
+      "id": "permit-reserve-envelope-without-request",
+      "description": "Reserve envelope with no request, which the evidence schema requires. Whether it was a dry run cannot be established.",
+      "verifier": "permit",
+      "receipt": {
+        "claim_type": "rail.budget_reservation.permit.v1",
+        "receipt_id": "cycles_permit_eb8b3f42-bece-421d-abf8-4059754bb3f1",
+        "signer": "c0b5ff6f909608448ec0e2bcbc5e5755d4d5031038f955af1e9f4123aeb14e41",
+        "agent_id": "agent-cycles-001",
+        "delegation_ref": "aps:delegation:cycles-001",
+        "action_ref": "aps:action:cycles-001",
+        "rail_name": "cycles",
+        "reservation_id": "rsv_01HZZ8N4F8FBQX5K6TGYR0M0A3",
+        "reserved": {
+          "unit": "USD_MICROCENTS",
+          "amount": 2000000
+        },
+        "decision": "ALLOW",
+        "cycles_evidence": {
+          "cycles_evidence_url": "https://cycles.example.com/v1/evidence/abc",
+          "cycles_evidence_id_sha256": "77165d72726e725e0234c333db574ecaceeeddac0b2837a14bb4283cec416f65",
+          "action_ref": "aps:action:cycles-test-001",
+          "delegation_ref": "aps:delegation:cycles-test-001"
+        },
+        "issued_at": "2026-12-30T09:47:56.976Z",
+        "timestamp": "2026-12-30T09:47:56.976Z",
+        "scope_of_claim": {
+          "asserts": "aps:cycles.permit:emit — a budget reservation was authorized on the Cycles rail under the named delegation; reservation_id anchors the rail-side outcome and cycles_evidence binds to the signed CyclesEvidence envelope.",
+          "does_not_assert": [
+            "the reservation was committed",
+            "the action governed by the reservation completed",
+            "live ledger state at any time after issuance"
+          ],
+          "capture_mode": "gateway_observed",
+          "completeness": "complete",
+          "self_attested": false
+        },
+        "signature": "6ba4ce40932074d0e5ccf70d442033e10174f0e9b84c81eb220b61f28ba6e2ca68d1eb6362ebe4abde48730d564ceca94f308df48836279c41be487dee3cb700"
+      },
+      "envelope": {
+        "artifact_type": "reserve",
+        "evidence_id": "77165d72726e725e0234c333db574ecaceeeddac0b2837a14bb4283cec416f65",
+        "issued_at_ms": 1810000000100,
+        "payload": {
+          "reserve": {
+            "response": {
+              "affected_scopes": [
+                "tenant"
+              ],
+              "balances": [
+                {
+                  "remaining": {
+                    "amount": 8000000,
+                    "unit": "USD_MICROCENTS"
+                  },
+                  "reserved": {
+                    "amount": 2000000,
+                    "unit": "USD_MICROCENTS"
+                  },
+                  "scope": "tenant",
+                  "scope_path": "tenant=acme",
+                  "spent": {
+                    "amount": 0,
+                    "unit": "USD_MICROCENTS"
+                  }
+                }
+              ],
+              "decision": "ALLOW",
+              "expires_at_ms": 1810000030100,
+              "reservation_id": "rsv_01HZZ8N4F8FBQX5K6TGYR0M0A3",
+              "reserved": {
+                "amount": 2000000,
+                "unit": "USD_MICROCENTS"
+              },
+              "scope_path": "tenant=acme"
+            }
+          }
+        },
+        "schema_version": "cycles-evidence/v0.1",
+        "server_id": "https://cycles.example.com/v1",
+        "signature": "da894d8d8e3cb235983217b700be3a83b7c47f9428e27a05217bb07423958f7a363fa62446baef786044f278f7ee33be125a6464929aefa29f5a3ba91520f70d",
+        "signer_did": "e86367ca6dcb401d44208e48f140c84064996fa5db8dc4050e7d55c13bfda4c0",
+        "trace_id": "0af7651916cd43dd8448eb211c80319c"
+      },
+      "expected": {
+        "valid": false,
+        "reason": "EVIDENCE_CORRESPONDENCE_FIELD_MISSING",
+        "detail_prefix": "payload.reserve.request"
+      }
+    },
+    {
+      "id": "permit-denied-reserve",
+      "description": "Permit that states ALLOW, citing a reserve whose decision is DENY.",
+      "verifier": "permit",
+      "receipt": {
+        "claim_type": "rail.budget_reservation.permit.v1",
+        "receipt_id": "cycles_permit_b906f9cc-f360-4248-bab7-158a82589fa0",
+        "signer": "c0b5ff6f909608448ec0e2bcbc5e5755d4d5031038f955af1e9f4123aeb14e41",
+        "agent_id": "agent-cycles-001",
+        "delegation_ref": "aps:delegation:cycles-001",
+        "action_ref": "aps:action:cycles-001",
+        "rail_name": "cycles",
+        "reservation_id": "rsv_01HZZ8N4F8FBQX5K6TGYR0M0A3",
+        "reserved": {
+          "unit": "USD_MICROCENTS",
+          "amount": 2000000
+        },
+        "decision": "ALLOW",
+        "cycles_evidence": {
+          "cycles_evidence_url": "https://cycles.example.com/v1/evidence/abc",
+          "cycles_evidence_id_sha256": "925e987e6f5200a31b12093644bf1479d63c3ffdee2069c5c1a6a77cae04c1b6",
+          "action_ref": "aps:action:cycles-test-001",
+          "delegation_ref": "aps:delegation:cycles-test-001"
+        },
+        "issued_at": "2026-12-30T09:47:56.976Z",
+        "timestamp": "2026-12-30T09:47:56.976Z",
+        "scope_of_claim": {
+          "asserts": "aps:cycles.permit:emit — a budget reservation was authorized on the Cycles rail under the named delegation; reservation_id anchors the rail-side outcome and cycles_evidence binds to the signed CyclesEvidence envelope.",
+          "does_not_assert": [
+            "the reservation was committed",
+            "the action governed by the reservation completed",
+            "live ledger state at any time after issuance"
+          ],
+          "capture_mode": "gateway_observed",
+          "completeness": "complete",
+          "self_attested": false
+        },
+        "signature": "2814eb80c4613191bad59b54cbe647e879fe41ccfc8901cc9dac16fb4e812addcd46c8c764f8b94ea7d53f95d9b7a6e0bb452f806c71e1769a10817c4bc12706"
+      },
+      "envelope": {
+        "artifact_type": "reserve",
+        "evidence_id": "925e987e6f5200a31b12093644bf1479d63c3ffdee2069c5c1a6a77cae04c1b6",
+        "issued_at_ms": 1810000000100,
+        "payload": {
+          "reserve": {
+            "request": {
+              "action": {
+                "kind": "model.call",
+                "name": "gpt-4o"
+              },
+              "estimate": {
+                "amount": 2000000,
+                "unit": "USD_MICROCENTS"
+              },
+              "idempotency_key": "01HZZ8N4F8FBQX5K6TGYR0M0A2",
+              "subject": {
+                "agent": "researcher",
+                "tenant": "acme"
+              },
+              "ttl_ms": 30000
+            },
+            "response": {
+              "affected_scopes": [
+                "tenant"
+              ],
+              "balances": [
+                {
+                  "remaining": {
+                    "amount": 8000000,
+                    "unit": "USD_MICROCENTS"
+                  },
+                  "reserved": {
+                    "amount": 2000000,
+                    "unit": "USD_MICROCENTS"
+                  },
+                  "scope": "tenant",
+                  "scope_path": "tenant=acme",
+                  "spent": {
+                    "amount": 0,
+                    "unit": "USD_MICROCENTS"
+                  }
+                }
+              ],
+              "decision": "DENY",
+              "expires_at_ms": 1810000030100,
+              "reservation_id": "rsv_01HZZ8N4F8FBQX5K6TGYR0M0A3",
+              "reserved": {
+                "amount": 2000000,
+                "unit": "USD_MICROCENTS"
+              },
+              "scope_path": "tenant=acme"
+            }
+          }
+        },
+        "schema_version": "cycles-evidence/v0.1",
+        "server_id": "https://cycles.example.com/v1",
+        "signature": "5e70fd09c168009f4cf8912e63a0444ab522b99e512f4edaef9763b0a43ce3f322b2b3cd6a16b44f83375fed83481e702b5f19e4247b6df7159a9604eed5830c",
+        "signer_did": "e86367ca6dcb401d44208e48f140c84064996fa5db8dc4050e7d55c13bfda4c0",
+        "trace_id": "0af7651916cd43dd8448eb211c80319c"
+      },
+      "expected": {
+        "valid": false,
+        "reason": "EVIDENCE_CORRESPONDENCE_MISMATCH",
+        "detail_prefix": "decision"
+      }
+    },
+    {
+      "id": "permit-reserve-envelope-without-decision",
+      "description": "Reserve envelope with no decision.",
+      "verifier": "permit",
+      "receipt": {
+        "claim_type": "rail.budget_reservation.permit.v1",
+        "receipt_id": "cycles_permit_12cdb1f1-bbbd-408f-a30c-d10b2cbcdeef",
+        "signer": "c0b5ff6f909608448ec0e2bcbc5e5755d4d5031038f955af1e9f4123aeb14e41",
+        "agent_id": "agent-cycles-001",
+        "delegation_ref": "aps:delegation:cycles-001",
+        "action_ref": "aps:action:cycles-001",
+        "rail_name": "cycles",
+        "reservation_id": "rsv_01HZZ8N4F8FBQX5K6TGYR0M0A3",
+        "reserved": {
+          "unit": "USD_MICROCENTS",
+          "amount": 2000000
+        },
+        "decision": "ALLOW",
+        "cycles_evidence": {
+          "cycles_evidence_url": "https://cycles.example.com/v1/evidence/abc",
+          "cycles_evidence_id_sha256": "9c31fff99efb47725639a3c56f65f7152e0bac3398db9ef6abd91488197b1754",
+          "action_ref": "aps:action:cycles-test-001",
+          "delegation_ref": "aps:delegation:cycles-test-001"
+        },
+        "issued_at": "2026-12-30T09:47:56.977Z",
+        "timestamp": "2026-12-30T09:47:56.977Z",
+        "scope_of_claim": {
+          "asserts": "aps:cycles.permit:emit — a budget reservation was authorized on the Cycles rail under the named delegation; reservation_id anchors the rail-side outcome and cycles_evidence binds to the signed CyclesEvidence envelope.",
+          "does_not_assert": [
+            "the reservation was committed",
+            "the action governed by the reservation completed",
+            "live ledger state at any time after issuance"
+          ],
+          "capture_mode": "gateway_observed",
+          "completeness": "complete",
+          "self_attested": false
+        },
+        "signature": "f9f319f20c6f4800026cb56b2b7cfd88a03e96c70a3526a8c78d7ed251e67588bf58a05a8718e2f3c97f9438101ef49b145a25bb1e1dd99e063cdd5528057909"
+      },
+      "envelope": {
+        "artifact_type": "reserve",
+        "evidence_id": "9c31fff99efb47725639a3c56f65f7152e0bac3398db9ef6abd91488197b1754",
+        "issued_at_ms": 1810000000100,
+        "payload": {
+          "reserve": {
+            "request": {
+              "action": {
+                "kind": "model.call",
+                "name": "gpt-4o"
+              },
+              "estimate": {
+                "amount": 2000000,
+                "unit": "USD_MICROCENTS"
+              },
+              "idempotency_key": "01HZZ8N4F8FBQX5K6TGYR0M0A2",
+              "subject": {
+                "agent": "researcher",
+                "tenant": "acme"
+              },
+              "ttl_ms": 30000
+            },
+            "response": {
+              "affected_scopes": [
+                "tenant"
+              ],
+              "balances": [
+                {
+                  "remaining": {
+                    "amount": 8000000,
+                    "unit": "USD_MICROCENTS"
+                  },
+                  "reserved": {
+                    "amount": 2000000,
+                    "unit": "USD_MICROCENTS"
+                  },
+                  "scope": "tenant",
+                  "scope_path": "tenant=acme",
+                  "spent": {
+                    "amount": 0,
+                    "unit": "USD_MICROCENTS"
+                  }
+                }
+              ],
+              "expires_at_ms": 1810000030100,
+              "reservation_id": "rsv_01HZZ8N4F8FBQX5K6TGYR0M0A3",
+              "reserved": {
+                "amount": 2000000,
+                "unit": "USD_MICROCENTS"
+              },
+              "scope_path": "tenant=acme"
+            }
+          }
+        },
+        "schema_version": "cycles-evidence/v0.1",
+        "server_id": "https://cycles.example.com/v1",
+        "signature": "4244774cf8af28ef1dad3f2bd725b5a8264dbf85805772edf56182abd77514cb36429d538f5abf40861441201aa851113f08942279459ffc229959335ebac001",
+        "signer_did": "e86367ca6dcb401d44208e48f140c84064996fa5db8dc4050e7d55c13bfda4c0",
+        "trace_id": "0af7651916cd43dd8448eb211c80319c"
+      },
+      "expected": {
+        "valid": false,
+        "reason": "EVIDENCE_CORRESPONDENCE_FIELD_MISSING",
+        "detail_prefix": "payload.reserve.response.decision"
+      }
+    },
+    {
+      "id": "permit-own-reserve-with-caps",
+      "description": "Permit that states ALLOW_WITH_CAPS, citing the reserve with that decision.",
+      "verifier": "permit",
+      "receipt": {
+        "claim_type": "rail.budget_reservation.permit.v1",
+        "receipt_id": "cycles_permit_3494c0fc-3bc9-4983-970f-376a0301806b",
+        "signer": "c0b5ff6f909608448ec0e2bcbc5e5755d4d5031038f955af1e9f4123aeb14e41",
+        "agent_id": "agent-cycles-001",
+        "delegation_ref": "aps:delegation:cycles-001",
+        "action_ref": "aps:action:cycles-001",
+        "rail_name": "cycles",
+        "reservation_id": "rsv_01HZZ8N4F8FBQX5K6TGYR0M0C2",
+        "reserved": {
+          "unit": "USD_MICROCENTS",
+          "amount": 2000000
+        },
+        "decision": "ALLOW_WITH_CAPS",
+        "cycles_evidence": {
+          "cycles_evidence_url": "https://cycles.example.com/v1/evidence/abc",
+          "cycles_evidence_id_sha256": "625a4c09714ba41f11d070f589d192a7cbff4816f470e0df6d26e134755252cc",
+          "action_ref": "aps:action:cycles-test-001",
+          "delegation_ref": "aps:delegation:cycles-test-001"
+        },
+        "issued_at": "2026-12-30T09:47:56.977Z",
+        "timestamp": "2026-12-30T09:47:56.977Z",
+        "scope_of_claim": {
+          "asserts": "aps:cycles.permit:emit — a budget reservation was authorized on the Cycles rail under the named delegation; reservation_id anchors the rail-side outcome and cycles_evidence binds to the signed CyclesEvidence envelope.",
+          "does_not_assert": [
+            "the reservation was committed",
+            "the action governed by the reservation completed",
+            "live ledger state at any time after issuance"
+          ],
+          "capture_mode": "gateway_observed",
+          "completeness": "complete",
+          "self_attested": false
+        },
+        "signature": "b1135381492a3ebda51c2e8467a53cdd83e1b7fdf581354d99306ac059e396fac43693dd2754c7a16592d9791b6626b3dcb67236e74fd5cf9efcdfbff002da09"
+      },
+      "envelope": {
+        "artifact_type": "reserve",
+        "evidence_id": "625a4c09714ba41f11d070f589d192a7cbff4816f470e0df6d26e134755252cc",
+        "issued_at_ms": 1810000000300,
+        "payload": {
+          "reserve": {
+            "request": {
+              "action": {
+                "kind": "model.call",
+                "name": "gpt-4o"
+              },
+              "estimate": {
+                "amount": 32000,
+                "unit": "TOKENS"
+              },
+              "idempotency_key": "01HZZ8N4F8FBQX5K6TGYR0M0C1",
+              "subject": {
+                "agent": "researcher",
+                "tenant": "acme"
+              },
+              "ttl_ms": 30000
+            },
+            "response": {
+              "affected_scopes": [
+                "tenant"
+              ],
+              "caps": {
+                "cooldown_ms": 1000,
+                "max_tokens": 8000,
+                "tool_allowlist": [
+                  "read.*"
+                ]
+              },
+              "decision": "ALLOW_WITH_CAPS",
+              "expires_at_ms": 1810000030300,
+              "reservation_id": "rsv_01HZZ8N4F8FBQX5K6TGYR0M0C2",
+              "reserved": {
+                "amount": 8000,
+                "unit": "TOKENS"
+              },
+              "scope_path": "tenant=acme"
+            }
+          }
+        },
+        "schema_version": "cycles-evidence/v0.1",
+        "server_id": "https://cycles.example.com/v1",
+        "signature": "96e368bc9ac0a759f3ed4bf30e90165d2cb20b0d023a9e1812e13de833b5e1c85fe1f003098be4df0b7a7a7b1f9ffb952ed4dfa05a5e9bb2917bb07043a32b09",
+        "signer_did": "ec52b49b81eb29ef6f62947cade245c715bf943b7ef2a5f2789288574466fc43",
+        "trace_id": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6"
+      },
+      "expected": {
+        "valid": true,
+        "evidence_authenticity": "signature_valid"
+      }
+    },
+    {
+      "id": "permit-allow-for-reserve-with-caps",
+      "description": "Permit that states ALLOW, citing a reserve that allowed with caps.",
+      "verifier": "permit",
+      "receipt": {
+        "claim_type": "rail.budget_reservation.permit.v1",
+        "receipt_id": "cycles_permit_bb43d236-38dc-4dea-990a-9e03671a5015",
+        "signer": "c0b5ff6f909608448ec0e2bcbc5e5755d4d5031038f955af1e9f4123aeb14e41",
+        "agent_id": "agent-cycles-001",
+        "delegation_ref": "aps:delegation:cycles-001",
+        "action_ref": "aps:action:cycles-001",
+        "rail_name": "cycles",
+        "reservation_id": "rsv_01HZZ8N4F8FBQX5K6TGYR0M0C2",
+        "reserved": {
+          "unit": "USD_MICROCENTS",
+          "amount": 2000000
+        },
+        "decision": "ALLOW",
+        "cycles_evidence": {
+          "cycles_evidence_url": "https://cycles.example.com/v1/evidence/abc",
+          "cycles_evidence_id_sha256": "625a4c09714ba41f11d070f589d192a7cbff4816f470e0df6d26e134755252cc",
+          "action_ref": "aps:action:cycles-test-001",
+          "delegation_ref": "aps:delegation:cycles-test-001"
+        },
+        "issued_at": "2026-12-30T09:47:56.977Z",
+        "timestamp": "2026-12-30T09:47:56.977Z",
+        "scope_of_claim": {
+          "asserts": "aps:cycles.permit:emit — a budget reservation was authorized on the Cycles rail under the named delegation; reservation_id anchors the rail-side outcome and cycles_evidence binds to the signed CyclesEvidence envelope.",
+          "does_not_assert": [
+            "the reservation was committed",
+            "the action governed by the reservation completed",
+            "live ledger state at any time after issuance"
+          ],
+          "capture_mode": "gateway_observed",
+          "completeness": "complete",
+          "self_attested": false
+        },
+        "signature": "cf4f97996ea846f6e6ecb05425ee5f0961c5dca76c6dd147079b9d7ac293ef081ab02f7ebce852909b51e8642cedc1f5b6294f435460d8b94faa41323ac0c204"
+      },
+      "envelope": {
+        "artifact_type": "reserve",
+        "evidence_id": "625a4c09714ba41f11d070f589d192a7cbff4816f470e0df6d26e134755252cc",
+        "issued_at_ms": 1810000000300,
+        "payload": {
+          "reserve": {
+            "request": {
+              "action": {
+                "kind": "model.call",
+                "name": "gpt-4o"
+              },
+              "estimate": {
+                "amount": 32000,
+                "unit": "TOKENS"
+              },
+              "idempotency_key": "01HZZ8N4F8FBQX5K6TGYR0M0C1",
+              "subject": {
+                "agent": "researcher",
+                "tenant": "acme"
+              },
+              "ttl_ms": 30000
+            },
+            "response": {
+              "affected_scopes": [
+                "tenant"
+              ],
+              "caps": {
+                "cooldown_ms": 1000,
+                "max_tokens": 8000,
+                "tool_allowlist": [
+                  "read.*"
+                ]
+              },
+              "decision": "ALLOW_WITH_CAPS",
+              "expires_at_ms": 1810000030300,
+              "reservation_id": "rsv_01HZZ8N4F8FBQX5K6TGYR0M0C2",
+              "reserved": {
+                "amount": 8000,
+                "unit": "TOKENS"
+              },
+              "scope_path": "tenant=acme"
+            }
+          }
+        },
+        "schema_version": "cycles-evidence/v0.1",
+        "server_id": "https://cycles.example.com/v1",
+        "signature": "96e368bc9ac0a759f3ed4bf30e90165d2cb20b0d023a9e1812e13de833b5e1c85fe1f003098be4df0b7a7a7b1f9ffb952ed4dfa05a5e9bb2917bb07043a32b09",
+        "signer_did": "ec52b49b81eb29ef6f62947cade245c715bf943b7ef2a5f2789288574466fc43",
+        "trace_id": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6"
+      },
+      "expected": {
+        "valid": false,
+        "reason": "EVIDENCE_CORRESPONDENCE_MISMATCH",
+        "detail_prefix": "decision"
+      }
+    },
+    {
+      "id": "permit-with-caps-for-plain-reserve",
+      "description": "Permit that states ALLOW_WITH_CAPS, citing a reserve that allowed without caps.",
+      "verifier": "permit",
+      "receipt": {
+        "claim_type": "rail.budget_reservation.permit.v1",
+        "receipt_id": "cycles_permit_9a2087e7-2612-48d3-bfb1-5472f272874c",
+        "signer": "c0b5ff6f909608448ec0e2bcbc5e5755d4d5031038f955af1e9f4123aeb14e41",
+        "agent_id": "agent-cycles-001",
+        "delegation_ref": "aps:delegation:cycles-001",
+        "action_ref": "aps:action:cycles-001",
+        "rail_name": "cycles",
+        "reservation_id": "rsv_01HZZ8N4F8FBQX5K6TGYR0M0A3",
+        "reserved": {
+          "unit": "USD_MICROCENTS",
+          "amount": 2000000
+        },
+        "decision": "ALLOW_WITH_CAPS",
+        "cycles_evidence": {
+          "cycles_evidence_url": "https://cycles.example.com/v1/evidence/abc",
+          "cycles_evidence_id_sha256": "ca70a9c6816d463614ec46b19266ff286bde220c2caf0951ae7888cc36c485aa",
+          "action_ref": "aps:action:cycles-test-001",
+          "delegation_ref": "aps:delegation:cycles-test-001"
+        },
+        "issued_at": "2026-12-30T09:47:56.977Z",
+        "timestamp": "2026-12-30T09:47:56.977Z",
+        "scope_of_claim": {
+          "asserts": "aps:cycles.permit:emit — a budget reservation was authorized on the Cycles rail under the named delegation; reservation_id anchors the rail-side outcome and cycles_evidence binds to the signed CyclesEvidence envelope.",
+          "does_not_assert": [
+            "the reservation was committed",
+            "the action governed by the reservation completed",
+            "live ledger state at any time after issuance"
+          ],
+          "capture_mode": "gateway_observed",
+          "completeness": "complete",
+          "self_attested": false
+        },
+        "signature": "87dc99a8a202cc2fa050eda3812c63f45a6529b312bfc31510b829a0567c24f2e5437a915810ec1287f467d7cfc35717703c6df9407d4b4c5fbdf0da6a14ef08"
+      },
+      "envelope": {
+        "artifact_type": "reserve",
+        "evidence_id": "ca70a9c6816d463614ec46b19266ff286bde220c2caf0951ae7888cc36c485aa",
+        "issued_at_ms": 1810000000100,
+        "payload": {
+          "reserve": {
+            "request": {
+              "action": {
+                "kind": "model.call",
+                "name": "gpt-4o"
+              },
+              "estimate": {
+                "amount": 2000000,
+                "unit": "USD_MICROCENTS"
+              },
+              "idempotency_key": "01HZZ8N4F8FBQX5K6TGYR0M0A2",
+              "subject": {
+                "agent": "researcher",
+                "tenant": "acme"
+              },
+              "ttl_ms": 30000
+            },
+            "response": {
+              "affected_scopes": [
+                "tenant"
+              ],
+              "balances": [
+                {
+                  "remaining": {
+                    "amount": 8000000,
+                    "unit": "USD_MICROCENTS"
+                  },
+                  "reserved": {
+                    "amount": 2000000,
+                    "unit": "USD_MICROCENTS"
+                  },
+                  "scope": "tenant",
+                  "scope_path": "tenant=acme",
+                  "spent": {
+                    "amount": 0,
+                    "unit": "USD_MICROCENTS"
+                  }
+                }
+              ],
+              "decision": "ALLOW",
+              "expires_at_ms": 1810000030100,
+              "reservation_id": "rsv_01HZZ8N4F8FBQX5K6TGYR0M0A3",
+              "reserved": {
+                "amount": 2000000,
+                "unit": "USD_MICROCENTS"
+              },
+              "scope_path": "tenant=acme"
+            }
+          }
+        },
+        "schema_version": "cycles-evidence/v0.1",
+        "server_id": "https://cycles.example.com/v1",
+        "signature": "e62228d5389b5b325f287d3f6267c64e8fcba4b374fde30a7b1e569426fc28afadacc69b7be158fc315b533e25f79ed5b21aa87a3ae30e2f37566802fd6c880e",
+        "signer_did": "ec52b49b81eb29ef6f62947cade245c715bf943b7ef2a5f2789288574466fc43",
+        "trace_id": "0af7651916cd43dd8448eb211c80319c"
+      },
+      "expected": {
+        "valid": false,
+        "reason": "EVIDENCE_CORRESPONDENCE_MISMATCH",
+        "detail_prefix": "decision"
       }
     }
   ]

@@ -12,7 +12,11 @@ import { dirname, join } from 'node:path'
 import {
   verifyCyclesDenial,
   verifyCyclesPermitReceipt,
+  verifyCyclesPermitReceiptWithDID,
+  verifyCyclesPermitReceiptWithEvidence,
   verifyCyclesReleaseReceipt,
+  verifyCyclesReleaseReceiptWithDID,
+  verifyCyclesReleaseReceiptWithEvidence,
 } from '../../../src/v2/payment-rails/cycles/index.js'
 
 const FILE = join(dirname(fileURLToPath(import.meta.url)), 'cycles-correspondence-vectors', 'vectors.json')
@@ -33,7 +37,7 @@ const verifiers = {
 } as const
 
 test('cycles correspondence vectors: the file carries the expected cases', () => {
-  assert.equal(vectors.cases.length, 13)
+  assert.equal(vectors.cases.length, 23)
   assert.equal(new Set(vectors.cases.map(c => c.id)).size, vectors.cases.length)
 })
 
@@ -54,6 +58,40 @@ for (const c of vectors.cases) {
         typeof result.detail === 'string' && result.detail.startsWith(c.expected.detail_prefix),
         `detail ${String(result.detail)} does not start with ${c.expected.detail_prefix}`,
       )
+    }
+  })
+}
+
+const asyncVerifiers = {
+  permit: [verifyCyclesPermitReceiptWithDID, verifyCyclesPermitReceiptWithEvidence],
+  release: [verifyCyclesReleaseReceiptWithDID, verifyCyclesReleaseReceiptWithEvidence],
+} as const
+
+for (const c of vectors.cases) {
+  if (c.verifier === 'denial') continue
+  const [withDID, withEvidence] = asyncVerifiers[c.verifier]
+  test(`cycles correspondence vector, other entry points: ${c.id}`, async () => {
+    const now = new Date(Date.parse(c.receipt.issued_at) + 60_000)
+    const sync = verifiers[c.verifier](c.receipt, { evidence: c.envelope, now }) as any
+    assert.deepEqual(await withDID(c.receipt, { evidence: c.envelope, now }), sync)
+    assert.deepEqual((await withEvidence(c.receipt, { evidence: c.envelope, now })).verify, sync)
+
+    // A fetched envelope is reported apart from the receipt's own verification.
+    const fetched = await withEvidence(c.receipt, {
+      now,
+      resolveEvidence: { canResolve: () => true, resolve: async () => ({ ok: true, envelope: c.envelope }) },
+    })
+    assert.equal(fetched.verify.valid, true)
+    const status = c.expected.valid
+      ? 'matched'
+      : ({
+          EVIDENCE_CORRESPONDENCE_MISMATCH: 'mismatch',
+          EVIDENCE_CORRESPONDENCE_FIELD_MISSING: 'field_missing',
+          EVIDENCE_REF_HASH_MISMATCH: 'not_applicable',
+        } as Record<string, string>)[c.expected.reason!]
+    assert.equal(fetched.correspondence.status, status)
+    if (c.expected.detail_prefix !== undefined) {
+      assert.equal((fetched.correspondence as { field: string }).field, c.expected.detail_prefix)
     }
   })
 }

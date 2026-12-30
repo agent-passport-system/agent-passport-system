@@ -290,14 +290,16 @@ export type CyclesVerifyReason =
   | 'EVIDENCE_SIGNATURE_INVALID'
   /** Permit and release only (8.0.0). The supplied envelope lacks, or carries
    *  in malformed form, a field the correspondence check needs: its
-   *  `artifact_type`, the payload variant, or that variant's reservation_id.
+   *  `artifact_type`, the payload variant, that variant's reservation_id, or
+   *  for a permit the reserve request and decision.
    *  Also returned when the receipt's own reservation_id is absent. */
   | 'EVIDENCE_CORRESPONDENCE_FIELD_MISSING'
   /** Permit and release only (8.0.0). The supplied envelope is a different
    *  stage than the receipt references (a permit references the reserve event,
    *  a release references the release event), its payload variant disagrees
-   *  with its `artifact_type`, or it names a different reservation_id. Amount,
-   *  unit, action and server identity are not compared. */
+   *  with its `artifact_type`, or it names a different reservation_id. For a
+   *  permit also: the reserve was a dry run, or its decision differs from the
+   *  permit's. Amount, unit, action and server identity are not compared. */
   | 'EVIDENCE_CORRESPONDENCE_MISMATCH'
   | 'DID_RESOLVER_MISSING'
   | 'DID_URI_INVALID'
@@ -338,13 +340,15 @@ export type CyclesVerifyResult =
  * the receipt references? A permit references the reserve event for its
  * reservation, a release references the release event for its reservation.
  *
- *  - `matched`        : stage and reservation_id agree. Nothing more. The
- *                       fields listed in `not_compared` (amount, unit, action,
+ *  - `matched`        : stage and reservation_id agree. For a permit also the
+ *                       decision, and the reserve was not a dry run. Nothing
+ *                       more. The fields listed in `not_compared` (amount, unit, action,
  *                       server identity) are NOT checked.
  *  - `field_missing`  : a field the check needs is absent or malformed. Never
  *                       a pass.
  *  - `mismatch`       : wrong stage, a payload variant that disagrees with
- *                       `artifact_type`, or a different reservation_id.
+ *                       `artifact_type`, or a different reservation_id. For a
+ *                       permit also a dry run or a different decision.
  *  - `not_applicable` : denial receipts (their envelopes may legitimately be
  *                       error, decide or dry-run reserve events), or no matched
  *                       envelope to evaluate.
@@ -521,7 +525,8 @@ export interface VerifyCyclesOptions {
    *
    *  8.0.0: for permit and release receipts the supplied envelope must also
    *  correspond to the receipt: same stage (reserve for a permit, release for
-   *  a release) and the same reservation_id. Failure is
+   *  a release) and the same reservation_id. A permit must also state the
+   *  decision of the reserve, and the reserve must not be a dry run. Failure is
    *  EVIDENCE_CORRESPONDENCE_FIELD_MISSING or EVIDENCE_CORRESPONDENCE_MISMATCH.
    *  Amount, unit, action and server identity are not compared. Denial
    *  receipts are not checked for correspondence. */
