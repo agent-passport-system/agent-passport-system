@@ -11,8 +11,10 @@
 //               someone has looked.
 //
 // To settle an unresolved attempt after confirming with npm that it never received the
-// version, a maintainer sets the repository variable RELEASE_CONFIRMED_ABSENT to
-// "<run id>/<attempt>" and runs the workflow again. It counts for that attempt only.
+// version, a maintainer adds "<run id>/<attempt>" to the repository variable
+// RELEASE_CONFIRMED_ABSENT and runs the workflow again. Each entry counts for the
+// attempt it names. Several are separated by spaces or commas, and earlier entries
+// stay, because a later attempt can be unresolved as well.
 
 import { appendFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -41,8 +43,9 @@ export function classifyAttempt(jobs) {
 /** One publication anywhere decides. Otherwise one open attempt does. */
 export function combineAttempts(attempts, { runId, confirmedAbsent = '' } = {}) {
   if (attempts.some(({ outcome }) => outcome === 'published')) return 'published';
+  const confirmed = new Set((confirmedAbsent ?? '').split(/[\s,]+/));
   const open = attempts.filter(({ attempt, outcome }) => outcome === 'unresolved'
-    && confirmedAbsent !== `${runId}/${attempt}`);
+    && !confirmed.has(`${runId}/${attempt}`));
   return open.length > 0 ? 'unresolved' : 'never';
 }
 

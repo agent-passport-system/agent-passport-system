@@ -47,6 +47,16 @@ test('one publication decides, and a confirmation counts only for the attempt it
   assert.equal(combineAttempts([...open, { attempt: 3, outcome: 'unresolved' }], { runId: '9', confirmedAbsent: '9/1' }), 'unresolved');
 });
 
+test('two unresolved attempts need two confirmations', () => {
+  const open = [{ attempt: 1, outcome: 'unresolved' }, { attempt: 2, outcome: 'unresolved' }];
+  for (const confirmedAbsent of ['9/1', '9/2', '9/1 8/2', '9/12', '']) {
+    assert.equal(combineAttempts(open, { runId: '9', confirmedAbsent }), 'unresolved', confirmedAbsent);
+  }
+  for (const confirmedAbsent of ['9/1 9/2', '9/2,9/1', '7/1, 9/1,\n9/2 ']) {
+    assert.equal(combineAttempts(open, { runId: '9', confirmedAbsent }), 'never', confirmedAbsent);
+  }
+});
+
 const base = { repository: 'o/r', runId: '9', token: 't' };
 const answer = (jobs, over = {}) => ({ status: 200, json: async () => ({ total_count: jobs.length, jobs }), ...over });
 const quiet = { log: () => {} };
@@ -74,6 +84,28 @@ test('the workflow publishes only when no earlier attempt could have, and the na
   assert.equal(workflow.split(`- name: ${PUBLISH_STEP}\n`).length, 2);
   const step = publishJob.slice(publishJob.indexOf(`- name: ${PUBLISH_STEP}\n`)).split('\n')[1].trim();
   assert.equal(step, "if: steps.history.outputs.state == 'never' && steps.registry.outputs.state == 'absent'");
+  // Without this step, or with a condition on it, a repeated run could never publish.
+  // The whole step is compared, because YAML accepts the condition in any position.
+  const historyStep = (text) => {
+    const from = text.slice(text.indexOf('- name: Establish what earlier attempts of this run published\n'));
+    return from.slice(0, from.indexOf('\n      - ')).split('\n').slice(1).map((line) => line.trim()).filter(Boolean);
+  };
+  const expected = [
+    'id: history',
+    'env:',
+    'CONFIRMED_ABSENT: ${{ vars.RELEASE_CONFIRMED_ABSENT }}',
+    'GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}',
+    'run: node release-source/.github/scripts/release-publish-history.mjs',
+  ];
+  assert.deepEqual(historyStep(publishJob), expected);
+  for (const line of ['        id: history\n', `        ${expected.at(-1)}\n`]) {
+    const conditional = publishJob.replace(line, `${line}        if: github.run_attempt == 1\n`);
+    assert.notEqual(conditional, publishJob);
+    assert.notDeepEqual(historyStep(conditional), expected);
+  }
+  assert.ok(publishJob.includes("REQUIRE_PRESENT: ${{ steps.history.outputs.state == 'published' }}\n"));
+  assert.ok(publishJob.includes("WAIT_FOR_PRESENT: ${{ steps.history.outputs.state == 'unresolved' }}\n"));
+  assert.match(publishJob.slice(0, publishJob.indexOf('\n    steps:')), /\n {6}actions: read\n/);
   const order = ['release-publish-history.mjs', 'id: registry', "steps.history.outputs.state != 'never' && steps.registry.outputs.state == 'absent'", 'npm publish '];
   const at = order.map((text) => publishJob.indexOf(text));
   assert.ok(at.every((position, n) => position > (n ? at[n - 1] : 0)), at.join(' '));
