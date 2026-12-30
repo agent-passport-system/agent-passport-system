@@ -1,3 +1,33 @@
+# 9.0.11: a spend reservation counts until you end it
+
+The advisory is [GHSA-jrh2-4gv2-77j2](https://github.com/agent-passport-system/agent-passport-system/security/advisories/GHSA-jrh2-4gv2-77j2). If you don't call `reserveSpend` on a storage backend, there is nothing to change.
+
+**1. End every reservation yourself.** The lifetime no longer does it. Keep the reservation ID.
+
+| What you know about the action | Call |
+|---|---|
+| It used the reserved amount | `commitSpend` |
+| It is established that the action did not use the reserved amount and can't use it later | `releaseSpend` |
+| Anything else, for example after a timeout or when only one of the two is known | Nothing yet. The amount must stay counted |
+
+A reservation that you keep and never end blocks its capacity until the backend is discarded. If the transaction that made it rolls back, the reservation is gone and its capacity is free again. State is in memory, so a restart also loses the committed spend.
+
+**2. Code that relied on the lifetime.**
+
+- `commitSpend` now returns `true` after the lifetime. It still returns `false` for a reservation that was already committed or released.
+- `reserveSpend` can be refused where it succeeded before, because older reservations still count.
+- A lifetime of 0 holds capacity like any other.
+- `pruneExpired` reports 0 reservations.
+
+**3. Rules that already applied and are now documented.**
+
+- The limit is checked when you reserve. If you store a delegation again under the same ID with a lower limit, open reservations can still be committed.
+- Storing a delegation under an existing ID keeps that ID's reservations and committed spend, even if the recipient changes. Use a new ID for a separate budget.
+- Inside `transaction()`, a reservation, commit or release is provisional until the outermost transaction succeeds. End the transaction before you start the action. A rollback can't undo an action.
+- Amounts are JavaScript numbers. For exact limits, use whole units such as cents. With decimals, 0.1 and 0.2 don't fit a limit of 0.3.
+
+**Check earlier records.** Upgrading doesn't restore spend that an earlier version did not record. If a `commitSpend` returned `false`, compare your records with the payments that were made.
+
 # 9.0.10: more x402 settlements stay unresolved
 
 The advisory is [GHSA-49x7-34qf-6982](https://github.com/agent-passport-system/agent-passport-system/security/advisories/GHSA-49x7-34qf-6982).

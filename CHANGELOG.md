@@ -1,5 +1,19 @@
 # Changelog
 
+## 9.0.11 (2026-12-30)
+
+**Security release that changes behavior.** If you call `reserveSpend`, read the [migration instructions](MIGRATION.md) before you upgrade.
+
+### Security
+
+- `VolatileBackend` keeps counting a spend reservation after its lifetime ends ([GHSA-jrh2-4gv2-77j2](https://github.com/agent-passport-system/agent-passport-system/security/advisories/GHSA-jrh2-4gv2-77j2)). Before, the reservation stopped counting after 30 seconds by default, although the action could still be running. The same capacity could be reserved again, and the first commit was refused and not recorded.
+
+### Changed
+
+- `commitSpend` records a reservation of any age. It returned `false` after the lifetime.
+- The age of a reservation no longer gives back its capacity. Call `releaseSpend` once it is established that the action did not use the amount and can't use it later. A rollback of the transaction that made the reservation also ends it. A reservation that is kept and never ended blocks its capacity until the backend is discarded.
+- `pruneExpired` no longer releases reservations and reports 0 for them.
+
 ## 9.0.10 (2026-12-28)
 
 ### Security
