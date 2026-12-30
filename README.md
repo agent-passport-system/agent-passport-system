@@ -37,7 +37,7 @@ flowchart LR
 npm install agent-passport-system
 ```
 
-**Upgrading to 7.3.0?** If you use the x402 payment rail, a settlement can now be unresolved, which is neither a confirmed payment nor a refusal. Read the [migration instructions for 7.3.0](https://github.com/agent-passport-system/agent-passport-system/blob/v7.3.0/MIGRATION.md) first. If you come from a version before 7.2.4, follow the instructions for 7.2.4 in the same file too. `MIGRATION.md` and `CHANGELOG.md` are also in the package.
+**Upgrading to 7.3.1?** If you call `reserveSpend`, you must now end every reservation yourself, because its lifetime no longer does. Read the [migration instructions for 7.3.1](https://github.com/agent-passport-system/agent-passport-system/blob/v7.3.1/MIGRATION.md) first. If you come from a version before 7.3.0, follow the instructions for each version in between in the same file. `MIGRATION.md` and `CHANGELOG.md` are also in the package.
 
 Also implemented in [Python](https://pypi.org/project/agent-passport-system/), [Go](https://pkg.go.dev/github.com/aeoess/agent-passport-go) and [Rust](https://crates.io/crates/agent-passport-system), each checked against this TypeScript reference through the conformance suite.
 
