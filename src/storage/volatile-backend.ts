@@ -3,9 +3,9 @@
 // ══════════════════════════════════════════════════════════════════
 // VolatileBackend — In-memory StorageBackend for testing
 // ══════════════════════════════════════════════════════════════════
-// WARNING: All state is lost on process restart.
-// This is NOT suitable for production. Use @aeoess/storage-sqlite.
-// This backend exists for testing and development ONLY.
+// WARNING: All state is lost on process restart. This backend is for testing,
+// development and single-process use. It does not persist anything. The archived
+// @aeoess/storage-sqlite package is not a supported replacement (GHSA-2fvp-gpw7-fj88).
 // ══════════════════════════════════════════════════════════════════
 
 import type {
@@ -18,11 +18,54 @@ import type { ScopedReputation, DemotionEvent } from '../types/reputation-author
 import type { KeyRotationEntry } from '../types/identity.js'
 import { canonicalize, canonicalizeForWrite } from '../core/canonical.js'
 import { sign } from '../crypto/keys.js'
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { randomUUID } from 'node:crypto'
+
+// Every data method, reads included. While a transaction is open, a call to one of these
+// from outside the transaction waits until the transaction ends. So rolling back a failed
+// transaction can only undo the transaction's own writes, never a write (a commit, a
+// revocation, a nonce) that another caller made meanwhile, and no outside caller reads
+// state that the transaction may still roll back.
+const GUARDED = [
+  'putAgent', 'getAgent', 'listAgents',
+  'putDelegation', 'getDelegation', 'getDelegationsForAgent',
+  'reserveSpend', 'commitSpend', 'releaseSpend', 'getSpentAmount',
+  'appendRevocation', 'isRevoked', 'getRevocationsBy',
+  'appendReceipt', 'getReceipt', 'queryReceipts', 'getReceiptCount', 'tombstoneReceipt',
+  'getReputation', 'putReputation', 'appendDemotion', 'getDemotionCount', 'getDemotions',
+  'appendKeyRotation', 'getKeyRotations', 'checkAndStoreNonce',
+  'verifyIntegrity', 'rebuildDerivedState', 'pruneExpired',
+  'createCheckpoint', 'getLatestCheckpoint', 'exportReceipts',
+] as const
+// The exclusive hold a call runs under. Every data call and every transaction runs under
+// its own hold, one at a time on the queue of the hold that owns it: the backend's queue
+// for a call from outside, or the queue of the running call or transaction it belongs to.
+// So outside calls wait for a transaction to end, and the calls of a transaction wait for
+// a nested transaction of it to end. A hold is active while its operation runs, closing
+// while it finishes the calls it already accepted, and done after that. Only an active
+// hold accepts calls. A call that arrives later, for example from a timer, belongs to the
+// nearest active hold above it, or to no hold, and queues there like an outside call.
+// pending holds checkpoint notifications. They move up to the enclosing hold when a hold
+// ends well, are dropped when it fails, and run after the outermost hold is done.
+type HoldState = 'active' | 'closing' | 'done'
+interface Hold {
+  backend: object
+  state: HoldState
+  parent: Hold | undefined
+  queue: Promise<unknown>
+  pending: Array<() => Promise<void>>
+}
+const holder = new AsyncLocalStorage<Hold>()
+
+// Records go in and out as copies, so no caller can change stored state, or the state a
+// rollback restores, by holding on to an object.
+const copy = <T>(value: T): T => structuredClone(value)
 
 interface NonceEntry { requestId: string; expiresAt: number }
 interface SpendRes { reservationId: string; delegationId: string; amount: number; currency: string; expiresAt: number; status: 'reserved' | 'committed' | 'released' }
 
 export class VolatileBackend implements StorageBackend {
+  private _writes: Promise<unknown> = Promise.resolve()
   private agents = new Map<string, StoredAgentRecord>()
   private delegations = new Map<string, Delegation>()
   private revocations = new Map<string, RevocationRecord>()
@@ -40,44 +83,130 @@ export class VolatileBackend implements StorageBackend {
   async initialize(): Promise<void> { this._initialized = true }
   async close(): Promise<void> { this._initialized = false }
 
-  async transaction<T>(fn: (tx: StorageOperations) => Promise<T>): Promise<T> {
-    // In-memory: no real transaction needed, but we snapshot state
-    // so we can roll back on error
-    const snapshot = this._snapshot()
-    try {
-      return await fn(this)
-    } catch (e) {
-      this._restore(snapshot)
-      throw e
+  /** The innermost active hold on this backend that the current code belongs to. */
+  private _owner(): Hold | undefined {
+    for (let h = holder.getStore(); h; h = h.parent) {
+      if (h.backend === this && h.state === 'active') return h
     }
+    return undefined
+  }
+
+  /** Wait until every call queued on hold has finished, including calls those calls
+   * queue while it waits. */
+  private async _drain(hold: Hold): Promise<void> {
+    let queue: Promise<unknown>
+    do {
+      queue = hold.queue
+      await queue
+    } while (queue !== hold.queue)
+  }
+
+  /** Run op under its own hold, after every call queued before it on the same hold and
+   * before every call queued after it. A transaction restores its snapshot if op fails.
+   * @internal */
+  _serialized<T>(op: () => Promise<T>, isTransaction = false): Promise<T> {
+    const parent = this._owner()
+    const run = (parent ? parent.queue : this._writes).then(async () => {
+      const hold: Hold = { backend: this, state: 'active', parent: holder.getStore(), queue: Promise.resolve(), pending: [] }
+      const snapshot = isTransaction ? this._snapshot() : undefined
+      let failed = false
+      let error: unknown
+      let result!: T
+      try {
+        result = await holder.run(hold, op)
+      } catch (e) {
+        failed = true
+        error = e
+      }
+      // Finish the calls the operation started and did not await before committing,
+      // rolling back or releasing, so none of them outlives the hold.
+      hold.state = 'closing'
+      await this._drain(hold)
+      hold.state = 'done'
+      if (failed) {
+        if (snapshot) this._restore(snapshot)
+        throw error
+      }
+      if (parent && parent.state !== 'done') {
+        parent.pending.push(...hold.pending)
+        return { result, pending: [] as Hold['pending'] }
+      }
+      return { result, pending: hold.pending }
+    })
+    const settled = run.catch(() => undefined)
+    if (parent) parent.queue = settled
+    else this._writes = settled
+    // Notifications run after the outermost hold is done, so a slow or stuck callback
+    // holds up only the call that created the checkpoint.
+    return run.then(async ({ result, pending }) => {
+      for (const notify of pending) await notify()
+      return result
+    })
+  }
+
+  async transaction<T>(fn: (tx: StorageOperations) => Promise<T>): Promise<T> {
+    // In memory: snapshot the state when the transaction starts and restore it if fn
+    // throws. Outside calls, and the outer transaction's own calls for a nested one, wait
+    // until it ends, so the restore cannot discard their writes and they never read its
+    // provisional state. A transaction that waits for a call queued behind it, for
+    // example a nested transaction awaiting a later call of its outer transaction, waits
+    // forever. That pattern is not supported.
+    return this._serialized(() => fn(this), true)
   }
 
   // ── Agents ──
-  async putAgent(agent: StoredAgentRecord): Promise<void> { this.agents.set(agent.agentId, agent) }
-  async getAgent(agentId: string): Promise<StoredAgentRecord | null> { return this.agents.get(agentId) ?? null }
-  async listAgents(): Promise<StoredAgentRecord[]> { return [...this.agents.values()] }
+  async putAgent(agent: StoredAgentRecord): Promise<void> { this.agents.set(agent.agentId, copy(agent)) }
+  async getAgent(agentId: string): Promise<StoredAgentRecord | null> { return copy(this.agents.get(agentId) ?? null) }
+  async listAgents(): Promise<StoredAgentRecord[]> { return [...this.agents.values()].map(copy) }
 
   // ── Delegations ──
-  async putDelegation(d: Delegation): Promise<void> { this.delegations.set(d.delegationId, d) }
-  async getDelegation(id: string): Promise<Delegation | null> { return this.delegations.get(id) ?? null }
+  async putDelegation(d: Delegation): Promise<void> { this.delegations.set(d.delegationId, copy(d)) }
+  async getDelegation(id: string): Promise<Delegation | null> { return copy(this.delegations.get(id) ?? null) }
   async getDelegationsForAgent(pubKey: string): Promise<Delegation[]> {
-    return [...this.delegations.values()].filter(d => d.delegatedTo === pubKey)
+    return [...this.delegations.values()].filter(d => d.delegatedTo === pubKey).map(copy)
   }
 
   // ── Spend (reserve/commit/release) ──
   async reserveSpend(delegationId: string, amount: number, currency: string, ttlSeconds = 30): Promise<SpendReservationResult> {
+    // Every number that reaches the limit check must be a finite, non-negative number, as
+    // in the SQLite backend. NaN fails every comparison, so a NaN amount, total or limit
+    // would pass the check. A negative amount lowers the total that later reservations are
+    // checked against. Every refusal happens before any state changes.
+    if (typeof amount !== 'number' || !Number.isFinite(amount)) {
+      return { success: false, reason: `Invalid spend amount: ${amount}` }
+    }
+    if (amount < 0) {
+      return { success: false, reason: `Spend amount must not be negative: ${amount}` }
+    }
+    // Zero is allowed (a reservation whose lifetime has already ended). The expiry itself
+    // must be a finite instant, which a huge finite lifetime would overflow.
+    const expiresAt = Date.now() + (ttlSeconds as number) * 1000
+    if (typeof ttlSeconds !== 'number' || !Number.isFinite(ttlSeconds) || ttlSeconds < 0 ||
+        !Number.isFinite(expiresAt)) {
+      return { success: false, reason: `Invalid reservation lifetime: ${ttlSeconds}` }
+    }
     const d = this.delegations.get(delegationId)
     if (!d) return { success: false, reason: 'Delegation not found' }
+    const limit = d.spendLimit as unknown
+    if (limit !== undefined && (typeof limit !== 'number' || !Number.isFinite(limit) || limit < 0)) {
+      return { success: false, reason: `Invalid spend limit on delegation: ${String(limit)}` }
+    }
     const committed = this.committedSpend.get(delegationId) ?? 0
     const reserved = this._pendingReserved(delegationId)
     const total = committed + reserved + amount
-    if (d.spendLimit !== undefined && total > d.spendLimit) {
+    // A corrupted or overflowing total cannot be compared safely, so refuse.
+    if (!Number.isFinite(total) || committed < 0 || reserved < 0 || total > Number.MAX_SAFE_INTEGER) {
+      return { success: false, currentSpent: committed, reason: 'Spend totals are not valid finite numbers' }
+    }
+    if (limit !== undefined && total > (limit as number)) {
       return { success: false, currentSpent: committed, limit: d.spendLimit, reason: `Spend $${total} exceeds limit $${d.spendLimit}` }
     }
-    const rid = `res_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+    const rid = `res_${randomUUID()}`
+    if (this.spendReservations.has(rid)) {
+      return { success: false, reason: 'Reservation id collision' }
+    }
     this.spendReservations.set(rid, {
-      reservationId: rid, delegationId, amount, currency,
-      expiresAt: Date.now() + ttlSeconds * 1000, status: 'reserved'
+      reservationId: rid, delegationId, amount, currency, expiresAt, status: 'reserved'
     })
     return { success: true, reservationId: rid, currentSpent: committed, limit: d.spendLimit }
   }
@@ -85,10 +214,16 @@ export class VolatileBackend implements StorageBackend {
   async commitSpend(reservationId: string): Promise<boolean> {
     const r = this.spendReservations.get(reservationId)
     if (!r || r.status !== 'reserved') return false
-    if (Date.now() > r.expiresAt) { r.status = 'released'; return false }
-    r.status = 'committed'
+    // Check the stored reservation and the resulting total before changing anything. An
+    // invalid entry is left as it is, not discarded, so the obligation stays visible.
     const prev = this.committedSpend.get(r.delegationId) ?? 0
-    this.committedSpend.set(r.delegationId, prev + r.amount)
+    const next = prev + r.amount
+    if (!Number.isFinite(r.amount) || r.amount < 0 || !Number.isFinite(r.expiresAt) ||
+        !Number.isFinite(next) || next > Number.MAX_SAFE_INTEGER) return false
+    // The age of a reservation does not prevent recording it. The limit was checked when it
+    // was reserved. It is not checked again here, because the action may have happened.
+    r.status = 'committed'
+    this.committedSpend.set(r.delegationId, next)
     return true
   }
 
@@ -103,26 +238,27 @@ export class VolatileBackend implements StorageBackend {
     return this.committedSpend.get(delegationId) ?? 0
   }
 
+  // Every reservation that was neither committed nor released counts, whatever its age. The
+  // end of its lifetime does not show that the action it was made for had no effect.
   private _pendingReserved(delegationId: string): number {
-    const now = Date.now()
     let total = 0
     for (const r of this.spendReservations.values()) {
-      if (r.delegationId === delegationId && r.status === 'reserved' && now < r.expiresAt) total += r.amount
+      if (r.delegationId === delegationId && r.status === 'reserved') total += r.amount
     }
     return total
   }
 
   // ── Revocations ──
-  async appendRevocation(rev: RevocationRecord): Promise<void> { this.revocations.set(rev.delegationId, rev) }
+  async appendRevocation(rev: RevocationRecord): Promise<void> { this.revocations.set(rev.delegationId, copy(rev)) }
   async isRevoked(delegationId: string): Promise<boolean> { return this.revocations.has(delegationId) }
   async getRevocationsBy(revokedBy: string): Promise<RevocationRecord[]> {
-    return [...this.revocations.values()].filter(r => r.revokedBy === revokedBy)
+    return [...this.revocations.values()].filter(r => r.revokedBy === revokedBy).map(copy)
   }
 
   // ── Receipts (append-only) ──
-  async appendReceipt(receipt: ActionReceipt): Promise<void> { this.receipts.push(receipt) }
+  async appendReceipt(receipt: ActionReceipt): Promise<void> { this.receipts.push(copy(receipt)) }
   async getReceipt(receiptId: string): Promise<ActionReceipt | null> {
-    return this.receipts.find(r => r.receiptId === receiptId) ?? null
+    return copy(this.receipts.find(r => r.receiptId === receiptId) ?? null)
   }
   async queryReceipts(filter: ReceiptFilter, limit = 50, cursor?: string): Promise<CursorPage<ActionReceipt>> {
     let items = this.receipts
@@ -133,7 +269,7 @@ export class VolatileBackend implements StorageBackend {
     const startIdx = cursor ? parseInt(cursor, 10) : 0
     const page = items.slice(startIdx, startIdx + limit)
     const hasMore = startIdx + limit < items.length
-    return { items: page, hasMore, nextCursor: hasMore ? String(startIdx + limit) : undefined }
+    return { items: page.map(copy), hasMore, nextCursor: hasMore ? String(startIdx + limit) : undefined }
   }
   async getReceiptCount(agentId?: string, scope?: string): Promise<number> {
     let items = this.receipts
@@ -143,36 +279,42 @@ export class VolatileBackend implements StorageBackend {
   }
 
   async tombstoneReceipt(receiptId: string, reason: string): Promise<boolean> {
-    const r = this.receipts.find(r => r.receiptId === receiptId)
-    if (!r) return false
-    r.tombstoned = true
-    r.tombstoneReason = reason
-    r.action = { type: '[REDACTED]', target: '[REDACTED]', scopeUsed: r.action.scopeUsed }
-    r.result = { status: r.result.status, summary: '[REDACTED]' }
+    const i = this.receipts.findIndex(r => r.receiptId === receiptId)
+    if (i < 0) return false
+    const r = this.receipts[i]
+    // Replace the entry instead of editing it, so a rollback that restores the earlier
+    // array also restores the receipt.
+    this.receipts[i] = {
+      ...r,
+      tombstoned: true,
+      tombstoneReason: reason,
+      action: { type: '[REDACTED]', target: '[REDACTED]', scopeUsed: r.action.scopeUsed },
+      result: { status: r.result.status, summary: '[REDACTED]' },
+    }
     return true
   }
 
   // ── Reputation (derived cache) ──
   async getReputation(agentId: string, scope: string): Promise<ScopedReputation | null> {
-    return this.reputations.get(`${agentId}:${scope}`) ?? null
+    return copy(this.reputations.get(`${agentId}:${scope}`) ?? null)
   }
   async putReputation(rep: ScopedReputation): Promise<void> {
-    this.reputations.set(`${rep.agentId}:${rep.scope}`, rep)
+    this.reputations.set(`${rep.agentId}:${rep.scope}`, copy(rep))
   }
 
   // ── Demotions (permanent, append-only) ──
-  async appendDemotion(d: DemotionEvent): Promise<void> { this.demotions.push(d) }
+  async appendDemotion(d: DemotionEvent): Promise<void> { this.demotions.push(copy(d)) }
   async getDemotionCount(agentId: string): Promise<number> {
     return this.demotions.filter(d => d.agentId === agentId).length
   }
   async getDemotions(agentId: string): Promise<DemotionEvent[]> {
-    return this.demotions.filter(d => d.agentId === agentId)
+    return this.demotions.filter(d => d.agentId === agentId).map(copy)
   }
 
   // ── Key Rotations (append-only) ──
-  async appendKeyRotation(entry: KeyRotationEntry): Promise<void> { this.keyRotations.push(entry) }
+  async appendKeyRotation(entry: KeyRotationEntry): Promise<void> { this.keyRotations.push(copy(entry)) }
   async getKeyRotations(publicKey: string): Promise<KeyRotationEntry[]> {
-    return this.keyRotations.filter(k => k.oldPublicKey === publicKey || k.newPublicKey === publicKey)
+    return this.keyRotations.filter(k => k.oldPublicKey === publicKey || k.newPublicKey === publicKey).map(copy)
   }
 
   // ── Replay Protection ──
@@ -217,12 +359,10 @@ export class VolatileBackend implements StorageBackend {
 
   async pruneExpired(): Promise<{ nonces: number; reservations: number }> {
     const now = Date.now()
-    let nonces = 0, reservations = 0
+    let nonces = 0
     for (const [id, exp] of this.nonces) { if (now > exp) { this.nonces.delete(id); nonces++ } }
-    for (const [id, r] of this.spendReservations) {
-      if (r.status === 'reserved' && now > r.expiresAt) { r.status = 'released'; reservations++ }
-    }
-    return { nonces, reservations }
+    // Reservations are never pruned, because their age alone must not return capacity.
+    return { nonces, reservations: 0 }
   }
 
   // ── Checkpoints ──
@@ -246,15 +386,20 @@ export class VolatileBackend implements StorageBackend {
       signature: sign(canonicalizeForWrite({ sequence, stateRoot, previousHash }), gatewayPrivateKey)
     }
     this.checkpoints.push(checkpoint)
-    // Emit to external anchoring callbacks
-    for (const cb of this.checkpointCallbacks) {
-      try { await cb(checkpoint.stateRootHash, checkpoint.sequence) } catch { /* best effort */ }
-    }
-    return checkpoint
+    // Tell external anchoring callbacks once this call, and any transaction it runs in,
+    // has finished and kept the checkpoint. A callback never runs inside the lock or for
+    // a checkpoint a rollback removed.
+    const callbacks = [...this.checkpointCallbacks]
+    this._owner()?.pending.push(async () => {
+      for (const cb of callbacks) {
+        try { await cb(checkpoint.stateRootHash, checkpoint.sequence) } catch { /* best effort */ }
+      }
+    })
+    return copy(checkpoint)
   }
 
   async getLatestCheckpoint(): Promise<GatewayCheckpoint | null> {
-    return this.checkpoints.length > 0 ? this.checkpoints[this.checkpoints.length - 1] : null
+    return copy(this.checkpoints.length > 0 ? this.checkpoints[this.checkpoints.length - 1] : null)
   }
 
   onCheckpoint(callback: CheckpointCallback): void {
@@ -278,7 +423,8 @@ export class VolatileBackend implements StorageBackend {
       demotions: [...this.demotions],
       keyRotations: [...this.keyRotations],
       nonces: new Map(this.nonces),
-      spendReservations: new Map(this.spendReservations),
+      // Copy each reservation, since commit and release change its status in place.
+      spendReservations: new Map([...this.spendReservations].map(([k, r]) => [k, { ...r }])),
       committedSpend: new Map(this.committedSpend),
       checkpoints: [...this.checkpoints]
     }
@@ -297,4 +443,18 @@ export class VolatileBackend implements StorageBackend {
     this.committedSpend = snap.committedSpend
     this.checkpoints = snap.checkpoints
   }
+}
+
+// Wrap the data methods on the prototype, so every way of calling one (b.getAgent(),
+// VolatileBackend.prototype.getAgent.call(b), super.getAgent() in a subclass) takes the
+// lock.
+for (const name of GUARDED) {
+  const impl = (VolatileBackend.prototype as any)[name] as (...args: unknown[]) => Promise<unknown>
+  Object.defineProperty(VolatileBackend.prototype, name, {
+    value: function (this: VolatileBackend, ...args: unknown[]) {
+      return this._serialized(() => impl.apply(this, args))
+    },
+    writable: true,
+    configurable: true,
+  })
 }
