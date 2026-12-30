@@ -28,8 +28,8 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const PACKAGE_NAME = 'agent-passport-system';
-// The 8.0.0 release took about six minutes to become fully visible. Ten minutes
-// matches the window release-registry.mjs uses for the registry document.
+// This runs after release-registry.mjs has seen the version, which waits longer. Ten
+// minutes are for the tarball and the attestations to follow.
 export const DEADLINE_MS = 10 * 60_000;
 export const BASE_DELAY_MS = 15_000;
 export const MAX_DELAY_MS = 60_000;

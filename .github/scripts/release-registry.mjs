@@ -15,11 +15,11 @@ export class RegistryNotVisibleError extends Error {}
 
 // The registry needs a moment to make a freshly published version, and its
 // provenance metadata, readable. Only those not-yet-visible conditions are
-// retried, 40 attempts with a fixed 15 s wait, just under ten minutes in total.
-// The 7.1.0 release took about two minutes to become visible and 8.0.0 about
-// six, so the earlier three minute window failed a release that had published
-// correctly. Any digest, integrity or identity mismatch still fails at once.
-const RETRY_ATTEMPTS = 40;
+// retried, 120 attempts with a fixed 15 s wait, just under thirty minutes in total.
+// The 7.1.0 release took about two minutes to become visible, 8.0.0 about six and
+// 6.1.1 about thirteen, so the earlier ten minute window failed a release that had
+// published correctly. Any digest, integrity or identity mismatch still fails at once.
+const RETRY_ATTEMPTS = 120;
 const RETRY_DELAY_MS = 15_000;
 
 export function artifactDigests(bytes) {
@@ -154,6 +154,13 @@ async function writeOutputs(result) {
   await appendFile(process.env.GITHUB_OUTPUT, `${lines.join('\n')}\n`, { encoding: 'utf8' });
 }
 
+/** Text for a run that gave up waiting. A missing version does not show that npm refused it. */
+export function notVisibleNotice(version) {
+  return `${PACKAGE_NAME}@${version} is not visible on npm yet. This does not show that the publication failed, `
+    + 'because npm can accept a version and take longer to serve it. Do not publish it again. '
+    + 'Look at the result of the publish step, and run verify-release.yml for this version once npm shows it.';
+}
+
 function isNotYetVisible(error) {
   return error instanceof RegistryNotVisibleError || error instanceof ProvenanceUnavailableError;
 }
@@ -169,6 +176,14 @@ export async function resolveRegistryState(request, options = {}) {
 
   for (let attempt = 1; ; attempt += 1) {
     const response = await fetchDocument(request.version);
+    // An earlier attempt of this run may have published the version. Give npm the same
+    // window to show it. Absence after that is still no permission to publish, which
+    // release-publish-history.mjs decides.
+    if (response.status === 404 && request.waitForPresent && !request.requirePresent && attempt < attempts) {
+      log(`attempt ${attempt}/${attempts}: ${PACKAGE_NAME}@${request.version} is not visible, an earlier attempt may have published it; retrying in ${Math.round(delayMs / 1000)}s`);
+      await sleep(delayMs);
+      continue;
+    }
     try {
       return classifyRegistryResponse(response, request);
     } catch (error) {
@@ -192,13 +207,21 @@ async function main() {
   const localDigests = await loadArtifact(version, process.env.TARBALL);
   const requirePresent = process.env.REQUIRE_PRESENT === 'true';
   const requireProvenance = process.env.REQUIRE_PROVENANCE === 'true';
+  const waitForPresent = process.env.WAIT_FOR_PRESENT === 'true';
 
-  const result = await resolveRegistryState({
-    version,
-    localDigests,
-    requirePresent,
-    requireProvenance,
-  });
+  let result;
+  try {
+    result = await resolveRegistryState({
+      version,
+      localDigests,
+      requirePresent,
+      requireProvenance,
+      waitForPresent,
+    });
+  } catch (error) {
+    if (isNotYetVisible(error)) console.log(`::warning::${notVisibleNotice(version)}`);
+    throw error;
+  }
 
   await writeOutputs(result);
   if (result.state === 'absent') {
