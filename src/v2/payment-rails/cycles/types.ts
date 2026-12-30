@@ -530,7 +530,7 @@ export interface VerifyCyclesOptions {
    *  Amount, unit, action and server identity are not compared. Denial
    *  receipts are not checked for correspondence.
    *
-   *  After 10.0.4: a permit must also state the decision of the reserve, and
+   *  10.0.5: a permit must also state the decision of the reserve, and
    *  the reserve must not be a dry run. Failure uses the same two reasons. */
   evidence?: CyclesEvidenceEnvelopeInput
 }

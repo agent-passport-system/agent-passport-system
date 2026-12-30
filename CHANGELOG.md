@@ -1,5 +1,17 @@
 # Changelog
 
+## 10.0.5 (2026-12-30)
+
+This release refuses some Cycles permits that earlier versions accepted. It matters only if you verify Cycles permit receipts together with their evidence envelope. See the [migration instructions](MIGRATION.md).
+
+### Fixed
+
+- A Cycles permit no longer corresponds to a reserve envelope with a different decision. Before, a permit that says `ALLOW` was accepted with an envelope that says `ALLOW_WITH_CAPS` or `DENY`.
+- A Cycles permit no longer corresponds to a dry run, because a dry run reserves nothing. Before, a dry run that carried the permit's `reservation_id` was accepted.
+- A reserve envelope without `payload.reserve.request` is refused for a permit. The Cycles evidence schema requires that object, and without it nothing says whether the reserve was a dry run. A request that leaves out `dry_run` is still accepted.
+
+Both cases come from [amavashev's review of the correspondence rule](https://github.com/runcycles/cycles-protocol/issues/166). The [test vectors](https://github.com/agent-passport-system/agent-passport-system/tree/v10.0.5/tests/v2/payment-rails/cycles-correspondence-vectors) grow from 13 to 23, and the first 13 are unchanged.
+
 ## 10.0.4 (2026-12-30)
 
 **Security release that changes behavior.** If you call `reserveSpend`, read the [migration instructions](MIGRATION.md) before you upgrade.
