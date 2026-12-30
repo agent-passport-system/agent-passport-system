@@ -1,3 +1,22 @@
+# 10.0.5: a Cycles permit must match the decision of its reserve
+
+If you don't verify Cycles permit receipts with their evidence envelope, there is nothing to change. No call has a new argument.
+
+With an envelope, a permit is now refused in these cases:
+
+| Reserve envelope | Reason | Start of `detail`, or `correspondence.field` |
+|---|---|---|
+| `payload.reserve.request` is missing or isn't an object | `EVIDENCE_CORRESPONDENCE_FIELD_MISSING` | `payload.reserve.request` |
+| `dry_run` is present and isn't a boolean | `EVIDENCE_CORRESPONDENCE_FIELD_MISSING` | `payload.reserve.request.dry_run` |
+| `dry_run` is `true` | `EVIDENCE_CORRESPONDENCE_MISMATCH` | `payload.reserve.request.dry_run` |
+| `payload.reserve.response.decision` is missing, empty or isn't text | `EVIDENCE_CORRESPONDENCE_FIELD_MISSING` | `payload.reserve.response.decision` |
+| The decision differs from the permit's | `EVIDENCE_CORRESPONDENCE_MISMATCH` | `decision` |
+
+- A request that leaves out `dry_run` is a real reserve and is still accepted.
+- An envelope you fetch through `resolveEvidence` is reported in `correspondence`. `verify.valid` can still be `true`, so check that `correspondence.status` is `matched`.
+- If you store envelopes, keep the whole signed envelope, with `request`.
+- Amount, action and server identity are still not compared. Denial receipts get no correspondence check, and release receipts are checked as before.
+
 # 10.0.4: a spend reservation counts until you end it
 
 The advisory is [GHSA-jrh2-4gv2-77j2](https://github.com/agent-passport-system/agent-passport-system/security/advisories/GHSA-jrh2-4gv2-77j2). If you don't call `reserveSpend` on a storage backend, there is nothing to change.

@@ -802,7 +802,9 @@ function _captureInputs<R extends AnyCyclesSigned>(receipt: R, options: VerifyCy
  * `artifact_type`, agreement of the single payload variant with that
  * `artifact_type`, and the envelope's reservation_id at the stage path
  * (reserve: payload.reserve.response.reservation_id, release:
- * payload.release.reservation_id). A missing or malformed field is
+ * payload.release.reservation_id). A permit has two more checks. The reserve
+ * request must not be a dry run, because a dry run reserves nothing, and the
+ * reserve decision must be the one the permit states. A missing or malformed field is
  * `field_missing`, never a pass. Callers pass the stage from the verifier
  * entry point and captured inputs only (see `_captureInputs`).
  */
@@ -849,6 +851,25 @@ function _evaluateCorrespondence(
   if (!_isPlainObject(variant)) {
     return { status: 'field_missing', field: `payload.${stage}`, detail: 'absent or not an object' }
   }
+  if (stage === 'reserve') {
+    // Before the reservation_id, because a conforming dry run has none. The
+    // evidence schema requires `request`. Without it nothing says whether the
+    // reserve was real.
+    const request = variant.request
+    if (!_isPlainObject(request)) {
+      return { status: 'field_missing', field: 'payload.reserve.request', detail: 'absent or not an object' }
+    }
+    if (request.dry_run !== undefined && typeof request.dry_run !== 'boolean') {
+      return { status: 'field_missing', field: 'payload.reserve.request.dry_run', detail: 'not a boolean' }
+    }
+    if (request.dry_run === true) {
+      return {
+        status: 'mismatch',
+        field: 'payload.reserve.request.dry_run',
+        detail: 'a dry run creates no reservation, so it cannot support a permit',
+      }
+    }
+  }
   const holder = stage === 'reserve' ? variant.response : variant
   const path =
     stage === 'reserve' ? 'payload.reserve.response.reservation_id' : 'payload.release.reservation_id'
@@ -861,6 +882,24 @@ function _evaluateCorrespondence(
       status: 'mismatch',
       field: 'reservation_id',
       detail: `receipt ${receiptReservation} != envelope ${envReservation}`,
+    }
+  }
+  if (stage === 'reserve') {
+    const envDecision = (holder as Record<string, unknown>).decision
+    if (typeof envDecision !== 'string' || envDecision.length === 0) {
+      return {
+        status: 'field_missing',
+        field: 'payload.reserve.response.decision',
+        detail: 'absent or not a non-empty string',
+      }
+    }
+    const receiptDecision = (obj as { decision?: unknown }).decision
+    if (envDecision !== receiptDecision) {
+      return {
+        status: 'mismatch',
+        field: 'decision',
+        detail: `receipt ${_show(receiptDecision)} != envelope ${envDecision}`,
+      }
     }
   }
   return {
@@ -1037,7 +1076,8 @@ export interface CyclesVerifyWithEvidenceResult {
    *  else `not_applicable`. Additive and independent of `verify`, `evidence`
    *  and `authority`: a consumer that needs "this envelope is the event this
    *  receipt references" must read it. `matched` covers stage and
-   *  reservation_id only. */
+   *  reservation_id, and for a permit the decision and that the reserve was not
+   *  a dry run. */
   correspondence: CyclesEvidenceCorrespondence
 }
 
