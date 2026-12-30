@@ -1,5 +1,21 @@
 # Changelog
 
+## 7.3.1 (2026-12-30)
+
+**Security release that changes behavior.** If you call `reserveSpend`, read the [migration instructions](MIGRATION.md) before you upgrade.
+
+### Security
+
+- `VolatileBackend` keeps counting a spend reservation after its lifetime ends ([GHSA-jrh2-4gv2-77j2](https://github.com/agent-passport-system/agent-passport-system/security/advisories/GHSA-jrh2-4gv2-77j2)). Before, the reservation stopped counting after 30 seconds by default, although the action could still be running. The same capacity could be reserved again, and the first commit was refused and not recorded.
+- The storage backend also gets two earlier fixes that this line did not have. `reserveSpend` refuses an amount, lifetime or limit that is negative or not a finite number, and a total it cannot compare safely ([GHSA-2fvp-gpw7-fj88](https://github.com/agent-passport-system/agent-passport-system/security/advisories/GHSA-2fvp-gpw7-fj88)). A failed `transaction()` undoes only its own writes ([GHSA-gqp7-85q7-mr89](https://github.com/agent-passport-system/agent-passport-system/security/advisories/GHSA-gqp7-85q7-mr89)).
+
+### Changed
+
+- `commitSpend` records a reservation of any age. It returned `false` after the lifetime.
+- The age of a reservation no longer gives back its capacity. Call `releaseSpend` once it is established that the action did not use the amount and can't use it later. A rollback of the transaction that made the reservation also ends it. A reservation that is kept and never ended blocks its capacity until the backend is discarded.
+- `pruneExpired` no longer releases reservations and reports 0 for them.
+- Calls from outside a `transaction()` wait until it ends. Stored records are copies, so a value that can't be copied, such as a function in `metadata`, is refused.
+
 ## 7.3.0 (2026-12-28)
 
 **Security release with incompatible changes, published as a minor version.** Semantic Versioning asks for a major version here. This is a deliberate exception, so that the 7.x line gets the fix. Read the [migration instructions](MIGRATION.md) before you upgrade.
