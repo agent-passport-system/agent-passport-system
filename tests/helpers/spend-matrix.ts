@@ -1,9 +1,9 @@
 // Shared numerical matrix for StorageBackend spend accounting. It uses only the public
 // storage interface, so the same cases run against every backend.
 //
-// Invariant checked: for every delegation, committed and pending spend stay finite and
-// non-negative, and committed plus pending never exceeds a set limit. Every refusal
-// leaves committed spend and the remaining capacity exactly as they were.
+// Checked in these cases, with a limit that does not change and amounts that a JavaScript
+// number holds exactly: committed and pending spend stay finite and non-negative, their sum
+// stays within the limit, and a refusal leaves both as they were.
 
 import assert from 'node:assert/strict'
 
@@ -126,11 +126,13 @@ export const spendMatrix: MatrixCase[] = [
     },
   },
   {
-    name: 'reservation lifetime zero gives an already expired reservation that holds nothing',
+    name: 'reservation lifetime zero still holds capacity until it is released',
     run: async (make) => {
       const b = await withDelegation(make, 100)
       const r = await b.reserveSpend('d', 50, 'usd', 0)
-      if (r.success) assert.equal(await b.commitSpend(r.reservationId!), false)
+      assert.equal(r.success, true)
+      assert.equal((await b.reserveSpend('d', 51, 'usd')).success, false)
+      assert.equal(await b.releaseSpend(r.reservationId!), true)
       assert.equal(await b.getSpentAmount('d'), 0)
       await assertRemaining(b, 100, 'ttl zero')
     },

@@ -354,21 +354,51 @@ describe('VolatileBackend spend accounting numerical matrix', () => {
     it(c.name, async () => { await c.run(async () => new VolatileBackend()) })
   }
 
-  it('a reservation counts as pending until expiresAt and can be committed only before it', async () => {
-    const b = new VolatileBackend()
-    await b.putDelegation({ delegationId: 'd', spendLimit: 100 } as any)
+  // The clock is replaced so that a lifetime can end without waiting.
+  async function withClock(run: (advance: (ms: number) => void) => Promise<void>): Promise<void> {
     const realNow = Date.now
     let now = 1_000_000
     Date.now = () => now
-    try {
-      const a = await b.reserveSpend('d', 80, 'usd', 10)
-      now += 10_000 // exactly expiresAt
-      const second = await b.reserveSpend('d', 80, 'usd', 10)
-      assert.equal(second.success, true, 'the first reservation no longer counts as pending')
-      assert.equal(await b.commitSpend(a.reservationId!), false, 'so it cannot be committed either')
-      assert.equal(await b.commitSpend(second.reservationId!), true)
-      assert.equal(await b.getSpentAmount('d'), 80)
-    } finally { Date.now = realNow }
+    try { await run((ms) => { now += ms }) } finally { Date.now = realNow }
+  }
+
+  it('a reservation past its lifetime still counts, so the limit cannot be reserved twice', async () => {
+    await withClock(async (advance) => {
+      const b = new VolatileBackend()
+      await b.putDelegation({ delegationId: 'd', spendLimit: 100 } as any)
+      const first = await b.reserveSpend('d', 100, 'usd') // default lifetime
+      advance(30_001)
+      assert.equal((await b.reserveSpend('d', 100, 'usd')).success, false)
+      assert.equal(await b.commitSpend(first.reservationId!), true, 'the late commit is recorded')
+      assert.equal(await b.getSpentAmount('d'), 100)
+      assert.equal(await b.commitSpend(first.reservationId!), false, 'and only once')
+      assert.equal((await b.reserveSpend('d', 1, 'usd')).success, false)
+    })
+  })
+
+  it('releaseSpend returns the capacity of a reservation past its lifetime, once', async () => {
+    await withClock(async (advance) => {
+      const b = new VolatileBackend()
+      await b.putDelegation({ delegationId: 'd', spendLimit: 100 } as any)
+      const first = await b.reserveSpend('d', 100, 'usd', 10)
+      advance(10_000)
+      assert.equal(await b.releaseSpend(first.reservationId!), true)
+      assert.equal(await b.releaseSpend(first.reservationId!), false)
+      assert.equal(await b.commitSpend(first.reservationId!), false, 'a released reservation cannot be committed')
+      assert.equal((await b.reserveSpend('d', 100, 'usd')).success, true)
+    })
+  })
+
+  it('pruneExpired does not return the capacity of a reservation', async () => {
+    await withClock(async (advance) => {
+      const b = new VolatileBackend()
+      await b.putDelegation({ delegationId: 'd', spendLimit: 100 } as any)
+      const first = await b.reserveSpend('d', 100, 'usd', 10)
+      advance(3_600_000)
+      assert.equal((await b.pruneExpired()).reservations, 0)
+      assert.equal((await b.reserveSpend('d', 1, 'usd')).success, false)
+      assert.equal(await b.commitSpend(first.reservationId!), true)
+    })
   })
 
   it('a corrupted committed total refuses new reservations and is not reset', async () => {
