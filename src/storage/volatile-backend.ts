@@ -171,15 +171,14 @@ export class VolatileBackend implements StorageBackend {
     // Every number that reaches the limit check must be a finite, non-negative number, as
     // in the SQLite backend. NaN fails every comparison, so a NaN amount, total or limit
     // would pass the check. A negative amount lowers the total that later reservations are
-    // checked against. A NaN lifetime gives a reservation that is never counted as pending
-    // but can still be committed. Every refusal happens before any state changes.
+    // checked against. Every refusal happens before any state changes.
     if (typeof amount !== 'number' || !Number.isFinite(amount)) {
       return { success: false, reason: `Invalid spend amount: ${amount}` }
     }
     if (amount < 0) {
       return { success: false, reason: `Spend amount must not be negative: ${amount}` }
     }
-    // Zero keeps its meaning (a reservation that has already expired). The expiry itself
+    // Zero is allowed (a reservation whose lifetime has already ended). The expiry itself
     // must be a finite instant, which a huge finite lifetime would overflow.
     const expiresAt = Date.now() + (ttlSeconds as number) * 1000
     if (typeof ttlSeconds !== 'number' || !Number.isFinite(ttlSeconds) || ttlSeconds < 0 ||
@@ -221,9 +220,8 @@ export class VolatileBackend implements StorageBackend {
     const next = prev + r.amount
     if (!Number.isFinite(r.amount) || r.amount < 0 || !Number.isFinite(r.expiresAt) ||
         !Number.isFinite(next) || next > Number.MAX_SAFE_INTEGER) return false
-    // The same boundary as the pending total: a reservation counts as pending while
-    // now < expiresAt, so it can be committed only then.
-    if (Date.now() >= r.expiresAt) { r.status = 'released'; return false }
+    // The age of a reservation does not prevent recording it. The limit was checked when it
+    // was reserved. It is not checked again here, because the action may have happened.
     r.status = 'committed'
     this.committedSpend.set(r.delegationId, next)
     return true
@@ -240,11 +238,12 @@ export class VolatileBackend implements StorageBackend {
     return this.committedSpend.get(delegationId) ?? 0
   }
 
+  // Every reservation that was neither committed nor released counts, whatever its age. The
+  // end of its lifetime does not show that the action it was made for had no effect.
   private _pendingReserved(delegationId: string): number {
-    const now = Date.now()
     let total = 0
     for (const r of this.spendReservations.values()) {
-      if (r.delegationId === delegationId && r.status === 'reserved' && now < r.expiresAt) total += r.amount
+      if (r.delegationId === delegationId && r.status === 'reserved') total += r.amount
     }
     return total
   }
@@ -360,12 +359,10 @@ export class VolatileBackend implements StorageBackend {
 
   async pruneExpired(): Promise<{ nonces: number; reservations: number }> {
     const now = Date.now()
-    let nonces = 0, reservations = 0
+    let nonces = 0
     for (const [id, exp] of this.nonces) { if (now > exp) { this.nonces.delete(id); nonces++ } }
-    for (const [id, r] of this.spendReservations) {
-      if (r.status === 'reserved' && now > r.expiresAt) { r.status = 'released'; reservations++ }
-    }
-    return { nonces, reservations }
+    // Reservations are never pruned, because their age alone must not return capacity.
+    return { nonces, reservations: 0 }
   }
 
   // ── Checkpoints ──
