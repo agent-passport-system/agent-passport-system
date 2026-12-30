@@ -122,6 +122,16 @@ export interface StorageOperations {
   // pending spend. It does not verify the delegation's signature, chain, scope, expiry or
   // revocation status. Verify authority first (for example with
   // createAuthorityChainVerifier and InMemoryAuthorityBudgetLedger), then record spend here.
+  // A reservation counts against the limit until it is committed or released, whatever its
+  // age. The end of its lifetime (ttlSeconds, 30 by default) does not return its capacity
+  // and does not prevent a commit. A committed amount keeps counting as spend. Call
+  // releaseSpend only when it is established that the action did not use the amount and
+  // cannot use it later. After a timeout or an unknown result, keep the reservation.
+  // An abandoned reservation keeps its capacity.
+  // The limit is checked when the reservation is made. A commit does not check a limit that
+  // was changed since. Inside transaction() a reservation, commit or release is provisional
+  // until the outermost transaction succeeds, so end it before the action starts.
+  // Amounts are JavaScript numbers. For exact limits use whole units, such as cents.
   reserveSpend(delegationId: string, amount: number, currency: string, ttlSeconds?: number): Promise<SpendReservationResult>
   commitSpend(reservationId: string): Promise<boolean>
   releaseSpend(reservationId: string): Promise<boolean>
@@ -193,7 +203,7 @@ export interface StorageBackend extends StorageOperations {
    */
   rebuildDerivedState(): Promise<void>
 
-  /** Prune expired replay nonces and spend reservations */
+  /** Prune expired replay nonces. Spend reservations are never pruned, and the count is 0. */
   pruneExpired(): Promise<{ nonces: number; reservations: number }>
 
   // ── Checkpoints (signed state snapshots) ──

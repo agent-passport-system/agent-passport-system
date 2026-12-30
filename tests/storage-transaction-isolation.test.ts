@@ -89,7 +89,7 @@ describe('VolatileBackend transaction isolation', () => {
     assert.equal(await b.getSpentAmount('d'), 10)
   })
 
-  it('a reservation that expires while a commit waits is not committed', async () => {
+  it('a reservation whose lifetime ends while a commit waits is still committed', async () => {
     const b = new VolatileBackend()
     await b.putDelegation(delegation('d', 100))
     const realNow = Date.now
@@ -103,8 +103,8 @@ describe('VolatileBackend transaction isolation', () => {
       now += 11_000
       g.open()
       await tx
-      assert.equal(await commit, false)
-      assert.equal(await b.getSpentAmount('d'), 0)
+      assert.equal(await commit, true)
+      assert.equal(await b.getSpentAmount('d'), 40)
     } finally { Date.now = realNow }
   })
 
