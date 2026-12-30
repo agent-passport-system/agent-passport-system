@@ -758,7 +758,7 @@ jobs:
       - name: Refuse another publication while an earlier one is not settled
         if: steps.history.outputs.state != 'never' && steps.registry.outputs.state == 'absent'
         run: |
-          echo "::error::an earlier attempt started to publish this version and its outcome is not known. Ask npm whether it received the version. If it did, wait until npm shows it and run this again. If it did not, set the repository variable RELEASE_CONFIRMED_ABSENT to <run id>/<attempt> of that attempt and run this again"
+          echo "::error::an earlier attempt started to publish this version and its outcome is not known. Ask npm whether it received the version. If it did, wait until npm shows it and run this again. If it did not, add <run id>/<attempt> of that attempt to the repository variable RELEASE_CONFIRMED_ABSENT, keep the entries that are there, and run this again"
           exit 1
 
       - name: Publish the exact tarball through Trusted Publishing
