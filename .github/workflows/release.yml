@@ -162,7 +162,7 @@ jobs:
         run: npm audit --audit-level=high
 
       - name: Test release control-flow helpers
-        run: node --test .github/scripts/release-state.test.mjs .github/scripts/release-verify-npm.test.mjs .github/scripts/release-line.test.mjs
+        run: node --test .github/scripts/release-state.test.mjs .github/scripts/release-verify-npm.test.mjs .github/scripts/release-line.test.mjs .github/scripts/release-publish-history.test.mjs
 
   build:
     needs: authorize
@@ -730,12 +730,23 @@ jobs:
             exit 1
           }
 
+      - name: Establish what earlier attempts of this run published
+        id: history
+        env:
+          CONFIRMED_ABSENT: ${{ vars.RELEASE_CONFIRMED_ABSENT }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node release-source/.github/scripts/release-publish-history.mjs
+
       - name: Recheck the registry immediately before publication
         id: registry
         working-directory: release-bundle
         env:
           PACKAGE_VERSION: ${{ needs.authorize.outputs.version }}
           TARBALL: ${{ needs.package.outputs.tarball }}
+          # After a publication this step only waits for the version, and fails if npm
+          # does not show it in time. After an unresolved attempt it waits as well.
+          REQUIRE_PRESENT: ${{ steps.history.outputs.state == 'published' }}
+          WAIT_FOR_PRESENT: ${{ steps.history.outputs.state == 'unresolved' }}
         run: node ../release-source/.github/scripts/release-registry.mjs
 
       - name: Refuse automatic repair of a disappeared registry version
@@ -744,8 +755,14 @@ jobs:
           echo "::error::an immutable registry version disappeared between jobs; automatic repair is forbidden"
           exit 1
 
+      - name: Refuse another publication while an earlier one is not settled
+        if: steps.history.outputs.state != 'never' && steps.registry.outputs.state == 'absent'
+        run: |
+          echo "::error::an earlier attempt started to publish this version and its outcome is not known. Ask npm whether it received the version. If it did, wait until npm shows it and run this again. If it did not, set the repository variable RELEASE_CONFIRMED_ABSENT to <run id>/<attempt> of that attempt and run this again"
+          exit 1
+
       - name: Publish the exact tarball through Trusted Publishing
-        if: steps.registry.outputs.state == 'absent'
+        if: steps.history.outputs.state == 'never' && steps.registry.outputs.state == 'absent'
         working-directory: release-bundle
         env:
           NODE_TLS_REJECT_UNAUTHORIZED: '1'

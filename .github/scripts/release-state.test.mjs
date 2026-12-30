@@ -21,6 +21,7 @@ import {
   loadArtifact,
   ProvenanceUnavailableError,
   RegistryNotVisibleError,
+  notVisibleNotice,
   resolveRegistryState,
 } from './release-registry.mjs';
 import { classifyGitHubReleaseResponse } from './github-release-state.mjs';
@@ -190,7 +191,7 @@ test('a version that is not visible yet is retried until it appears', async () =
   );
   assert.equal(retry.fetched.length, 3);
   assert.deepEqual(retry.slept, [15_000, 15_000]);
-  assert.match(retry.logged[0], /attempt 1\/40: registry returned HTTP 404 .* retrying in 15s/);
+  assert.match(retry.logged[0], /attempt 1\/120: registry returned HTTP 404 .* retrying in 15s/);
 });
 
 test('provenance that is not published yet is retried until it appears', async () => {
@@ -233,7 +234,7 @@ test('published bytes that differ fail on the first attempt', async () => {
 });
 
 test('a version that never appears fails after the bounded attempts', async () => {
-  const retry = recordingRetry(Array.from({ length: 40 }, () => ({ status: 404 })));
+  const retry = recordingRetry(Array.from({ length: 120 }, () => ({ status: 404 })));
 
   await assert.rejects(
     () => resolveRegistryState(
@@ -242,9 +243,51 @@ test('a version that never appears fails after the bounded attempts', async () =
     ),
     RegistryNotVisibleError,
   );
-  assert.equal(retry.fetched.length, 40);
-  assert.deepEqual(retry.slept, Array(39).fill(15_000));
-  assert.match(retry.logged.at(-1), /still not visible after 40 attempts/);
+  assert.equal(retry.fetched.length, 120);
+  assert.deepEqual(retry.slept, Array(119).fill(15_000));
+  assert.match(retry.logged.at(-1), /still not visible after 120 attempts/);
+});
+
+test('the notice for a version that is not visible does not call the publication failed', () => {
+  assert.match(notVisibleNotice('1.2.3'), /1\.2\.3 is not visible on npm yet\. This does not show that the publication failed/);
+  assert.match(notVisibleNotice('1.2.3'), /Do not publish it again/);
+});
+
+test('after an unresolved attempt the version is found when npm shows it late', async () => {
+  const retry = recordingRetry([
+    { status: 404 },
+    { status: 404 },
+    { status: 200, document: registryDocument },
+  ]);
+
+  assert.equal(
+    (await resolveRegistryState({ version, localDigests, waitForPresent: true }, retry.options)).state,
+    'identical',
+  );
+  assert.deepEqual(retry.slept, [15_000, 15_000]);
+});
+
+test('after an unresolved attempt absence is reported only after the whole window', async () => {
+  const retry = recordingRetry(Array.from({ length: 120 }, () => ({ status: 404 })));
+
+  assert.equal(
+    (await resolveRegistryState({ version, localDigests, waitForPresent: true }, retry.options)).state,
+    'absent',
+  );
+  assert.equal(retry.fetched.length, 120);
+  assert.deepEqual(retry.slept, Array(119).fill(15_000));
+});
+
+test('after an unresolved attempt published bytes that differ fail at once', async () => {
+  const retry = recordingRetry([
+    { status: 200, document: { ...registryDocument, dist: { ...registryDocument.dist, shasum: '0'.repeat(40) } } },
+  ]);
+
+  await assert.rejects(
+    () => resolveRegistryState({ version, localDigests, waitForPresent: true }, retry.options),
+    /published bytes differ/,
+  );
+  assert.deepEqual(retry.slept, []);
 });
 
 test('absence stays a first-attempt answer when presence is not required', async () => {
