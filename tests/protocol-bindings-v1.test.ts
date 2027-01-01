@@ -277,7 +277,7 @@ describe('MCP aps-mcp-1 pre-dispatch middleware', () => {
       spend: { unit: 'iso4217:USD:minor', amount: '5000' },
       nonce: '22'.repeat(16),
       issued_at: '2026-01-01T00:00:00.000Z',
-      expires_at: '2027-01-01T00:00:00.000Z',
+      expires_at: '2099-01-01T00:00:00.000Z',
       private_key_hex: agent.privateKey,
     })
     const request = {

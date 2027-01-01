@@ -28,7 +28,7 @@ function makePassport(overrides?: Record<string, unknown>) {
       grade: 2,
       delegationScope: ['data_read', 'data_write'],
       createdAt: '2026-01-01T00:00:00.000Z',
-      expiresAt: '2027-01-01T00:00:00.000Z',
+      expiresAt: '2099-01-01T00:00:00.000Z',
       ...overrides,
     },
     keyPair: kp,
@@ -67,14 +67,14 @@ describe('passportToVerifiableCredential', () => {
     const { input } = makePassport();
     const vc = await passportToVerifiableCredential(input, issuer.privateKey);
     assert.equal(vc.issuanceDate, '2026-01-01T00:00:00.000Z');
-    assert.equal(vc.expirationDate, '2027-01-01T00:00:00.000Z');
+    assert.equal(vc.expirationDate, '2099-01-01T00:00:00.000Z');
   });
 
   it('attaches SPIFFE evidence when provided', async () => {
     const issuer = generateKeyPair();
     const spiffeAtt = importSPIFFESVID({
       spiffeId: 'spiffe://cluster.example.com/ns/prod/sa/agent',
-      expiresAt: '2026-12-31T23:59:59.000Z',
+      expiresAt: '2099-01-01T23:59:59.000Z',
     });
     const { input } = makePassport({ evidence: [spiffeAtt] });
     const vc = await passportToVerifiableCredential(input, issuer.privateKey);
@@ -156,7 +156,7 @@ describe('verifyVerifiableCredential', () => {
     const issuer = generateKeyPair();
     const att = importSPIFFESVID({
       spiffeId: 'spiffe://prod.io/ns/default/sa/agent',
-      expiresAt: '2026-12-31T00:00:00.000Z',
+      expiresAt: '2099-01-01T00:00:00.000Z',
     });
     const { input } = makePassport({ evidence: [att] });
     const vc = await passportToVerifiableCredential(input, issuer.privateKey);
@@ -324,7 +324,7 @@ describe('round-trip: passport → VC → VP → verify', () => {
     // 1. SPIFFE attestation
     const spiffeAtt = importSPIFFESVID({
       spiffeId: 'spiffe://prod.cluster.io/ns/default/sa/trading-agent',
-      expiresAt: '2026-12-31T23:59:59.000Z',
+      expiresAt: '2099-01-01T23:59:59.000Z',
     });
 
     // 2. Passport → VC with SPIFFE evidence + did:key
@@ -337,7 +337,7 @@ describe('round-trip: passport → VC → VP → verify', () => {
       grade: 2,
       delegationScope: ['data_read', 'commerce'],
       createdAt: '2026-01-01T00:00:00.000Z',
-      expiresAt: '2027-01-01T00:00:00.000Z',
+      expiresAt: '2099-01-01T00:00:00.000Z',
       evidence: [spiffeAtt],
     }, issuer.privateKey);
 

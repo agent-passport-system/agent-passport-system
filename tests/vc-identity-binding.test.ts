@@ -358,7 +358,7 @@ describe('F-02 replay: challenge and domain are inside the signed bytes', () => 
     const request = createCredentialRequest(['grade'], 'did:key:z6MkVerifier', 'real-challenge')
     const vp = await fulfillCredentialRequest(request, {
       agentId: 'agent-replay', publicKey: agent.publicKey, grade: 1,
-      expiresAt: '2027-01-01T00:00:00.000Z',
+      expiresAt: '2099-01-01T00:00:00.000Z',
     }, agent.privateKey)
 
     assert.equal((await verifyCredentialResponse(vp, 'real-challenge')).valid, true)
@@ -375,7 +375,7 @@ describe('F-02 replay: challenge and domain are inside the signed bytes', () => 
     const request = createCredentialRequest(['grade'], 'did:key:z6MkVerifier', 'some-challenge')
     const vp = await fulfillCredentialRequest(request, {
       agentId: 'agent-noreplay', publicKey: agent.publicKey, grade: 1,
-      expiresAt: '2027-01-01T00:00:00.000Z',
+      expiresAt: '2099-01-01T00:00:00.000Z',
     }, agent.privateKey)
     // The challenge is required in the types. It used to be optional, and a
     // call that omitted it verified the response while comparing no nonce,
