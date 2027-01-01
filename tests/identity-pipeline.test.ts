@@ -84,7 +84,7 @@ describe('Credential Request Protocol', () => {
         capabilities: ['research', 'analysis'],
         grade: 2,
         delegationScope: ['data_read', 'commerce'],
-        expiresAt: '2027-01-01T00:00:00.000Z',
+        expiresAt: '2099-01-01T00:00:00.000Z',
       }, agent.privateKey);
 
       // VP should have challenge bound
@@ -119,7 +119,7 @@ describe('Credential Request Protocol', () => {
         capabilities: ['trade'],
         grade: 3,
         delegationScope: ['commerce'],
-        expiresAt: '2027-01-01T00:00:00.000Z',
+        expiresAt: '2099-01-01T00:00:00.000Z',
       }, agent.privateKey);
 
       const subject = vp.verifiableCredential[0].credentialSubject as Record<string, unknown>;
@@ -140,7 +140,7 @@ describe('Credential Request Protocol', () => {
         publicKey: agent.publicKey,
         capabilities: ['research'],
         grade: 2,
-        expiresAt: '2027-01-01T00:00:00.000Z',
+        expiresAt: '2099-01-01T00:00:00.000Z',
       }, agent.privateKey);
 
       const result = await verifyCredentialResponse(vp, challenge);
@@ -160,7 +160,7 @@ describe('Credential Request Protocol', () => {
         agentId: 'agent-bad-challenge',
         publicKey: agent.publicKey,
         grade: 1,
-        expiresAt: '2027-01-01T00:00:00.000Z',
+        expiresAt: '2099-01-01T00:00:00.000Z',
       }, agent.privateKey);
 
       const result = await verifyCredentialResponse(vp, 'wrong-challenge');
@@ -178,7 +178,7 @@ describe('Credential Request Protocol', () => {
         agentId: 'agent-tamper',
         publicKey: agent.publicKey,
         grade: 1,
-        expiresAt: '2027-01-01T00:00:00.000Z',
+        expiresAt: '2099-01-01T00:00:00.000Z',
       }, agent.privateKey);
 
       // Tamper with the credential inside the VP
@@ -223,7 +223,7 @@ describe('Identity Pipeline: Bring Your Own Identity', () => {
       const attestation = importSPIFFESVID({
         spiffeId: 'spiffe://prod.cluster.io/ns/default/sa/trading-agent',
         x509Cert: 'MIIBbase64cert',
-        expiresAt: '2026-12-31T23:59:59.000Z',
+        expiresAt: '2099-01-01T23:59:59.000Z',
       });
       assert.equal(attestation.provider, 'prod.cluster.io');
       assert.equal(attestation.subjectClass, 'workload');
@@ -238,7 +238,7 @@ describe('Identity Pipeline: Bring Your Own Identity', () => {
         grade: 2,
         delegationScope: ['commerce', 'data_read'],
         createdAt: '2026-01-01T00:00:00.000Z',
-        expiresAt: '2027-01-01T00:00:00.000Z',
+        expiresAt: '2099-01-01T00:00:00.000Z',
         evidence: [attestation],
       }, issuer.privateKey);
 
@@ -377,7 +377,7 @@ describe('Identity Pipeline: Bring Your Own Identity', () => {
       const spiffeAtt = importSPIFFESVID({
         spiffeId: 'spiffe://prod.cluster.io/ns/payments/sa/payment-agent',
         x509Cert: 'MIIBcert',
-        expiresAt: '2026-12-31T23:59:59.000Z',
+        expiresAt: '2099-01-01T23:59:59.000Z',
       });
 
       // ── OAuth Verifier Setup ──
@@ -407,7 +407,7 @@ describe('Identity Pipeline: Bring Your Own Identity', () => {
         delegationScope: ['commerce'],
         mission: 'Process payments',
         createdAt: '2026-01-01T00:00:00.000Z',
-        expiresAt: '2027-01-01T00:00:00.000Z',
+        expiresAt: '2099-01-01T00:00:00.000Z',
         evidence: [spiffeAtt],
       }, agentKeys.privateKey);
 
