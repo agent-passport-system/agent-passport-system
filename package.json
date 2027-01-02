@@ -45,7 +45,7 @@
     "test:packaged-root-exports": "node scripts/verify-packed-root-exports.mjs"
   },
   "dependencies": {
-    "libsodium-wrappers": "^0.8.4",
+    "libsodium-wrappers": "^0.9.0",
     "uuid": "^14.0.2"
   },
   "devDependencies": {
